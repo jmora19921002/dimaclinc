@@ -77,7 +77,7 @@ def permission_required(modulo, accion):
         return decorated_function
     return decorator
 from werkzeug.security import generate_password_hash, check_password_hash
-from datetime import datetime, timedelta
+from datetime import datetime, timedelta, date
 import os
 
 from config import config, guardar_motor_bd
@@ -2436,6 +2436,40 @@ def editar_paciente(id):
         return redirect(url_for('pacientes'))
     return render_template('pacientes/editar.html', paciente=paciente,
                            seguros=Seguro.query.all(), empresas=EmpresaAfiliadora.query.all())
+
+@app.route('/pacientes/<int:id>/detalle')
+@login_required
+def detalle_paciente(id):
+    paciente = Paciente.query.get_or_404(id)
+    afiliacion = None
+    if paciente.seguro:
+        afiliacion = {'tipo': 'Seguro', 'nombre': paciente.seguro.nombre}
+    elif paciente.empresa_afiliadora:
+        afiliacion = {'tipo': 'Empresa', 'nombre': paciente.empresa_afiliadora.nombre}
+    return jsonify({
+        'id': paciente.id,
+        'dni': paciente.dni,
+        'nombre': paciente.nombre,
+        'apellido': paciente.apellido,
+        'nombre_completo': f"{paciente.nombre} {paciente.apellido}",
+        'fecha_nacimiento': paciente.fecha_nacimiento.strftime('%d/%m/%Y') if paciente.fecha_nacimiento else '',
+        'edad': _calcular_edad(paciente.fecha_nacimiento) if paciente.fecha_nacimiento else None,
+        'genero': paciente.genero,
+        'telefono': paciente.telefono or '',
+        'email': paciente.email or '',
+        'direccion': paciente.direccion or '',
+        'grupo_sanguineo': paciente.grupo_sanguineo or '',
+        'alergias': paciente.alergias or '',
+        'afiliacion': afiliacion,
+        'fecha_registro': paciente.fecha_registro.strftime('%d/%m/%Y') if paciente.fecha_registro else ''
+    })
+
+def _calcular_edad(fecha_nacimiento):
+    hoy = date.today()
+    edad = hoy.year - fecha_nacimiento.year
+    if (hoy.month, hoy.day) < (fecha_nacimiento.month, fecha_nacimiento.day):
+        edad -= 1
+    return edad
 
 # Rutas para Médicos
 @app.route('/medicos')

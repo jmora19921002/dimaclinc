@@ -189,9 +189,50 @@ function limpiarFiltros() {
 }
 
 function verPaciente(id) {
-    // Aquí se cargarían los datos del paciente via AJAX
+    const body = document.getElementById('verPacienteBody');
+    body.innerHTML = '<div class="text-center py-4"><div class="spinner-border" role="status"></div></div>';
     const modal = new bootstrap.Modal(document.getElementById('verPacienteModal'));
     modal.show();
+
+    fetch(`/pacientes/${id}/detalle`)
+        .then(r => {
+            if (!r.ok) throw new Error('Error al cargar');
+            return r.json();
+        })
+        .then(p => {
+            const afiliacion = p.afiliacion
+                ? `<span class="badge bg-success">${p.afiliacion.tipo}: ${p.afiliacion.nombre}</span>`
+                : '<span class="badge bg-secondary">Sin afiliación</span>';
+            body.innerHTML = `
+                <div class="text-center mb-3">
+                    <i class="fas fa-user-circle fa-4x text-primary"></i>
+                    <h5 class="mt-2 mb-0">${p.nombre_completo}</h5>
+                    <small class="text-muted">Cédula/RIF: ${p.dni || 'N/A'}</small>
+                </div>
+                <div class="row">
+                    <div class="col-md-6">
+                        <table class="table table-sm table-borderless">
+                            <tr><td class="text-muted" style="width:40%">Fecha de nacimiento</td><td>${p.fecha_nacimiento}${p.edad != null ? ` (${p.edad} años)` : ''}</td></tr>
+                            <tr><td class="text-muted">Género</td><td>${p.genero || 'N/A'}</td></tr>
+                            <tr><td class="text-muted">Teléfono</td><td>${p.telefono || 'N/A'}</td></tr>
+                            <tr><td class="text-muted">Email</td><td>${p.email || 'N/A'}</td></tr>
+                        </table>
+                    </div>
+                    <div class="col-md-6">
+                        <table class="table table-sm table-borderless">
+                            <tr><td class="text-muted" style="width:40%">Grupo sanguíneo</td><td>${p.grupo_sanguineo || 'N/A'}</td></tr>
+                            <tr><td class="text-muted">Afiliación</td><td>${afiliacion}</td></tr>
+                            <tr><td class="text-muted">Fecha registro</td><td>${p.fecha_registro || 'N/A'}</td></tr>
+                        </table>
+                    </div>
+                </div>
+                ${p.direccion ? `<p><strong>Dirección:</strong> ${p.direccion}</p>` : ''}
+                ${p.alergias ? `<div class="alert alert-warning py-2"><strong>Alergias:</strong> ${p.alergias}</div>` : ''}
+            `;
+        })
+        .catch(() => {
+            body.innerHTML = '<div class="alert alert-danger">No se pudo cargar la información del paciente.</div>';
+        });
 }
 
 function editarPaciente(id) {
