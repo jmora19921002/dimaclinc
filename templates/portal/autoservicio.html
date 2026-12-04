@@ -1,0 +1,245 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Portal del Paciente - Dima Clinic</title>
+<style>
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+    body {
+        font-family: 'Segoe UI', Arial, sans-serif;
+        background: linear-gradient(160deg, #0c4a6e, #0369a1 55%, #0ea5e9);
+        min-height: 100vh;
+        padding: 24px 16px;
+    }
+    .contenedor { max-width: 760px; margin: 0 auto; }
+    .tarjeta {
+        background: #fff;
+        border-radius: 18px;
+        box-shadow: 0 25px 50px rgba(0,0,0,.3);
+        overflow: hidden;
+    }
+    .cabecera {
+        background: linear-gradient(100deg, #075985, #0284c7);
+        color: #fff;
+        padding: 22px 26px;
+        display: flex; align-items: center; gap: 12px; justify-content: space-between;
+    }
+    .cabecera-izq { display: flex; align-items: center; gap: 12px; }
+    .logo {
+        width: 46px; height: 46px;
+        border-radius: 50%;
+        background: rgba(255,255,255,.15);
+        border: 2px solid rgba(255,255,255,.5);
+        display: flex; align-items: center; justify-content: center;
+        font-weight: bold; font-size: 20px;
+    }
+    .cabecera h1 { font-size: 18px; }
+    .cabecera p { font-size: 12px; opacity: .85; }
+    .salir {
+        color: #fff; text-decoration: none; font-size: 12px;
+        border: 1px solid rgba(255,255,255,.5); border-radius: 8px;
+        padding: 7px 14px; white-space: nowrap;
+    }
+    .salir:hover { background: rgba(255,255,255,.15); }
+    .cuerpo { padding: 26px; }
+    .cuerpo h2 { font-size: 15px; color: #0f172a; margin-bottom: 12px; }
+    .cuerpo .info { font-size: 13px; color: #475569; line-height: 1.6; margin-bottom: 18px; }
+    label { font-size: 12px; font-weight: bold; color: #334155; display: block; margin-bottom: 6px; text-transform: uppercase; letter-spacing: .5px; }
+    input {
+        width: 100%;
+        padding: 12px 14px;
+        border: 2px solid #e2e8f0;
+        border-radius: 10px;
+        font-size: 15px;
+        outline: none;
+    }
+    input:focus { border-color: #0ea5e9; }
+    input[type="date"] { letter-spacing: normal; }
+    .campo { margin-bottom: 14px; }
+    button {
+        width: 100%;
+        margin-top: 8px;
+        padding: 13px;
+        background: #0284c7;
+        border: none;
+        border-radius: 10px;
+        color: #fff;
+        font-size: 15px;
+        font-weight: bold;
+        cursor: pointer;
+    }
+    button:hover { background: #0369a1; }
+    .error {
+        background: #fef2f2; color: #b91c1c;
+        border: 1px solid #fecaca;
+        padding: 12px 14px; border-radius: 10px;
+        font-size: 13px; margin-bottom: 16px;
+    }
+    .exito { background: #ecfdf5; color: #047857; border: 1px solid #a7f3d0; padding: 12px 14px; border-radius: 10px; font-size: 13px; margin-bottom: 16px; }
+    .aviso {
+        margin-top: 16px;
+        background: #f8fafc;
+        border: 1px dashed #cbd5e1;
+        border-radius: 10px;
+        padding: 10px 12px;
+        font-size: 11px;
+        color: #64748b;
+        line-height: 1.5;
+    }
+    .pie { text-align: center; font-size: 11px; color: #94a3b8; padding: 14px; border-top: 1px solid #f1f5f9; }
+    .seccion { margin-top: 22px; }
+    .seccion h3 {
+        font-size: 12px; color: #0369a1; text-transform: uppercase;
+        letter-spacing: 1px; border-bottom: 2px solid #0ea5e9;
+        padding-bottom: 4px; margin-bottom: 10px;
+    }
+    .datos-grid { display: flex; flex-wrap: wrap; gap: 10px; }
+    .dato {
+        flex: 1 1 45%;
+        background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 10px;
+        padding: 10px 12px; font-size: 12.5px;
+    }
+    .dato .k { color: #64748b; font-size: 11px; text-transform: uppercase; letter-spacing: .5px; }
+    .dato .v { color: #0f172a; font-weight: bold; margin-top: 3px; font-size: 14px; }
+    table.lista { width: 100%; border-collapse: collapse; font-size: 12.5px; }
+    table.lista th {
+        text-align: left; color: #64748b; font-weight: bold;
+        padding: 6px 4px; border-bottom: 1px solid #e2e8f0;
+        font-size: 11px; text-transform: uppercase;
+    }
+    table.lista td { padding: 7px 4px; border-bottom: 1px solid #f8fafc; color: #334155; }
+    .vacio { font-size: 12.5px; color: #94a3b8; font-style: italic; padding: 6px 0; }
+    .alerta-alergias {
+        margin-top: 14px;
+        background: #fef2f2; color: #b91c1c; border: 1px solid #fecaca;
+        border-radius: 10px; padding: 12px 14px; font-size: 13px;
+    }
+</style>
+</head>
+<body>
+<div class="contenedor">
+<div class="tarjeta">
+    <div class="cabecera">
+        <div class="cabecera-izq">
+            <div class="logo">D</div>
+            <div>
+                <h1>DIMA CLINIC</h1>
+                <p>Portal del Paciente</p>
+            </div>
+        </div>
+        {% if paciente %}
+        <a class="salir" href="{{ url_for('clinico.portal_paciente_salir') }}">Cerrar sesión</a>
+        {% endif %}
+    </div>
+    <div class="cuerpo">
+        {% if paciente and verificado %}
+            <div class="exito">&#10003; Sesión iniciada: <b>{{ data.nombre_completo }}</b></div>
+
+            <div class="seccion">
+                <h3>Mis datos</h3>
+                <div class="datos-grid">
+                    <div class="dato"><div class="k">Nombre completo</div><div class="v">{{ data.nombre_completo }}</div></div>
+                    <div class="dato"><div class="k">Cédula / RIF</div><div class="v">{{ data.dni or '—' }}</div></div>
+                    <div class="dato"><div class="k">Edad</div><div class="v">{{ data.edad if data.edad is not none else '—' }} años</div></div>
+                    <div class="dato"><div class="k">Género</div><div class="v">{{ (data.genero or '—')|capitalize }}</div></div>
+                    <div class="dato"><div class="k">Grupo sanguíneo</div><div class="v">{{ data.grupo_sanguineo or '—' }}</div></div>
+                    <div class="dato"><div class="k">Teléfono</div><div class="v">{{ paciente.telefono or '—' }}</div></div>
+                    <div class="dato"><div class="k">Seguro / Afiliación</div><div class="v">{{ data.seguro or data.empresa or 'Particular' }}</div></div>
+                </div>
+                {% if data.alergias %}
+                <div class="alerta-alergias">&#9888; Alergias registradas: <b>{{ data.alergias }}</b></div>
+                {% endif %}
+            </div>
+
+            {% if signos_vitales %}
+            <div class="seccion">
+                <h3>Signos vitales</h3>
+                <table class="lista">
+                    <tr><th>Fecha</th><th>Presión arterial</th><th>Frec. cardíaca</th><th>Temperatura</th><th>SpO₂</th></tr>
+                    {% for sv in signos_vitales %}
+                    <tr>
+                        <td>{{ sv.fecha }}</td>
+                        <td>{{ sv.presion_arterial or '—' }}</td>
+                        <td>{{ sv.frecuencia_cardiaca or '—' }}</td>
+                        <td>{{ sv.temperatura or '—' }}</td>
+                        <td>{{ sv.saturacion_oxigeno or '—' }}</td>
+                    </tr>
+                    {% endfor %}
+                </table>
+            </div>
+            {% endif %}
+
+            {% if tratamientos %}
+            <div class="seccion">
+                <h3>Tratamientos activos</h3>
+                <table class="lista">
+                    <tr><th>Inició</th><th>Descripción</th><th>Estado</th></tr>
+                    {% for t in tratamientos %}
+                    <tr>
+                        <td>{{ t.fecha }}</td>
+                        <td>{{ t.descripcion or t.medicamentos_suministrados or '—' }}</td>
+                        <td>{{ t.estado }}</td>
+                    </tr>
+                    {% endfor %}
+                </table>
+            </div>
+            {% endif %}
+
+            {% if data.admisiones %}
+            <div class="seccion">
+                <h3>Admisiones recientes</h3>
+                <table class="lista">
+                    <tr><th>Fecha</th><th>Tipo</th><th>Estado</th></tr>
+                    {% for a in data.admisiones %}
+                    <tr><td>{{ a.fecha }}</td><td>{{ a.tipo }}</td><td>{{ a.estado }}</td></tr>
+                    {% endfor %}
+                </table>
+            </div>
+            {% endif %}
+
+            {% if data.hospitalizaciones %}
+            <div class="seccion">
+                <h3>Hospitalizaciones</h3>
+                <table class="lista">
+                    <tr><th>Fecha ingreso</th><th>Médico</th><th>Estado</th></tr>
+                    {% for h in data.hospitalizaciones %}
+                    <tr><td>{{ h.fecha }}</td><td>{{ h.medico or '—' }}</td><td>{{ h.estado }}</td></tr>
+                    {% endfor %}
+                </table>
+            </div>
+            {% endif %}
+
+            <div class="aviso">
+                Esta información se muestra en modo de consulta. Si detecta datos incorrectos
+                comuníquese con la administración de Dima Clinic. No comparta sus credenciales con terceros.
+            </div>
+        {% else %}
+            <h2>Acceso al portal</h2>
+            <p class="info">Ingrese su cédula y fecha de nacimiento para consultar su
+            información clínica en Dima Clinic.</p>
+            {% if error %}
+            <div class="error">&#9888; {{ error }}</div>
+            {% endif %}
+            <form method="POST">
+                <div class="campo">
+                    <label for="dni">Cédula / Documento de identidad</label>
+                    <input type="text" id="dni" name="dni" placeholder="Ej. 12345678" required autofocus>
+                </div>
+                <div class="campo">
+                    <label for="fecha_nacimiento">Fecha de nacimiento</label>
+                    <input type="date" id="fecha_nacimiento" name="fecha_nacimiento" required>
+                </div>
+                <button type="submit">Ingresar</button>
+            </form>
+            <div class="aviso">
+                Si no recuerda su fecha de nacimiento registrada o no puede acceder,
+                acérquese a recepción para verificar sus datos.
+            </div>
+        {% endif %}
+    </div>
+    <div class="pie">&copy; {{ anio }} Dima Clinic &mdash; Sistema de Historia Clínica Electrónica</div>
+</div>
+</div>
+</body>
+</html>

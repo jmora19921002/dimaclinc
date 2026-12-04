@@ -19,7 +19,8 @@ import io
 import uuid as uuid_lib
 from datetime import datetime, date
 
-from flask import Blueprint, render_template, request, jsonify, flash, redirect, url_for, current_app
+from flask import (Blueprint, render_template, request, jsonify, flash,
+                   redirect, url_for, current_app, session)
 from flask_login import login_required, current_user
 from sqlalchemy import or_, text as sa_text
 from sqlalchemy import inspect as sa_inspect
@@ -707,6 +708,51 @@ def carnetizacion_accion():
     return api_resp(False, error=f'Acción desconocida: {accion}')
 
 
+def _resumen_clinico_portal(paciente):
+    """Datos clínicos que se muestran en los portales del paciente (QR y autoservicio)."""
+    seguro = Seguro.query.get(paciente.seguro_id) if paciente.seguro_id else None
+    empresa = EmpresaAfiliadora.query.get(paciente.empresa_afiliadora_id) \
+        if paciente.empresa_afiliadora_id else None
+    signos = (SignosVitales.query.filter_by(paciente_id=paciente.id)
+              .order_by(SignosVitales.fecha_hora.desc()).limit(5).all())
+    signos_vitales = [{
+        'fecha': s.fecha_hora.strftime('%d/%m/%Y %H:%M'),
+        'presion_arterial': s.presion_arterial,
+        'frecuencia_cardiaca': s.frecuencia_cardiaca,
+        'temperatura': s.temperatura,
+        'saturacion_oxigeno': s.saturacion_oxigeno,
+    } for s in signos]
+    tratamientos_activos = (Tratamiento.query.filter_by(paciente_id=paciente.id, estado='activo')
+                            .order_by(Tratamiento.fecha_inicio.desc()).limit(5).all())
+    tratamientos = [{
+        'fecha': t.fecha_inicio.strftime('%d/%m/%Y') if t.fecha_inicio else '',
+        'descripcion': t.observaciones or '',
+        'medicamentos_suministrados': t.medicamentos_suministrados or '',
+        'estado': t.estado,
+    } for t in tratamientos_activos]
+    admisiones = (Admision.query.filter_by(paciente_id=paciente.id)
+                  .order_by(Admision.fecha_ingreso.desc()).limit(3).all())
+    hospitalizaciones = (Hospitalizacion.query.filter_by(paciente_id=paciente.id)
+                         .order_by(Hospitalizacion.fecha_ingreso.desc()).limit(3).all())
+    data = {
+        'nombre_completo': _nombre_completo(paciente),
+        'dni': paciente.dni,
+        'edad': _edad(paciente.fecha_nacimiento),
+        'genero': paciente.genero,
+        'grupo_sanguineo': getattr(paciente, 'grupo_sanguineo', None) or '',
+        'alergias': getattr(paciente, 'alergias', None) or '',
+        'seguro': seguro.nombre if seguro else '',
+        'empresa': empresa.nombre if empresa else '',
+        'admisiones': [{"fecha": a.fecha_ingreso.strftime('%d/%m/%Y %H:%M'),
+                        "tipo": a.tipo_atencion, "estado": a.estado} for a in admisiones],
+        'hospitalizaciones': [
+            {"fecha": h.fecha_ingreso.strftime('%d/%m/%Y %H:%M'),
+             "medico": _nombre_completo(h.medico) if h.medico else '',
+             "estado": h.estado} for h in hospitalizaciones],
+    }
+    return data, signos_vitales, tratamientos
+
+
 @clinico_bp.route('/portal/verificar/<token>', methods=['GET', 'POST'])
 def portal_verificar(token):
     """
@@ -732,46 +778,7 @@ def portal_verificar(token):
             error_msg = 'Ingrese su número de cédula para continuar.'
         elif dni_ingresado == (paciente.dni or '').strip():
             verificado = True
-            seguro = Seguro.query.get(paciente.seguro_id) if paciente.seguro_id else None
-            empresa = EmpresaAfiliadora.query.get(paciente.empresa_afiliadora_id) \
-                if paciente.empresa_afiliadora_id else None
-            signos = (SignosVitales.query.filter_by(paciente_id=paciente.id)
-                      .order_by(SignosVitales.fecha_hora.desc()).limit(5).all())
-            signos_vitales = [{
-                'fecha': s.fecha_hora.strftime('%d/%m/%Y %H:%M'),
-                'presion_arterial': s.presion_arterial,
-                'frecuencia_cardiaca': s.frecuencia_cardiaca,
-                'temperatura': s.temperatura,
-                'saturacion_oxigeno': s.saturacion_oxigeno,
-            } for s in signos]
-            tratamientos_activos = (Tratamiento.query.filter_by(paciente_id=paciente.id, estado='activo')
-                                    .order_by(Tratamiento.fecha_inicio.desc()).limit(5).all())
-            tratamientos = [{
-                'fecha': t.fecha_inicio.strftime('%d/%m/%Y') if t.fecha_inicio else '',
-                'descripcion': t.observaciones or '',
-                'medicamentos_suministrados': t.medicamentos_suministrados or '',
-                'estado': t.estado,
-            } for t in tratamientos_activos]
-            admisiones = (Admision.query.filter_by(paciente_id=paciente.id)
-                          .order_by(Admision.fecha_ingreso.desc()).limit(3).all())
-            hospitalizaciones = (Hospitalizacion.query.filter_by(paciente_id=paciente.id)
-                                 .order_by(Hospitalizacion.fecha_ingreso.desc()).limit(3).all())
-            data = {
-                'nombre_completo': _nombre_completo(paciente),
-                'dni': paciente.dni,
-                'edad': _edad(paciente.fecha_nacimiento),
-                'genero': paciente.genero,
-                'grupo_sanguineo': getattr(paciente, 'grupo_sanguineo', None) or '',
-                'alergias': getattr(paciente, 'alergias', None) or '',
-                'seguro': seguro.nombre if seguro else '',
-                'empresa': empresa.nombre if empresa else '',
-                'admisiones': [{"fecha": a.fecha_ingreso.strftime('%d/%m/%Y %H:%M'),
-                                "tipo": a.tipo_atencion, "estado": a.estado} for a in admisiones],
-                'hospitalizaciones': [
-                    {"fecha": h.fecha_ingreso.strftime('%d/%m/%Y %H:%M'),
-                     "medico": _nombre_completo(h.medico) if h.medico else '',
-                     "estado": h.estado} for h in hospitalizaciones],
-            }
+            data, signos_vitales, tratamientos = _resumen_clinico_portal(paciente)
         else:
             error_msg = 'La cédula ingresada no coincide con el registro del código.'
 
@@ -780,6 +787,64 @@ def portal_verificar(token):
                            edad=_edad(paciente.fecha_nacimiento),
                            signos_vitales=signos_vitales, tratamientos=tratamientos,
                            data=data, anio=datetime.now().year)
+
+
+# ---------------------------------------------------------------------------
+# PORTAL AUTO-SERVICIO DEL PACIENTE (/portal-paciente)
+# Acceso con cédula + fecha de nacimiento; la sesión se guarda en `session`.
+# ---------------------------------------------------------------------------
+PORTAL_SESSION_KEY = 'portal_paciente_id'
+
+
+def _paciente_portal_sesion():
+    paciente_id = session.get(PORTAL_SESSION_KEY)
+    if not paciente_id:
+        return None
+    return Paciente.query.get(paciente_id)
+
+
+@clinico_bp.route('/portal-paciente', methods=['GET', 'POST'])
+def portal_paciente():
+    paciente = _paciente_portal_sesion()
+
+    if request.method == 'POST':
+        if paciente:
+            return redirect(url_for('clinico.portal_paciente'))
+        dni = (request.form.get('dni') or '').strip()
+        fecha_str = (request.form.get('fecha_nacimiento') or '').strip()
+        error_msg = None
+        if not dni or not fecha_str:
+            error_msg = 'Ingrese su cédula y fecha de nacimiento.'
+        else:
+            try:
+                fecha = datetime.strptime(fecha_str, '%Y-%m-%d').date()
+            except ValueError:
+                fecha = None
+            candidato = Paciente.query.filter_by(dni=dni).first() if fecha else None
+            if candidato and candidato.fecha_nacimiento == fecha:
+                session[PORTAL_SESSION_KEY] = candidato.id
+                session.modified = True
+                return redirect(url_for('clinico.portal_paciente'))
+            error_msg = 'Los datos ingresados no coinciden con ningún registro.'
+        return render_template('portal/autoservicio.html', paciente=None,
+                               error=error_msg, anio=datetime.now().year)
+
+    if not paciente:
+        return render_template('portal/autoservicio.html', paciente=None,
+                               error=None, anio=datetime.now().year)
+
+    data, signos_vitales, tratamientos = _resumen_clinico_portal(paciente)
+    return render_template('portal/autoservicio.html', paciente=paciente,
+                           verificado=True, error=None, data=data,
+                           signos_vitales=signos_vitales, tratamientos=tratamientos,
+                           edad=_edad(paciente.fecha_nacimiento),
+                           anio=datetime.now().year)
+
+
+@clinico_bp.route('/portal-paciente/salir')
+def portal_paciente_salir():
+    session.pop(PORTAL_SESSION_KEY, None)
+    return redirect(url_for('clinico.portal_paciente'))
 
 
 # ---------------------------------------------------------------------------

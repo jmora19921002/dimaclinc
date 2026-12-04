@@ -2257,7 +2257,6 @@ modulos_en_desarrollo = [
     ('nomina_bioanalistas', '/nomina/bioanalistas', 'Nómina de Bioanalistas', 'Nómina del personal de bioanálisis.', 'fas fa-vial'),
     ('nomina_radiologos', '/nomina/radiologos', 'Nómina de Radiólogos', 'Nómina del personal de radiología.', 'fas fa-x-ray'),
     ('nomina_personal_general', '/nomina/personal-general', 'Nómina de Personal General', 'Nómina del personal administrativo y general.', 'fas fa-id-badge'),
-    ('portal_paciente', '/portal-paciente', 'Portal Web del Paciente', 'Acceso del paciente a su información mediante código QR o ID.', 'fas fa-globe'),
 ]
 
 for _endpoint, _url, _nombre, _desc, _icono in modulos_en_desarrollo:
