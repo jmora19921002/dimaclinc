@@ -1,0 +1,120 @@
+{% extends "base.html" %}
+
+{% block title %}Signos Vitales{% endblock %}
+
+{% block content %}
+<div class="container-fluid mt-4">
+    <h2 class="mb-4"><i class="fas fa-heartbeat"></i> Registro de Signos Vitales</h2>
+
+    <div class="card shadow-sm mb-4">
+        <div class="card-header bg-info text-white">
+            <h5 class="mb-0"><i class="fas fa-plus me-2"></i>Nuevo Registro</h5>
+        </div>
+        <div class="card-body">
+            <form method="POST" action="{{ url_for('nuevo_signo_vital') }}">
+                <div class="row">
+                    <div class="col-md-6 mb-3">
+                        <label class="form-label">Paciente *</label>
+                        <select name="paciente_id" class="form-select" required>
+                            <option value="">Seleccionar paciente...</option>
+                            {% for p in pacientes %}
+                            <option value="{{ p.id }}">{{ p.nombre }} {{ p.apellido }}</option>
+                            {% endfor %}
+                        </select>
+                    </div>
+                    <div class="col-md-6 mb-3">
+                        <label class="form-label">Hospitalización (opcional)</label>
+                        <select name="hospitalizacion_id" class="form-select">
+                            <option value="">Ninguna...</option>
+                            {% for h in hospitalizaciones %}
+                            <option value="{{ h.id }}">#{{ h.id }} - {{ h.paciente.nombre }} {{ h.paciente.apellido }}</option>
+                            {% endfor %}
+                        </select>
+                    </div>
+                    <div class="col-md-3 mb-3">
+                        <label class="form-label">Temperatura (°C)</label>
+                        <input type="number" name="temperatura" step="0.1" class="form-control" placeholder="36.5">
+                    </div>
+                    <div class="col-md-3 mb-3">
+                        <label class="form-label">Presión Arterial</label>
+                        <input type="text" name="presion_arterial" class="form-control" placeholder="120/80">
+                    </div>
+                    <div class="col-md-3 mb-3">
+                        <label class="form-label">Frec. Cardíaca (lpm)</label>
+                        <input type="number" name="frecuencia_cardiaca" class="form-control" placeholder="72">
+                    </div>
+                    <div class="col-md-3 mb-3">
+                        <label class="form-label">Frec. Respiratoria (rpm)</label>
+                        <input type="number" name="frecuencia_respiratoria" class="form-control" placeholder="16">
+                    </div>
+                    <div class="col-md-3 mb-3">
+                        <label class="form-label">Saturación O₂ (%)</label>
+                        <input type="number" name="saturacion_oxigeno" step="0.1" class="form-control" placeholder="98">
+                    </div>
+                    <div class="col-md-3 mb-3">
+                        <label class="form-label">Peso (kg)</label>
+                        <input type="number" name="peso" step="0.1" class="form-control" placeholder="70">
+                    </div>
+                    <div class="col-md-3 mb-3">
+                        <label class="form-label">Talla (m)</label>
+                        <input type="number" name="talla" step="0.01" class="form-control" placeholder="1.70">
+                    </div>
+                    <div class="col-md-12 mb-3">
+                        <label class="form-label">Observaciones</label>
+                        <textarea name="observaciones" class="form-control" rows="2"></textarea>
+                    </div>
+                </div>
+                <button type="submit" class="btn btn-info text-white">
+                    <i class="fas fa-save"></i> Guardar Registro
+                </button>
+            </form>
+        </div>
+    </div>
+
+    <div class="card shadow-sm">
+        <div class="card-header"><h5 class="mb-0"><i class="fas fa-list me-2"></i>Últimos Registros (50)</h5></div>
+        <div class="card-body">
+            {% if signos %}
+            <div class="table-responsive">
+                <table class="table table-hover table-sm">
+                    <thead>
+                        <tr>
+                            <th>Fecha</th>
+                            <th>Paciente</th>
+                            <th>Temp</th>
+                            <th>PA</th>
+                            <th>FC</th>
+                            <th>FR</th>
+                            <th>SpO₂</th>
+                            <th>Peso</th>
+                            <th>Talla</th>
+                            <th>Registrado por</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for s in signos %}
+                        <tr>
+                            <td>{{ s.fecha_hora.strftime('%d/%m/%Y %H:%M') }}</td>
+                            <td>{{ s.paciente.nombre }} {{ s.paciente.apellido }}</td>
+                            <td>{{ s.temperatura or '-' }}</td>
+                            <td>{{ s.presion_arterial or '-' }}</td>
+                            <td>{{ s.frecuencia_cardiaca or '-' }}</td>
+                            <td>{{ s.frecuencia_respiratoria or '-' }}</td>
+                            <td>{{ s.saturacion_oxigeno or '-' }}</td>
+                            <td>{{ s.peso or '-' }}</td>
+                            <td>{{ s.talla or '-' }}</td>
+                            <td>{{ s.registrado_por or '-' }}</td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+            {% else %}
+            <div class="alert alert-info mb-0">
+                <i class="fas fa-info-circle"></i> No hay registros de signos vitales.
+            </div>
+            {% endif %}
+        </div>
+    </div>
+</div>
+{% endblock %}

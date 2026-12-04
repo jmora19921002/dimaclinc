@@ -1,0 +1,139 @@
+{% extends 'base.html' %}
+{% block title %}Cuentas por Cobrar — Medisoft{% endblock %}
+
+{% block content %}
+<div class="container-fluid px-4 py-3">
+
+  <div class="d-flex justify-content-between align-items-center mb-4">
+    <div>
+      <h1 class="h3 fw-bold mb-0" style="color:#667eea;">
+        <i class="fas fa-money-bill-wave me-2"></i>Cuentas por Cobrar
+      </h1>
+      <p class="text-muted mb-0 small">Facturas con saldo pendiente de cobro</p>
+    </div>
+    <a href="{{ url_for('facturacion') }}" class="btn btn-outline-primary">
+      <i class="fas fa-arrow-left me-2"></i>Ver Todas las Facturas
+    </a>
+  </div>
+
+  <!-- Resumen KPI -->
+  <div class="row g-3 mb-4">
+    <div class="col-md-4">
+      <div class="card border-0 shadow-sm" style="border-left:4px solid #dc3545; border-radius:12px;">
+        <div class="card-body d-flex align-items-center">
+          <div class="rounded-circle p-3 me-3" style="background:rgba(220,53,69,0.1);">
+            <i class="fas fa-exclamation-circle fa-2x" style="color:#dc3545;"></i>
+          </div>
+          <div>
+            <div class="text-muted small">Total Pendiente</div>
+            <div class="fw-bold fs-4 text-danger">{{ '{:,.2f}'.format(total_pendiente) }}</div>
+          </div>
+        </div>
+      </div>
+    </div>
+    <div class="col-md-4">
+      <div class="card border-0 shadow-sm" style="border-left:4px solid #fd7e14; border-radius:12px;">
+        <div class="card-body d-flex align-items-center">
+          <div class="rounded-circle p-3 me-3" style="background:rgba(253,126,20,0.1);">
+            <i class="fas fa-calendar-times fa-2x" style="color:#fd7e14;"></i>
+          </div>
+          <div>
+            <div class="text-muted small">Total Vencido</div>
+            <div class="fw-bold fs-4" style="color:#fd7e14;">{{ '{:,.2f}'.format(total_vencido) }}</div>
+          </div>
+        </div>
+      </div>
+    </div>
+    <div class="col-md-4">
+      <div class="card border-0 shadow-sm" style="border-left:4px solid #667eea; border-radius:12px;">
+        <div class="card-body d-flex align-items-center">
+          <div class="rounded-circle p-3 me-3" style="background:rgba(102,126,234,0.1);">
+            <i class="fas fa-file-invoice fa-2x" style="color:#667eea;"></i>
+          </div>
+          <div>
+            <div class="text-muted small">Facturas Pendientes</div>
+            <div class="fw-bold fs-4" style="color:#667eea;">{{ facturas|length }}</div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Tabla CxC -->
+  <div class="card border-0 shadow-sm" style="border-radius:12px;">
+    <div class="card-body p-0">
+      {% if facturas %}
+      <div class="table-responsive">
+        <table class="table table-hover align-middle mb-0">
+          <thead style="background:linear-gradient(135deg,#667eea,#764ba2); color:white;">
+            <tr>
+              <th class="px-3 py-3">N° Factura</th>
+              <th>Paciente</th>
+              <th>Emisión</th>
+              <th>Vencimiento</th>
+              <th class="text-end">Total</th>
+              <th class="text-end">Pagado</th>
+              <th class="text-end">Pendiente</th>
+              <th class="text-center">Estado</th>
+              <th class="text-center">Acción</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for f in facturas %}
+            {% set vencida = f.fecha_vencimiento and f.fecha_vencimiento < hoy %}
+            <tr class="{% if vencida %}table-danger{% endif %}">
+              <td class="px-3">
+                <a href="{{ url_for('detalle_factura', id=f.id) }}" class="fw-bold text-decoration-none" style="color:#667eea;">
+                  {{ f.numero_factura }}
+                </a>
+              </td>
+              <td>
+                <span class="fw-semibold">{{ f.paciente.apellido }}, {{ f.paciente.nombre }}</span>
+              </td>
+              <td class="small">{{ f.fecha_emision.strftime('%d/%m/%Y') }}</td>
+              <td>
+                {% if f.fecha_vencimiento %}
+                  <span class="badge {% if vencida %}bg-danger{% else %}bg-success{% endif %} rounded-pill">
+                    {{ f.fecha_vencimiento.strftime('%d/%m/%Y') }}
+                    {% if vencida %}<i class="fas fa-exclamation-triangle ms-1"></i>{% endif %}
+                  </span>
+                {% else %}
+                  <span class="text-muted">—</span>
+                {% endif %}
+              </td>
+              <td class="text-end">{{ '{:,.2f}'.format(f.total_ajustado) }}</td>
+              <td class="text-end text-success">{{ '{:,.2f}'.format(f.monto_pagado) }}</td>
+              <td class="text-end fw-bold text-danger">{{ '{:,.2f}'.format(f.saldo_pendiente) }}</td>
+              <td class="text-center">
+                <span class="badge {% if f.estado=='parcial' %}bg-warning{% else %}bg-primary{% endif %} rounded-pill">
+                  {{ 'Pago Parcial' if f.estado=='parcial' else 'Emitida' }}
+                </span>
+              </td>
+              <td class="text-center">
+                <a href="{{ url_for('detalle_factura', id=f.id) }}" class="btn btn-sm btn-outline-primary">
+                  <i class="fas fa-dollar-sign me-1"></i>Pagar
+                </a>
+              </td>
+            </tr>
+            {% endfor %}
+          </tbody>
+          <tfoot class="table-light fw-bold">
+            <tr>
+              <td colspan="6" class="text-end px-3 py-3">TOTALES:</td>
+              <td class="text-end text-danger fs-6 px-3">{{ '{:,.2f}'.format(total_pendiente) }}</td>
+              <td colspan="2"></td>
+            </tr>
+          </tfoot>
+        </table>
+      </div>
+      {% else %}
+      <div class="text-center py-5">
+        <i class="fas fa-check-circle fa-3x text-success mb-3"></i>
+        <h5 class="text-muted">¡Excelente! No hay cuentas pendientes de cobro.</h5>
+      </div>
+      {% endif %}
+    </div>
+  </div>
+
+</div>
+{% endblock %}

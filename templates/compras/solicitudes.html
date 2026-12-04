@@ -1,0 +1,126 @@
+{% extends 'base.html' %}
+{% block title %}Solicitudes Internas{% endblock %}
+{% block content %}
+<div class="mb-4 d-flex justify-content-between align-items-center">
+    <div>
+        <h1 class="text-2xl font-bold text-gray-800"><i class="fas fa-clipboard-list text-danger mr-2"></i>Solicitudes Internas</h1>
+        <p class="text-muted small">Requisiciones, notas de despacho y solicitudes de compra</p>
+    </div>
+    <button class="btn btn-danger" data-bs-toggle="modal" data-bs-target="#modalNuevaSolicitud">
+        <i class="fas fa-plus mr-2"></i>Nueva Solicitud
+    </button>
+</div>
+
+<div class="card shadow-sm">
+    <div class="card-body p-0">
+        <div class="table-responsive">
+            <table class="table table-hover table-striped mb-0">
+                <thead class="table-dark">
+                    <tr><th>Número</th><th>Tipo</th><th>Departamento</th><th>Fecha</th><th>Requerido</th><th>Estado</th><th>Acciones</th></tr>
+                </thead>
+                <tbody>
+                    {% for s in solicitudes %}
+                    <tr>
+                        <td><span class="badge bg-secondary">{{ s.numero }}</span></td>
+                        <td><span class="badge bg-info text-dark">{{ s.tipo|replace('_',' ')|title }}</span></td>
+                        <td>{{ s.departamento or '-' }}</td>
+                        <td>{{ s.fecha_solicitud.strftime('%d/%m/%Y') }}</td>
+                        <td>{{ s.fecha_requerida.strftime('%d/%m/%Y') if s.fecha_requerida else '-' }}</td>
+                        <td>
+                            {% set ec = {'borrador':'secondary','pendiente':'warning','aprobada':'primary','rechazada':'danger','despachada':'success'} %}
+                            <span class="badge bg-{{ ec.get(s.estado,'secondary') }}">{{ s.estado|title }}</span>
+                        </td>
+                        <td><a href="{{ url_for('detalle_solicitud', id=s.id) }}" class="btn btn-sm btn-outline-info"><i class="fas fa-eye"></i></a></td>
+                    </tr>
+                    {% else %}
+                    <tr><td colspan="7" class="text-center text-muted py-4">No hay solicitudes registradas</td></tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div>
+
+<!-- Modal Nueva Solicitud -->
+<div class="modal fade" id="modalNuevaSolicitud" tabindex="-1">
+    <div class="modal-dialog modal-xl">
+        <div class="modal-content">
+            <div class="modal-header bg-danger text-white">
+                <h5 class="modal-title"><i class="fas fa-clipboard-list mr-2"></i>Nueva Solicitud Interna</h5>
+                <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+            </div>
+            <form method="POST">
+                <div class="modal-body">
+                    <div class="row g-3 mb-3">
+                        <div class="col-md-4">
+                            <label class="form-label fw-semibold">Tipo *</label>
+                            <select name="tipo" class="form-select" required>
+                                <option value="requisicion">Requisición</option>
+                                <option value="solicitud_compra">Solicitud de Compra</option>
+                                <option value="nota_despacho">Nota de Despacho</option>
+                            </select>
+                        </div>
+                        <div class="col-md-4">
+                            <label class="form-label fw-semibold">Departamento</label>
+                            <input type="text" name="departamento" class="form-control" placeholder="Ej: Emergencias, UCI...">
+                        </div>
+                        <div class="col-md-4">
+                            <label class="form-label fw-semibold">Fecha Requerida</label>
+                            <input type="date" name="fecha_requerida" class="form-control">
+                        </div>
+                        <div class="col-md-6">
+                            <label class="form-label fw-semibold">Almacén</label>
+                            <select name="almacen_id" class="form-select">
+                                <option value="">-- Sin almacén --</option>
+                                {% for a in almacenes %}<option value="{{ a.id }}">{{ a.nombre }}</option>{% endfor %}
+                            </select>
+                        </div>
+                        <div class="col-md-6">
+                            <label class="form-label fw-semibold">Observaciones</label>
+                            <input type="text" name="observaciones" class="form-control">
+                        </div>
+                    </div>
+                    <h6 class="fw-bold mb-2">Ítems Solicitados</h6>
+                    <div class="table-responsive">
+                        <table class="table table-bordered">
+                            <thead class="table-light">
+                                <tr><th>Descripción</th><th>Medicamento</th><th>Insumo</th><th>Cant. Solicitada</th><th></th></tr>
+                            </thead>
+                            <tbody id="solItems">
+                                <tr class="sol-item">
+                                    <td><input type="text" name="descripcion[]" class="form-control form-control-sm"></td>
+                                    <td><select name="medicamento_id[]" class="form-select form-select-sm"><option value="">-</option>{% for m in medicamentos %}<option value="{{ m.id }}">{{ m.nombre }}</option>{% endfor %}</select></td>
+                                    <td><select name="insumo_id[]" class="form-select form-select-sm"><option value="">-</option>{% for i in insumos %}<option value="{{ i.id }}">{{ i.nombre }}</option>{% endfor %}</select></td>
+                                    <td><input type="number" name="cantidad_solicitada[]" class="form-control form-control-sm" min="0.01" step="0.01" value="1"></td>
+                                    <td><button type="button" class="btn btn-sm btn-danger btn-del-sol"><i class="fas fa-trash"></i></button></td>
+                                </tr>
+                            </tbody>
+                        </table>
+                    </div>
+                    <button type="button" class="btn btn-sm btn-success" id="btnAddSol"><i class="fas fa-plus mr-1"></i>Añadir ítem</button>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancelar</button>
+                    <button type="submit" class="btn btn-danger"><i class="fas fa-save mr-2"></i>Crear Solicitud</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+{% endblock %}
+{% block scripts %}
+<script>
+document.getElementById('btnAddSol').addEventListener('click', () => {
+    const clone = document.querySelector('.sol-item').cloneNode(true);
+    clone.querySelectorAll('input:not([type=button])').forEach(i => i.value = i.type === 'number' ? '1' : '');
+    clone.querySelectorAll('select').forEach(s => s.selectedIndex = 0);
+    document.getElementById('solItems').appendChild(clone);
+});
+document.getElementById('solItems').addEventListener('click', e => {
+    if (e.target.closest('.btn-del-sol')) {
+        const rows = document.querySelectorAll('.sol-item');
+        if (rows.length > 1) e.target.closest('.sol-item').remove();
+    }
+});
+</script>
+{% endblock %}

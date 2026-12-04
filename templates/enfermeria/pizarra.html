@@ -1,0 +1,224 @@
+{% extends 'base.html' %}
+
+{% block title %}Pizarra Digital de Piso - Dima Clinic{% endblock %}
+
+{% block content %}
+<link rel="stylesheet" href="{{ url_for('static', filename='css/clinc-modern.css') }}">
+
+<div class="main">
+    <div class="topbar">
+        <div class="topbar__search">
+            <i class="fas fa-search"></i>
+            <input type="text" placeholder="Buscar paciente...">
+        </div>
+        <div class="flex items-center gap-4">
+            <label class="flex items-center gap-2 text-sm" style="color: var(--color-gray-600);">
+                <input id="chkAuto" type="checkbox" checked style="width: 16px; height: 16px;">
+                Auto (30s)
+            </label>
+            <button id="btnRefrescar" class="button button--ghost button--sm">
+                <i class="fas fa-sync-alt"></i> Actualizar
+            </button>
+        </div>
+    </div>
+
+    <div style="padding: 2rem;">
+        <!-- Page Head -->
+        <div class="page-head">
+            <span class="eyebrow">Enfermería</span>
+            <h1>Pizarra Digital de Piso</h1>
+            <p>Estación de enfermería: estado del piso, signos vitales, tratamientos y balance hídrico</p>
+        </div>
+
+        <!-- KPIs -->
+        <div class="grid grid--4" style="margin-bottom: 2rem;">
+            <div class="kpi-card" style="--kpi-color: var(--color-blue); --kpi-tint: var(--color-blue-soft);">
+                <div class="kpi-card__icon">
+                    <i class="fas fa-bed"></i>
+                </div>
+                <div class="kpi-card__value" id="kpiTotal">0</div>
+                <div class="kpi-card__label">Camas Totales</div>
+            </div>
+            
+            <div class="kpi-card" style="--kpi-color: var(--color-teal); --kpi-tint: var(--color-teal-soft);">
+                <div class="kpi-card__icon">
+                    <i class="fas fa-user-injured"></i>
+                </div>
+                <div class="kpi-card__value" id="kpiOcupadas">0</div>
+                <div class="kpi-card__label">Ocupadas</div>
+            </div>
+            
+            <div class="kpi-card" style="--kpi-color: var(--color-green); --kpi-tint: var(--color-green-soft);">
+                <div class="kpi-card__icon">
+                    <i class="fas fa-check-circle"></i>
+                </div>
+                <div class="kpi-card__value" id="kpiLibres">0</div>
+                <div class="kpi-card__label">Libres</div>
+            </div>
+            
+            <div class="kpi-card" style="--kpi-color: var(--color-red); --kpi-tint: var(--color-red-soft);">
+                <div class="kpi-card__icon">
+                    <i class="fas fa-exclamation-triangle"></i>
+                </div>
+                <div class="kpi-card__value" id="kpiRojo">0</div>
+                <div class="kpi-card__label">Críticos</div>
+            </div>
+        </div>
+
+        <!-- Filtro de piso -->
+        <div id="selPisos" class="flex gap-2" style="margin-bottom: 2rem; flex-wrap: wrap;"></div>
+
+        <!-- Grid del piso -->
+        <div id="gridPisos">
+            <div class="empty">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6">
+                    <path d="M3 20v-1a6 6 0 0 1 6-6h4a6 6 0 0 1 6 6v1M12 2a5 5 0 0 1 5 5v5a5 5 0 0 1-10 0V7a5 5 0 0 1 5-5Z"/>
+                </svg>
+                <strong>Cargando el piso...</strong>
+                <p id="lbActualizado">—</p>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Modal: Signos vitales -->
+<div id="modalSignos" class="hidden fixed inset-0 z-50">
+    <div class="absolute inset-0 bg-black/40" data-cerrar></div>
+    <div class="relative mx-auto mt-10 w-[min(560px,92vw)] bg-white rounded-2xl shadow-2xl">
+        <div class="flex items-center justify-between px-6 py-4 border-b border-slate-200">
+            <h3 class="font-semibold text-slate-800"><i class="fas fa-heartbeat text-rose-500 mr-2"></i>Registrar Signos Vitales</h3>
+            <button class="text-slate-400 hover:text-slate-600" data-cerrar><i class="fas fa-times fa-lg"></i></button>
+        </div>
+        <div class="px-6 py-4">
+            <div id="infoSignos" class="mb-4 text-sm text-slate-600"></div>
+            <div class="grid grid-cols-2 gap-4">
+                <div>
+                    <label class="block text-xs font-medium text-slate-600 mb-1">Sistólica</label>
+                    <input id="piz_sistolica" type="number" class="w-full rounded-lg border border-slate-300 px-3 py-2">
+                </div>
+                <div>
+                    <label class="block text-xs font-medium text-slate-600 mb-1">Diastólica</label>
+                    <input id="piz_diastolica" type="number" class="w-full rounded-lg border border-slate-300 px-3 py-2">
+                </div>
+                <div>
+                    <label class="block text-xs font-medium text-slate-600 mb-1">FC (lpm)</label>
+                    <input id="piz_fc" type="number" class="w-full rounded-lg border border-slate-300 px-3 py-2">
+                </div>
+                <div>
+                    <label class="block text-xs font-medium text-slate-600 mb-1">FR (rpm)</label>
+                    <input id="piz_fr" type="number" class="w-full rounded-lg border border-slate-300 px-3 py-2">
+                </div>
+                <div>
+                    <label class="block text-xs font-medium text-slate-600 mb-1">Temp (°C)</label>
+                    <input id="piz_temp" class="w-full rounded-lg border border-slate-300 px-3 py-2">
+                </div>
+                <div>
+                    <label class="block text-xs font-medium text-slate-600 mb-1">SpO₂ (%)</label>
+                    <input id="piz_spo2" class="w-full rounded-lg border border-slate-300 px-3 py-2">
+                </div>
+                <div class="col-span-2">
+                    <label class="block text-xs font-medium text-slate-600 mb-1">Observaciones</label>
+                    <textarea id="piz_obs" rows="2" class="w-full rounded-lg border border-slate-300 px-3 py-2"></textarea>
+                </div>
+            </div>
+        </div>
+        <div class="px-6 py-4 border-t border-slate-200 flex justify-end gap-3">
+            <button class="px-4 py-2 rounded-lg border border-slate-300 text-sm text-slate-600 hover:bg-slate-50" data-cerrar>Cancelar</button>
+            <button id="btnGuardarSignos" class="px-5 py-2 rounded-lg bg-rose-600 hover:bg-rose-700 text-white text-sm font-medium"><i class="fas fa-save mr-1"></i>Guardar</button>
+        </div>
+    </div>
+</div>
+
+<script>
+// Script de la pizarra (mantener funcionalidad existente)
+let autoRefresh = true;
+let refreshInterval = null;
+
+document.getElementById('chkAuto').addEventListener('change', function() {
+    autoRefresh = this.checked;
+    if (autoRefresh) {
+        startAutoRefresh();
+    } else {
+        stopAutoRefresh();
+    }
+});
+
+document.getElementById('btnRefrescar').addEventListener('click', cargarPizarra);
+
+function startAutoRefresh() {
+    if (refreshInterval) clearInterval(refreshInterval);
+    refreshInterval = setInterval(cargarPizarra, 30000);
+}
+
+function stopAutoRefresh() {
+    if (refreshInterval) {
+        clearInterval(refreshInterval);
+        refreshInterval = null;
+    }
+}
+
+async function cargarPizarra() {
+    try {
+        const response = await fetch('/api/pizarra');
+        const data = await response.json();
+        renderizarPizarra(data);
+        document.getElementById('lbActualizado').textContent = 'Actualizado: ' + new Date().toLocaleTimeString();
+    } catch (error) {
+        console.error('Error cargando pizarra:', error);
+    }
+}
+
+function renderizarPizarra(data) {
+    // Actualizar KPIs
+    document.getElementById('kpiTotal').textContent = data.total || 0;
+    document.getElementById('kpiOcupadas').textContent = data.ocupadas || 0;
+    document.getElementById('kpiLibres').textContent = data.libres || 0;
+    document.getElementById('kpiRojo').textContent = data.criticos || 0;
+    
+    // Renderizar pisos
+    const gridPisos = document.getElementById('gridPisos');
+    const selPisos = document.getElementById('selPisos');
+    
+    // Implementar lógica de renderizado según la estructura de datos
+    if (data.pisos && data.pisos.length > 0) {
+        selPisos.innerHTML = data.pisos.map(piso => 
+            `<button class="button button--ghost button--sm" data-piso="${piso.id}">${piso.nombre}</button>`
+        ).join('');
+        
+        gridPisos.innerHTML = data.pisos.map(piso => `
+            <div class="card" style="margin-bottom: 2rem;">
+                <div class="card__head">
+                    <h2>${piso.nombre}</h2>
+                    <span class="badge badge--primary">${piso.camas.length} camas</span>
+                </div>
+                <div class="card__body">
+                    <div class="grid grid--3">
+                        ${piso.camas.map(cama => `
+                            <div class="card" style="padding: 1rem; border: 2px solid ${cama.ocupada ? 'var(--color-teal)' : 'var(--color-gray-200)'};">
+                                <div style="font-weight: 600; margin-bottom: 0.5rem;">${cama.numero}</div>
+                                ${cama.paciente ? `
+                                    <div class="patient-card" style="margin: 0; padding: 0.5rem; background: var(--color-gray-100); border-radius: var(--radius-lg);">
+                                        <div class="patient-card__avatar" style="width: 32px; height: 32px; font-size: 0.75rem;">
+                                            ${cama.paciente.nombre[0]}${cama.paciente.apellido[0]}
+                                        </div>
+                                        <div class="patient-card__info">
+                                            <strong style="font-size: 0.875rem;">${cama.paciente.nombre}</strong>
+                                        </div>
+                                    </div>
+                                ` : '<div class="text-muted" style="font-size: 0.875rem;">Libre</div>'}
+                            </div>
+                        `).join('')}
+                    </div>
+                </div>
+            </div>
+        `).join('');
+    }
+}
+
+// Inicializar
+document.addEventListener('DOMContentLoaded', function() {
+    cargarPizarra();
+    startAutoRefresh();
+});
+</script>
+{% endblock %}

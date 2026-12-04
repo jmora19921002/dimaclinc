@@ -1,0 +1,121 @@
+{% extends 'base.html' %}
+{% block title %}Detalle Orden {{ orden.numero }}{% endblock %}
+{% block content %}
+<div class="mb-4 d-flex justify-content-between align-items-center">
+    <div>
+        <h1 class="text-2xl font-bold text-gray-800"><i class="fas fa-file-alt text-primary mr-2"></i>Orden de Compra: {{ orden.numero }}</h1>
+        <p class="text-muted small">Creada el {{ orden.fecha_emision.strftime('%d/%m/%Y %H:%M') }}</p>
+    </div>
+    <div class="d-flex gap-2">
+        <a href="{{ url_for('ordenes_compra') }}" class="btn btn-outline-secondary"><i class="fas fa-arrow-left mr-2"></i>Volver</a>
+        {% if orden.estado == 'borrador' %}
+        <form method="POST" action="{{ url_for('aprobar_orden_compra', id=orden.id) }}">
+            <button class="btn btn-success" onclick="return confirm('¿Aprobar esta orden?')"><i class="fas fa-check mr-2"></i>Aprobar</button>
+        </form>
+        <form method="POST" action="{{ url_for('cancelar_orden_compra', id=orden.id) }}">
+            <button class="btn btn-danger" onclick="return confirm('¿Cancelar esta orden?')"><i class="fas fa-times mr-2"></i>Cancelar</button>
+        </form>
+        {% endif %}
+        {% if orden.estado == 'aprobada' %}
+        <button class="btn btn-primary" data-bs-toggle="modal" data-bs-target="#modalRecibir">
+            <i class="fas fa-truck mr-2"></i>Marcar Recibida
+        </button>
+        {% endif %}
+    </div>
+</div>
+
+<div class="row g-4">
+    <div class="col-md-5">
+        <div class="card shadow-sm h-100">
+            <div class="card-header bg-white"><h6 class="mb-0 fw-bold"><i class="fas fa-info-circle text-primary mr-2"></i>Información General</h6></div>
+            <div class="card-body">
+                <table class="table table-sm table-borderless mb-0">
+                    <tr><td class="text-muted">Proveedor</td><td class="fw-semibold">{{ orden.proveedor.razon_social }}</td></tr>
+                    <tr><td class="text-muted">RIF</td><td>{{ orden.proveedor.rif }}</td></tr>
+                    <tr><td class="text-muted">Teléfono</td><td>{{ orden.proveedor.telefono or '-' }}</td></tr>
+                    <tr><td class="text-muted">Entrega Esperada</td><td>{{ orden.fecha_entrega_esperada.strftime('%d/%m/%Y') if orden.fecha_entrega_esperada else 'No especificada' }}</td></tr>
+                    <tr><td class="text-muted">Creada por</td><td>{{ orden.creado_por.username if orden.creado_por else '-' }}</td></tr>
+                    {% if orden.aprobado_por %}
+                    <tr><td class="text-muted">Aprobada por</td><td>{{ orden.aprobado_por.username }}</td></tr>
+                    <tr><td class="text-muted">Fecha aprobación</td><td>{{ orden.fecha_aprobacion.strftime('%d/%m/%Y') }}</td></tr>
+                    {% endif %}
+                    <tr><td class="text-muted">Estado</td>
+                        <td>{% set colores = {'borrador':'secondary','aprobada':'primary','recibida':'success','cancelada':'danger'} %}
+                        <span class="badge bg-{{ colores.get(orden.estado,'secondary') }} fs-6">{{ orden.estado|title }}</span></td></tr>
+                    <tr><td class="text-muted">Observaciones</td><td>{{ orden.observaciones or '-' }}</td></tr>
+                </table>
+            </div>
+        </div>
+    </div>
+    <div class="col-md-7">
+        <div class="card shadow-sm">
+            <div class="card-header bg-white"><h6 class="mb-0 fw-bold"><i class="fas fa-boxes text-success mr-2"></i>Ítems de la Orden</h6></div>
+            <div class="card-body p-0">
+                <div class="table-responsive">
+                    <table class="table table-hover mb-0">
+                        <thead class="table-light">
+                            <tr><th>#</th><th>Descripción</th><th>Cant.</th><th>Recibido</th><th>P.Unit</th><th>Subtotal</th></tr>
+                        </thead>
+                        <tbody>
+                            {% for item in orden.items %}
+                            <tr>
+                                <td>{{ loop.index }}</td>
+                                <td>
+                                    {{ item.descripcion or '' }}
+                                    {% if item.medicamento %}<br><small class="text-muted">💊 {{ item.medicamento.nombre }}</small>{% endif %}
+                                    {% if item.insumo %}<br><small class="text-muted">📦 {{ item.insumo.nombre }}</small>{% endif %}
+                                </td>
+                                <td>{{ item.cantidad }}</td>
+                                <td>{{ item.cantidad_recibida }}</td>
+                                <td>{{ '%.2f'|format(item.precio_unitario) }}</td>
+                                <td>{{ '%.2f'|format(item.subtotal) }}</td>
+                            </tr>
+                            {% endfor %}
+                        </tbody>
+                        <tfoot class="table-light">
+                            <tr><td colspan="5" class="text-end fw-bold">Subtotal:</td><td>{{ '%.2f'|format(orden.subtotal) }}</td></tr>
+                            <tr><td colspan="5" class="text-end fw-bold">IVA (16%):</td><td>{{ '%.2f'|format(orden.total - orden.subtotal) }}</td></tr>
+                            <tr class="table-success"><td colspan="5" class="text-end fw-bold fs-5">TOTAL:</td><td class="fw-bold fs-5">{{ '%.2f'|format(orden.total) }}</td></tr>
+                        </tfoot>
+                    </table>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Modal Recibir -->
+{% if orden.estado == 'aprobada' %}
+<div class="modal fade" id="modalRecibir" tabindex="-1">
+    <div class="modal-dialog modal-lg">
+        <div class="modal-content">
+            <div class="modal-header bg-success text-white">
+                <h5 class="modal-title"><i class="fas fa-truck mr-2"></i>Registrar Recepción</h5>
+                <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+            </div>
+            <form method="POST" action="{{ url_for('recibir_orden_compra', id=orden.id) }}">
+                <div class="modal-body">
+                    <p class="text-muted">Indique las cantidades realmente recibidas por ítem:</p>
+                    <table class="table table-bordered">
+                        <thead class="table-light"><tr><th>Ítem</th><th>Ordenado</th><th>Cantidad Recibida</th></tr></thead>
+                        <tbody>
+                            {% for item in orden.items %}
+                            <tr>
+                                <td>{{ item.descripcion or (item.medicamento.nombre if item.medicamento else (item.insumo.nombre if item.insumo else 'Item')) }}</td>
+                                <td>{{ item.cantidad }}</td>
+                                <td><input type="number" name="recibido_{{ item.id }}" class="form-control form-control-sm" value="{{ item.cantidad }}" min="0" step="0.01"></td>
+                            </tr>
+                            {% endfor %}
+                        </tbody>
+                    </table>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancelar</button>
+                    <button type="submit" class="btn btn-success"><i class="fas fa-check mr-2"></i>Confirmar Recepción</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+{% endif %}
+{% endblock %}

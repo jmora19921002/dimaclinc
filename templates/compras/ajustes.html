@@ -1,0 +1,148 @@
+{% extends 'base.html' %}
+{% block title %}Ajustes de Inventario{% endblock %}
+{% block content %}
+<div class="mb-4 d-flex justify-content-between align-items-center">
+    <div>
+        <h1 class="text-2xl font-bold text-gray-800"><i class="fas fa-sliders-h text-warning mr-2"></i>Ajustes de Inventario</h1>
+        <p class="text-muted small">Registro de entradas, salidas, mermas y ajustes de stock</p>
+    </div>
+    <div class="d-flex gap-2">
+        <a href="{{ url_for('kardex_inventario') }}" class="btn btn-outline-info"><i class="fas fa-list-alt mr-2"></i>Ver Kárdex</a>
+        <button class="btn btn-warning" data-bs-toggle="modal" data-bs-target="#modalAjuste">
+            <i class="fas fa-plus mr-2"></i>Nuevo Ajuste
+        </button>
+    </div>
+</div>
+
+<div class="card shadow-sm">
+    <div class="card-body p-0">
+        <div class="table-responsive">
+            <table class="table table-hover table-striped mb-0">
+                <thead class="table-dark">
+                    <tr><th>Número</th><th>Tipo</th><th>Producto</th><th>Cant. Anterior</th><th>Ajuste</th><th>Cant. Nueva</th><th>Motivo</th><th>Fecha</th></tr>
+                </thead>
+                <tbody>
+                    {% for aj in ajustes %}
+                    <tr>
+                        <td><span class="badge bg-secondary">{{ aj.numero }}</span></td>
+                        <td>
+                            {% if aj.tipo in ['entrada','ajuste_positivo','devolucion'] %}
+                                <span class="badge bg-success"><i class="fas fa-arrow-up mr-1"></i>{{ aj.tipo|replace('_',' ')|title }}</span>
+                            {% else %}
+                                <span class="badge bg-danger"><i class="fas fa-arrow-down mr-1"></i>{{ aj.tipo|replace('_',' ')|title }}</span>
+                            {% endif %}
+                        </td>
+                        <td>
+                            {% if aj.medicamento %}💊 {{ aj.medicamento.nombre }}
+                            {% elif aj.insumo %}📦 {{ aj.insumo.nombre }}
+                            {% else %}-{% endif %}
+                        </td>
+                        <td>{{ aj.cantidad_anterior }}</td>
+                        <td class="{{ 'text-success fw-bold' if aj.tipo in ['entrada','ajuste_positivo','devolucion'] else 'text-danger fw-bold' }}">
+                            {{ '+' if aj.tipo in ['entrada','ajuste_positivo','devolucion'] else '-' }}{{ aj.cantidad }}
+                        </td>
+                        <td><strong>{{ aj.cantidad_nueva }}</strong></td>
+                        <td>{{ aj.motivo or '-' }}</td>
+                        <td>{{ aj.fecha_ajuste.strftime('%d/%m/%Y %H:%M') }}</td>
+                    </tr>
+                    {% else %}
+                    <tr><td colspan="8" class="text-center text-muted py-4">No hay ajustes registrados</td></tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div>
+
+<!-- Modal Ajuste -->
+<div class="modal fade" id="modalAjuste" tabindex="-1">
+    <div class="modal-dialog modal-lg">
+        <div class="modal-content">
+            <div class="modal-header bg-warning">
+                <h5 class="modal-title"><i class="fas fa-sliders-h mr-2"></i>Nuevo Ajuste de Inventario</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <form method="POST">
+                <div class="modal-body">
+                    <div class="row g-3">
+                        <div class="col-md-6">
+                            <label class="form-label fw-semibold">Tipo de Ajuste *</label>
+                            <select name="tipo" class="form-select" required>
+                                <option value="entrada">Entrada (aumento de stock)</option>
+                                <option value="salida">Salida (reducción de stock)</option>
+                                <option value="ajuste_positivo">Ajuste Positivo</option>
+                                <option value="ajuste_negativo">Ajuste Negativo</option>
+                                <option value="merma">Merma / Pérdida</option>
+                                <option value="devolucion">Devolución</option>
+                            </select>
+                        </div>
+                        <div class="col-md-6">
+                            <label class="form-label fw-semibold">Almacén</label>
+                            <select name="almacen_id" class="form-select">
+                                <option value="">-- Sin almacén --</option>
+                                {% for a in almacenes %}<option value="{{ a.id }}">{{ a.nombre }}</option>{% endfor %}
+                            </select>
+                        </div>
+                        <div class="col-md-6">
+                            <label class="form-label fw-semibold">Medicamento</label>
+                            <select name="medicamento_id" class="form-select" id="medSelect">
+                                <option value="">-- Ninguno --</option>
+                                {% for m in medicamentos %}<option value="{{ m.id }}" data-stock="{{ m.stock }}">{{ m.nombre }} (Stock: {{ m.stock }})</option>{% endfor %}
+                            </select>
+                        </div>
+                        <div class="col-md-6">
+                            <label class="form-label fw-semibold">Insumo</label>
+                            <select name="insumo_id" class="form-select" id="insSelect">
+                                <option value="">-- Ninguno --</option>
+                                {% for i in insumos %}<option value="{{ i.id }}" data-stock="{{ i.stock }}">{{ i.nombre }} (Stock: {{ i.stock }})</option>{% endfor %}
+                            </select>
+                        </div>
+                        <div class="col-md-4">
+                            <label class="form-label fw-semibold">Stock Actual</label>
+                            <input type="text" id="stockActual" class="form-control" readonly value="0">
+                        </div>
+                        <div class="col-md-4">
+                            <label class="form-label fw-semibold">Cantidad *</label>
+                            <input type="number" name="cantidad" class="form-control" required min="0.01" step="0.01" value="1">
+                        </div>
+                        <div class="col-md-4">
+                            <label class="form-label fw-semibold">Costo Unitario</label>
+                            <input type="number" name="costo_unitario" class="form-control" min="0" step="0.01" value="0">
+                        </div>
+                        <div class="col-md-6">
+                            <label class="form-label fw-semibold">Motivo *</label>
+                            <input type="text" name="motivo" class="form-control" required placeholder="Ej: Inventario físico, compra directa...">
+                        </div>
+                        <div class="col-md-6">
+                            <label class="form-label fw-semibold">Referencia</label>
+                            <input type="text" name="referencia" class="form-control" placeholder="Nro. documento, factura...">
+                        </div>
+                        <div class="col-12">
+                            <label class="form-label fw-semibold">Observaciones</label>
+                            <textarea name="observaciones" class="form-control" rows="2"></textarea>
+                        </div>
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancelar</button>
+                    <button type="submit" class="btn btn-warning"><i class="fas fa-save mr-2"></i>Registrar Ajuste</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+{% endblock %}
+{% block scripts %}
+<script>
+document.getElementById('medSelect').addEventListener('change', function() {
+    const opt = this.options[this.selectedIndex];
+    document.getElementById('stockActual').value = opt.dataset.stock || 0;
+    if (this.value) document.getElementById('insSelect').value = '';
+});
+document.getElementById('insSelect').addEventListener('change', function() {
+    const opt = this.options[this.selectedIndex];
+    document.getElementById('stockActual').value = opt.dataset.stock || 0;
+    if (this.value) document.getElementById('medSelect').value = '';
+});
+</script>
+{% endblock %}

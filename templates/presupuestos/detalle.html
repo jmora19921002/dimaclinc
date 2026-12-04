@@ -1,0 +1,121 @@
+{% extends 'base.html' %}
+{% block title %}Presupuesto {{ presupuesto.numero }}{% endblock %}
+{% block content %}
+<div class="mb-4 d-flex justify-content-between align-items-center">
+    <div>
+        <h1 class="text-2xl font-bold text-gray-800"><i class="fas fa-file-invoice text-info mr-2"></i>{{ presupuesto.numero }}</h1>
+        <p class="text-muted small">Emitido el {{ presupuesto.fecha_emision.strftime('%d/%m/%Y') }} — {{ presupuesto.titulo }}</p>
+    </div>
+    <div class="d-flex gap-2 flex-wrap">
+        <a href="{{ url_for('presupuestos') }}" class="btn btn-outline-secondary"><i class="fas fa-arrow-left mr-2"></i>Volver</a>
+        <a href="{{ url_for('imprimir_presupuesto', id=presupuesto.id) }}" target="_blank" class="btn btn-outline-secondary"><i class="fas fa-print mr-2"></i>Imprimir</a>
+        {% if presupuesto.estado == 'borrador' %}
+        <form method="POST" action="{{ url_for('cambiar_estado_presupuesto', id=presupuesto.id) }}" class="d-inline">
+            <input type="hidden" name="estado" value="enviado">
+            <button class="btn btn-info text-white"><i class="fas fa-paper-plane mr-2"></i>Enviar</button>
+        </form>
+        {% endif %}
+        {% if presupuesto.estado in ['borrador','enviado'] %}
+        <form method="POST" action="{{ url_for('cambiar_estado_presupuesto', id=presupuesto.id) }}" class="d-inline">
+            <input type="hidden" name="estado" value="aceptado">
+            <button class="btn btn-success" onclick="return confirm('¿Marcar como aceptado?')"><i class="fas fa-check mr-2"></i>Aceptar</button>
+        </form>
+        <form method="POST" action="{{ url_for('cambiar_estado_presupuesto', id=presupuesto.id) }}" class="d-inline">
+            <input type="hidden" name="estado" value="rechazado">
+            <button class="btn btn-danger" onclick="return confirm('¿Marcar como rechazado?')"><i class="fas fa-times mr-2"></i>Rechazar</button>
+        </form>
+        {% endif %}
+        {% if presupuesto.estado == 'aceptado' %}
+        <form method="POST" action="{{ url_for('convertir_presupuesto_factura', id=presupuesto.id) }}" class="d-inline">
+            <button class="btn btn-primary" onclick="return confirm('¿Convertir a factura? Se creará una nueva factura con los ítems de este presupuesto.')">
+                <i class="fas fa-file-invoice-dollar mr-2"></i>Convertir a Factura
+            </button>
+        </form>
+        {% endif %}
+    </div>
+</div>
+
+<div class="row g-4">
+    <!-- Info paciente -->
+    <div class="col-md-5">
+        <div class="card shadow-sm mb-4">
+            <div class="card-header bg-white"><h6 class="fw-bold mb-0"><i class="fas fa-user text-primary mr-2"></i>Paciente</h6></div>
+            <div class="card-body">
+                <h5 class="fw-bold">{{ presupuesto.paciente.nombre }} {{ presupuesto.paciente.apellido }}</h5>
+                <p class="text-muted mb-1"><i class="fas fa-id-card mr-2"></i>{{ presupuesto.paciente.dni }}</p>
+                <p class="text-muted mb-1"><i class="fas fa-phone mr-2"></i>{{ presupuesto.paciente.telefono or 'N/D' }}</p>
+                {% if presupuesto.medico %}
+                <p class="text-muted mb-1"><i class="fas fa-user-md mr-2"></i>Dr. {{ presupuesto.medico.nombre }} {{ presupuesto.medico.apellido }}</p>
+                {% endif %}
+            </div>
+        </div>
+        <div class="card shadow-sm">
+            <div class="card-header bg-white"><h6 class="fw-bold mb-0"><i class="fas fa-info-circle text-info mr-2"></i>Detalles</h6></div>
+            <div class="card-body">
+                <table class="table table-sm table-borderless mb-0">
+                    <tr><td class="text-muted">Número</td><td><strong>{{ presupuesto.numero }}</strong></td></tr>
+                    <tr><td class="text-muted">Emisión</td><td>{{ presupuesto.fecha_emision.strftime('%d/%m/%Y') }}</td></tr>
+                    <tr><td class="text-muted">Vencimiento</td>
+                        <td>{{ presupuesto.fecha_vencimiento.strftime('%d/%m/%Y') if presupuesto.fecha_vencimiento else 'Sin vencimiento' }}</td></tr>
+                    <tr><td class="text-muted">Financiamiento</td>
+                        <td>{% set fc={'particular':'secondary','seguro':'primary','empresa':'success'} %}
+                        <span class="badge bg-{{ fc.get(presupuesto.tipo_financiamiento,'secondary') }}">{{ presupuesto.tipo_financiamiento|title }}</span></td></tr>
+                    {% if presupuesto.seguro %}<tr><td class="text-muted">Seguro</td><td>{{ presupuesto.seguro.nombre }}</td></tr>{% endif %}
+                    {% if presupuesto.empresa_afiliadora %}<tr><td class="text-muted">Empresa</td><td>{{ presupuesto.empresa_afiliadora.nombre }}</td></tr>{% endif %}
+                    <tr><td class="text-muted">Estado</td>
+                        <td>{% set ec={'borrador':'secondary','enviado':'info','aceptado':'success','rechazado':'danger','vencido':'warning'} %}
+                        <span class="badge bg-{{ ec.get(presupuesto.estado,'secondary') }} fs-6">{{ presupuesto.estado|title }}</span></td></tr>
+                    <tr><td class="text-muted">Creado por</td><td>{{ presupuesto.creado_por.username if presupuesto.creado_por else '-' }}</td></tr>
+                </table>
+            </div>
+        </div>
+    </div>
+
+    <!-- Ítems y totales -->
+    <div class="col-md-7">
+        <div class="card shadow-sm mb-4">
+            <div class="card-header bg-white"><h6 class="fw-bold mb-0"><i class="fas fa-list text-success mr-2"></i>Servicios Cotizados</h6></div>
+            <div class="card-body p-0">
+                <table class="table table-hover mb-0">
+                    <thead class="table-light">
+                        <tr><th>#</th><th>Descripción</th><th class="text-center">Cant.</th><th class="text-end">P.Unit</th><th class="text-end">Subtotal</th></tr>
+                    </thead>
+                    <tbody>
+                        {% for item in presupuesto.items %}
+                        <tr>
+                            <td>{{ loop.index }}</td>
+                            <td>{{ item.descripcion }}</td>
+                            <td class="text-center">{{ item.cantidad }}</td>
+                            <td class="text-end">{{ '%.2f'|format(item.precio_unitario) }}</td>
+                            <td class="text-end fw-semibold">{{ '%.2f'|format(item.subtotal) }}</td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                    <tfoot class="table-light">
+                        <tr><td colspan="4" class="text-end">Subtotal:</td><td class="text-end">{{ '%.2f'|format(presupuesto.subtotal) }}</td></tr>
+                        {% if presupuesto.descuento > 0 %}
+                        <tr><td colspan="4" class="text-end text-danger">Descuento:</td><td class="text-end text-danger">-{{ '%.2f'|format(presupuesto.descuento) }}</td></tr>
+                        {% endif %}
+                        <tr><td colspan="4" class="text-end">IVA ({{ presupuesto.impuesto }}%):</td>
+                            <td class="text-end">{{ '%.2f'|format((presupuesto.subtotal - presupuesto.descuento) * presupuesto.impuesto / 100) }}</td></tr>
+                        <tr class="table-success fs-5">
+                            <td colspan="4" class="text-end fw-bold">TOTAL:</td>
+                            <td class="text-end fw-bold">{{ '%.2f'|format(presupuesto.total) }}</td>
+                        </tr>
+                    </tfoot>
+                </table>
+            </div>
+        </div>
+
+        {% if presupuesto.observaciones or presupuesto.condiciones %}
+        <div class="card shadow-sm">
+            <div class="card-header bg-white"><h6 class="fw-bold mb-0"><i class="fas fa-sticky-note text-muted mr-2"></i>Notas y Condiciones</h6></div>
+            <div class="card-body">
+                {% if presupuesto.observaciones %}<p class="text-muted mb-1"><strong>Observaciones:</strong> {{ presupuesto.observaciones }}</p>{% endif %}
+                {% if presupuesto.condiciones %}<p class="text-muted mb-0"><strong>Condiciones:</strong> {{ presupuesto.condiciones }}</p>{% endif %}
+            </div>
+        </div>
+        {% endif %}
+    </div>
+</div>
+{% endblock %}

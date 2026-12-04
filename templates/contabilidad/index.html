@@ -1,0 +1,113 @@
+{% extends 'base.html' %}
+{% block title %}Contabilidad General{% endblock %}
+{% block content %}
+<div class="mb-6">
+    <h1 class="text-2xl font-bold text-gray-800"><i class="fas fa-calculator text-blue-700 mr-2"></i>Módulo de Contabilidad General</h1>
+    <p class="text-muted small">Asientos contables, plan de cuentas y trazabilidad financiera</p>
+</div>
+
+<div class="row g-4 mb-4">
+    <div class="col-md-3">
+        <div class="card shadow-sm border-0" style="border-left:4px solid #10b981!important;">
+            <div class="card-body text-center">
+                <i class="fas fa-arrow-up fa-2x text-success mb-2"></i>
+                <div class="fs-3 fw-bold text-success">{{ '%.2f'|format(total_debe) }}</div>
+                <div class="text-muted small">Total Debe (mes)</div>
+            </div>
+        </div>
+    </div>
+    <div class="col-md-3">
+        <div class="card shadow-sm border-0" style="border-left:4px solid #ef4444!important;">
+            <div class="card-body text-center">
+                <i class="fas fa-arrow-down fa-2x text-danger mb-2"></i>
+                <div class="fs-3 fw-bold text-danger">{{ '%.2f'|format(total_haber) }}</div>
+                <div class="text-muted small">Total Haber (mes)</div>
+            </div>
+        </div>
+    </div>
+    <div class="col-md-3">
+        <div class="card shadow-sm border-0" style="border-left:4px solid #f59e0b!important;">
+            <div class="card-body text-center">
+                <i class="fas fa-clock fa-2x text-warning mb-2"></i>
+                <div class="fs-3 fw-bold">{{ asientos_pendientes }}</div>
+                <div class="text-muted small">Asientos en Borrador</div>
+            </div>
+        </div>
+    </div>
+    <div class="col-md-3">
+        <div class="card shadow-sm border-0" style="border-left:4px solid #6366f1!important;">
+            <div class="card-body text-center">
+                <i class="fas fa-sitemap fa-2x text-indigo-500 mb-2"></i>
+                <div class="fs-3 fw-bold">{{ total_cuentas }}</div>
+                <div class="text-muted small">Cuentas Activas</div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<div class="row g-4 mb-4">
+    <div class="col-md-12">
+        <div class="card shadow-sm">
+            <div class="card-header bg-white"><h5 class="mb-0"><i class="fas fa-th text-blue-700 mr-2"></i>Accesos Rápidos</h5></div>
+            <div class="card-body">
+                <div class="row g-3">
+                    <div class="col-6 col-md-3 col-lg-2">
+                        <a href="{{ url_for('plan_cuentas') }}" class="btn btn-outline-primary w-100 py-3 d-flex flex-column align-items-center gap-2">
+                            <i class="fas fa-sitemap fa-lg"></i><span class="small">Plan de Cuentas</span>
+                        </a>
+                    </div>
+                    <div class="col-6 col-md-3 col-lg-2">
+                        <a href="{{ url_for('asientos_contables') }}" class="btn btn-outline-success w-100 py-3 d-flex flex-column align-items-center gap-2">
+                            <i class="fas fa-book fa-lg"></i><span class="small">Asientos Contables</span>
+                        </a>
+                    </div>
+                    <div class="col-6 col-md-3 col-lg-2">
+                        <a href="{{ url_for('tarifas_servicios') }}" class="btn btn-outline-warning w-100 py-3 d-flex flex-column align-items-center gap-2">
+                            <i class="fas fa-tags fa-lg"></i><span class="small">Tarifas y Costos</span>
+                        </a>
+                    </div>
+                    <div class="col-6 col-md-3 col-lg-2">
+                        <a href="{{ url_for('presupuestos') }}" class="btn btn-outline-info w-100 py-3 d-flex flex-column align-items-center gap-2">
+                            <i class="fas fa-file-invoice fa-lg"></i><span class="small">Presupuestos</span>
+                        </a>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<div class="card shadow-sm">
+    <div class="card-header bg-white d-flex justify-content-between align-items-center">
+        <h5 class="mb-0"><i class="fas fa-book text-success mr-2"></i>Últimos Asientos Contables</h5>
+        <a href="{{ url_for('asientos_contables') }}" class="btn btn-sm btn-outline-success">Ver todos</a>
+    </div>
+    <div class="card-body p-0">
+        <div class="table-responsive">
+            <table class="table table-hover mb-0">
+                <thead class="table-light">
+                    <tr><th>Número</th><th>Fecha</th><th>Descripción</th><th>Tipo</th><th>Debe</th><th>Haber</th><th>Estado</th></tr>
+                </thead>
+                <tbody>
+                    {% for a in ultimos_asientos %}
+                    <tr>
+                        <td><a href="{{ url_for('detalle_asiento', id=a.id) }}" class="badge bg-secondary text-decoration-none">{{ a.numero }}</a></td>
+                        <td>{{ a.fecha.strftime('%d/%m/%Y') }}</td>
+                        <td>{{ a.descripcion[:50] }}{{ '...' if a.descripcion|length > 50 else '' }}</td>
+                        <td><span class="badge bg-info text-dark">{{ a.tipo|title }}</span></td>
+                        <td class="text-success">{{ '%.2f'|format(a.total_debe) }}</td>
+                        <td class="text-danger">{{ '%.2f'|format(a.total_haber) }}</td>
+                        <td>
+                            {% set ec = {'borrador':'warning','registrado':'success','anulado':'danger'} %}
+                            <span class="badge bg-{{ ec.get(a.estado,'secondary') }}">{{ a.estado|title }}</span>
+                        </td>
+                    </tr>
+                    {% else %}
+                    <tr><td colspan="7" class="text-center text-muted py-3">No hay asientos registrados</td></tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div>
+{% endblock %}

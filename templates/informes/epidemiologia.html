@@ -1,0 +1,87 @@
+{% extends "base.html" %}
+
+{% block title %}Epidemiología{% endblock %}
+
+{% block content %}
+<div class="container-fluid mt-4">
+    <h2 class="mb-4"><i class="fas fa-chart-line"></i> Estadísticas Epidemiológicas</h2>
+
+    <div class="row">
+        <div class="col-lg-6 mb-4">
+            <div class="card shadow-sm h-100">
+                <div class="card-header">
+                    <h5 class="mb-0"><i class="fas fa-disease me-2"></i>Diagnósticos / Exámenes más Frecuentes</h5>
+                </div>
+                <div class="card-body">
+                    <canvas id="graficaDiagnosticos"></canvas>
+                </div>
+            </div>
+        </div>
+        <div class="col-lg-6 mb-4">
+            <div class="card shadow-sm">
+                <div class="card-header">
+                    <h5 class="mb-0"><i class="fas fa-list me-2"></i>Detalle por Diagnóstico</h5>
+                </div>
+                <div class="card-body">
+                    {% if diagnosticos %}
+                    <div class="table-responsive">
+                        <table class="table table-hover">
+                            <thead>
+                                <tr><th>Diagnóstico / Examen</th><th>Cantidad</th></tr>
+                            </thead>
+                            <tbody>
+                                {% for d, cant in diagnosticos %}
+                                <tr>
+                                    <td>{{ d or 'Sin especificar' }}</td>
+                                    <td><span class="badge bg-info">{{ cant }}</span></td>
+                                </tr>
+                                {% endfor %}
+                            </tbody>
+                        </table>
+                    </div>
+                    {% else %}
+                    <div class="alert alert-info mb-0">
+                        <i class="fas fa-info-circle"></i> No hay datos suficientes para generar estadísticas.
+                    </div>
+                    {% endif %}
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script src="{{ url_for('static', filename='vendor/chartjs/chart.umd.min.js') }}"></script>
+<script>
+document.addEventListener('DOMContentLoaded', function() {
+    var labels = [];
+    var datos = [];
+    {% for d, cant in diagnosticos %}
+    labels.push('{{ (d or "Sin especificar")|truncate(30) }}');
+    datos.push({{ cant }});
+    {% endfor %}
+
+    if (labels.length) {
+        new Chart(document.getElementById('graficaDiagnosticos'), {
+            type: 'bar',
+            data: {
+                labels: labels,
+                datasets: [{
+                    label: 'Cantidad',
+                    data: datos,
+                    backgroundColor: 'rgba(102, 126, 234, 0.7)',
+                    borderColor: '#667eea',
+                    borderWidth: 1
+                }]
+            },
+            options: {
+                responsive: true,
+                plugins: { legend: { display: false } },
+                scales: { y: { beginAtZero: true } }
+            }
+        });
+    }
+});
+</script>
+{% endblock %}

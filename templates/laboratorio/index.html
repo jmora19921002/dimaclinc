@@ -1,0 +1,360 @@
+{% extends "base.html" %}
+
+{% block title %}Laboratorio - Dima Clinic{% endblock %}
+
+{% block content %}
+<div class="container-fluid">
+    <div class="d-flex justify-content-between align-items-center mb-4">
+        <h2><i class="fas fa-flask text-info me-2"></i>Laboratorio</h2>
+        <div>
+            <a href="{{ url_for('nueva_orden_laboratorio') }}" class="btn btn-success">
+                <i class="fas fa-plus me-2"></i>Nueva Orden
+            </a>
+        </div>
+    </div>
+
+    <!-- Filtros y búsqueda -->
+    <div class="card mb-4">
+        <div class="card-body">
+            <div class="row">
+                <div class="col-md-3">
+                    <label for="filtroEstado" class="form-label">Estado</label>
+                    <select class="form-select" id="filtroEstado" onchange="aplicarFiltros()">
+                        <option value="">Todos los estados</option>
+                        <option value="solicitado">Solicitado</option>
+                        <option value="en_proceso">En Proceso</option>
+                        <option value="completado">Completado</option>
+                        <option value="validado">Validado</option>
+                    </select>
+                </div>
+                <div class="col-md-3">
+                    <label for="filtroOrigen" class="form-label">Origen del Paciente</label>
+                    <select class="form-select" id="filtroOrigen" onchange="aplicarFiltros()">
+                        <option value="">Todos los orígenes</option>
+                        <option value="interno">Interno</option>
+                        <option value="externo">Externo</option>
+                    </select>
+                </div>
+                <div class="col-md-3">
+                    <label for="filtroPrioridad" class="form-label">Prioridad</label>
+                    <select class="form-select" id="filtroPrioridad" onchange="aplicarFiltros()">
+                        <option value="">Todas las prioridades</option>
+                        <option value="urgente">Urgente</option>
+                        <option value="alta">Alta</option>
+                        <option value="normal">Normal</option>
+                        <option value="baja">Baja</option>
+                    </select>
+                </div>
+                <div class="col-md-3">
+                    <label class="form-label">&nbsp;</label>
+                    <div class="d-grid">
+                        <button type="button" class="btn btn-outline-secondary" onclick="limpiarFiltros()">
+                            <i class="fas fa-times me-2"></i>Limpiar Filtros
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Tabla de órdenes -->
+    <div class="card">
+        <div class="card-header">
+            <h5 class="mb-0"><i class="fas fa-list me-2"></i>Cola de Órdenes de Laboratorio</h5>
+        </div>
+        <div class="card-body">
+            {% if ordenes %}
+            <div class="table-responsive">
+                <table class="table table-hover" id="tablaOrdenes">
+                    <thead class="table-light">
+                        <tr>
+                            <th>ID</th>
+                            <th>Paciente</th>
+                            <th>Tipo de Examen</th>
+                            <th>Médico Solicitante</th>
+                            <th>Fecha Solicitud</th>
+                            <th>Prioridad</th>
+                            <th>Estado</th>
+                            <th>Acciones</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for orden in ordenes %}
+                        <tr>
+                            <td><span class="badge bg-secondary">#{{ orden.id }}</span></td>
+                            <td>
+                                <div class="d-flex align-items-center">
+                                    <i class="fas fa-user-injured text-primary me-2"></i>
+                                    <div>
+                                        <strong>{{ orden.paciente.apellido }}, {{ orden.paciente.nombre }}</strong>
+                                        <br>
+                                        <small class="text-muted">
+                                            Cédula/RIF: {{ orden.paciente.dni }}
+                                            {% if orden.origen_paciente == 'externo' %}
+                                            <span class="badge bg-warning ms-1">Externo</span>
+                                            {% endif %}
+                                        </small>
+                                    </div>
+                                </div>
+                            </td>
+                            <td>
+                                <div class="d-flex align-items-center">
+                                    <i class="fas fa-flask text-info me-2"></i>
+                                    <div>
+                                        <strong>{{ orden.tipo_examen.nombre }}</strong>
+                                        {% if orden.motivo %}
+                                        <br><small class="text-muted">{{ orden.motivo[:50] }}{% if orden.motivo|length > 50 %}...{% endif %}</small>
+                                        {% endif %}
+                                    </div>
+                                </div>
+                            </td>
+                            <td>
+                                <div class="d-flex align-items-center">
+                                    <i class="fas fa-user-md text-success me-2"></i>
+                                    <div>
+                                        <strong>Dr. {{ orden.medico_solicitante.apellido }}</strong>
+                                        <br><small class="text-muted">{{ orden.medico_solicitante.especialidad }}</small>
+                                    </div>
+                                </div>
+                            </td>
+                            <td>
+                                <div class="d-flex align-items-center">
+                                    <i class="fas fa-calendar text-warning me-2"></i>
+                                    <div>
+                                        <strong>{{ orden.fecha_solicitud.strftime('%d/%m/%Y') }}</strong>
+                                        <br><small class="text-muted">{{ orden.fecha_solicitud.strftime('%H:%M') }}</small>
+                                    </div>
+                                </div>
+                            </td>
+                            <td>
+                                {% if orden.prioridad == 'urgente' %}
+                                    <span class="badge bg-danger">Urgente</span>
+                                {% elif orden.prioridad == 'alta' %}
+                                    <span class="badge bg-warning">Alta</span>
+                                {% elif orden.prioridad == 'normal' %}
+                                    <span class="badge bg-info">Normal</span>
+                                {% elif orden.prioridad == 'baja' %}
+                                    <span class="badge bg-secondary">Baja</span>
+                                {% endif %}
+                            </td>
+                            <td>
+                                {% if orden.estado == 'solicitado' %}
+                                    <span class="badge bg-warning">Solicitado</span>
+                                {% elif orden.estado == 'en_proceso' %}
+                                    <span class="badge bg-info">En Proceso</span>
+                                {% elif orden.estado == 'completado' %}
+                                    <span class="badge bg-success">Completado</span>
+                                {% elif orden.estado == 'validado' %}
+                                    <span class="badge bg-primary">Validado</span>
+                                {% endif %}
+                            </td>
+                            <td>
+                                <div class="btn-group" role="group">
+                                    <button type="button" class="btn btn-sm btn-outline-primary" 
+                                            data-bs-toggle="modal" data-bs-target="#modalDetalle{{ orden.id }}">
+                                        <i class="fas fa-eye"></i>
+                                    </button>
+                                    {% if orden.estado != 'validado' %}
+                                    <a href="{{ url_for('cargar_resultados_laboratorio', orden_id=orden.id) }}" 
+                                       class="btn btn-sm btn-outline-success">
+                                        <i class="fas fa-edit"></i>
+                                    </a>
+                                    {% endif %}
+                                    {% if orden.estado == 'completado' %}
+                                    <form method="POST" action="{{ url_for('validar_orden_laboratorio', orden_id=orden.id) }}" 
+                                          style="display:inline;" onsubmit="return confirm('¿Validar orden y enviar a historia médica?');">
+                                        <button type="submit" class="btn btn-sm btn-outline-primary">
+                                            <i class="fas fa-check"></i>
+                                        </button>
+                                    </form>
+                                    {% elif orden.estado == 'en_proceso' %}
+                                    <form method="POST" action="{{ url_for('marcar_completado_laboratorio', orden_id=orden.id) }}" 
+                                          style="display:inline;" onsubmit="return confirm('¿Marcar orden como completado?');">
+                                        <button type="submit" class="btn btn-sm btn-outline-success" title="Marcar como Completado">
+                                            <i class="fas fa-flag-checkered"></i>
+                                        </button>
+                                    </form>
+                                    {% endif %}
+                                    {% if orden.estado in ['completado', 'validado'] %}
+                                    <a href="{{ url_for('facturar_orden_laboratorio', orden_id=orden.id) }}" 
+                                       class="btn btn-sm btn-outline-success" title="Generar Factura">
+                                        <i class="fas fa-file-invoice-dollar"></i>
+                                    </a>
+                                    <a href="{{ url_for('imprimir_resultados_laboratorio', orden_id=orden.id) }}" 
+                                       class="btn btn-sm btn-outline-info" title="Imprimir Resultados">
+                                        <i class="fas fa-print"></i>
+                                    </a>
+                                    <form method="POST" action="{{ url_for('enviar_resultados_laboratorio', orden_id=orden.id) }}" 
+                                          style="display:inline;" onsubmit="return confirm('¿Enviar resultados por correo?');">
+                                        <button type="submit" class="btn btn-sm btn-outline-warning" title="Enviar por Correo">
+                                            <i class="fas fa-envelope"></i>
+                                        </button>
+                                    </form>
+                                    {% endif %}
+                                </div>
+                            </td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+            {% else %}
+            <div class="text-center py-5">
+                <i class="fas fa-flask fa-3x text-muted mb-3"></i>
+                <h5 class="text-muted">No hay órdenes de laboratorio</h5>
+                <p class="text-muted">Comience registrando una nueva orden</p>
+                <a href="{{ url_for('nueva_orden_laboratorio') }}" class="btn btn-success">
+                    <i class="fas fa-plus me-2"></i>Crear Orden
+                </a>
+            </div>
+            {% endif %}
+        </div>
+    </div>
+</div>
+
+<!-- Modales de detalle -->
+{% for orden in ordenes %}
+<div class="modal fade" id="modalDetalle{{ orden.id }}" tabindex="-1">
+    <div class="modal-dialog modal-lg">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title">
+                    <i class="fas fa-flask text-info me-2"></i>Detalle de Orden #{{ orden.id }}
+                </h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body">
+                <div class="row">
+                    <div class="col-md-6">
+                        <h6><i class="fas fa-user-injured me-2"></i>Paciente</h6>
+                        <p><strong>{{ orden.paciente.apellido }}, {{ orden.paciente.nombre }}</strong><br>
+                        Cédula/RIF: {{ orden.paciente.dni }}<br>
+                        Tel: {{ orden.paciente.telefono or 'No especificado' }}<br>
+                        <span class="badge bg-{{ 'warning' if orden.origen_paciente == 'externo' else 'info' }}">
+                            {{ 'Externo' if orden.origen_paciente == 'externo' else 'Interno' }}
+                        </span></p>
+                    </div>
+                    <div class="col-md-6">
+                        <h6><i class="fas fa-user-md me-2"></i>Médico Solicitante</h6>
+                        <p><strong>Dr. {{ orden.medico_solicitante.apellido }}, {{ orden.medico_solicitante.nombre }}</strong><br>
+                        Especialidad: {{ orden.medico_solicitante.especialidad }}</p>
+                    </div>
+                </div>
+                <hr>
+                <div class="row">
+                    <div class="col-md-6">
+                        <h6><i class="fas fa-flask me-2"></i>Información del Examen</h6>
+                        <p><strong>Tipo:</strong> {{ orden.tipo_examen.nombre }}<br>
+                        <strong>Prioridad:</strong> 
+                        <span class="badge bg-{{ 'danger' if orden.prioridad == 'urgente' else 'warning' if orden.prioridad == 'alta' else 'info' }}">
+                            {{ orden.prioridad|capitalize }}
+                        </span><br>
+                        <strong>Estado:</strong> 
+                        <span class="badge bg-{{ 'warning' if orden.estado == 'solicitado' else 'info' if orden.estado == 'en_proceso' else 'success' if orden.estado == 'completado' else 'primary' }}">
+                            {{ orden.estado|replace('_', ' ')|capitalize }}
+                        </span></p>
+                    </div>
+                    <div class="col-md-6">
+                        <h6><i class="fas fa-calendar me-2"></i>Fechas</h6>
+                        <p><strong>Solicitud:</strong> {{ orden.fecha_solicitud.strftime('%d/%m/%Y %H:%M') }}<br>
+                        {% if orden.fecha_toma_muestra %}
+                        <strong>Toma de Muestra:</strong> {{ orden.fecha_toma_muestra.strftime('%d/%m/%Y %H:%M') }}
+                        {% else %}
+                        <strong>Toma de Muestra:</strong> <span class="text-muted">Pendiente</span>
+                        {% endif %}<br>
+                        {% if orden.fecha_validacion %}
+                        <strong>Validación:</strong> {{ orden.fecha_validacion.strftime('%d/%m/%Y %H:%M') }}
+                        {% endif %}</p>
+                    </div>
+                </div>
+                <hr>
+                <div class="row">
+                    <div class="col-12">
+                        <h6><i class="fas fa-sticky-note me-2"></i>Motivo</h6>
+                        <p>{{ orden.motivo }}</p>
+                    </div>
+                </div>
+                {% if orden.observaciones %}
+                <hr>
+                <div class="row">
+                    <div class="col-12">
+                        <h6><i class="fas fa-comment me-2"></i>Observaciones</h6>
+                        <p>{{ orden.observaciones }}</p>
+                    </div>
+                </div>
+                {% endif %}
+                {% if orden.resultados %}
+                <hr>
+                <div class="row">
+                    <div class="col-12">
+                        <h6><i class="fas fa-chart-line me-2"></i>Resultados</h6>
+                        <table class="table table-sm">
+                            <thead>
+                                <tr>
+                                    <th>Parámetro</th>
+                                    <th>Valor</th>
+                                    <th>Unidad</th>
+                                    <th>Estado</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                {% for resultado in orden.resultados %}
+                                <tr>
+                                    <td>{{ resultado.parametro }}</td>
+                                    <td>{{ resultado.valor }}</td>
+                                    <td>{{ resultado.unidad or '-' }}</td>
+                                    <td>
+                                        {% if resultado.anormal %}
+                                            <span class="badge bg-danger">Anormal</span>
+                                        {% else %}
+                                            <span class="badge bg-success">Normal</span>
+                                        {% endif %}
+                                    </td>
+                                </tr>
+                                {% endfor %}
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+                {% endif %}
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cerrar</button>
+                {% if orden.estado != 'validado' %}
+                <a href="{{ url_for('cargar_resultados_laboratorio', orden_id=orden.id) }}" class="btn btn-success">
+                    <i class="fas fa-edit me-2"></i>Cargar Resultados
+                </a>
+                {% endif %}
+                {% if orden.estado == 'completado' %}
+                <form method="POST" action="{{ url_for('validar_orden_laboratorio', orden_id=orden.id) }}" 
+                      style="display:inline;" onsubmit="return confirm('¿Validar orden y enviar a historia médica?');">
+                    <button type="submit" class="btn btn-primary">
+                        <i class="fas fa-check me-2"></i>Validar
+                    </button>
+                </form>
+                {% endif %}
+            </div>
+        </div>
+    </div>
+</div>
+{% endfor %}
+
+<script>
+function aplicarFiltros() {
+    const estado = document.getElementById('filtroEstado').value;
+    const origen = document.getElementById('filtroOrigen').value;
+    const prioridad = document.getElementById('filtroPrioridad').value;
+    
+    const url = new URL(window.location);
+    if (estado) url.searchParams.set('estado', estado);
+    if (origen) url.searchParams.set('origen', origen);
+    if (prioridad) url.searchParams.set('prioridad', prioridad);
+    
+    window.location = url.toString();
+}
+
+function limpiarFiltros() {
+    window.location = '{{ url_for("laboratorio") }}';
+}
+</script>
+{% endblock %}

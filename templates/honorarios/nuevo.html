@@ -1,0 +1,152 @@
+{% extends "base.html" %}
+
+{% block title %}Nuevo Honorario - Sistema Médico{% endblock %}
+
+{% block content %}
+<div class="container-fluid">
+    <div class="d-flex justify-content-between flex-wrap flex-md-nowrap align-items-center pt-3 pb-2 mb-3 border-bottom">
+        <h1 class="h2">
+            <i class="fas fa-dollar-sign me-2"></i>Nuevo Honorario
+        </h1>
+        <div class="btn-toolbar mb-2 mb-md-0">
+            <a href="{{ url_for('honorarios') }}" class="btn btn-outline-secondary">
+                <i class="fas fa-arrow-left me-2"></i>Volver
+            </a>
+        </div>
+    </div>
+
+    <div class="row justify-content-center">
+        <div class="col-lg-8">
+            <div class="card">
+                <div class="card-header">
+                    <h5 class="card-title mb-0">
+                        <i class="fas fa-user-edit me-2"></i>Configuración del Honorario
+                    </h5>
+                </div>
+                <div class="card-body">
+                    <form method="POST" id="honorarioForm">
+                        <div class="mb-3">
+                            <label for="medico_id" class="form-label">Médico *</label>
+                            <select class="form-select" id="medico_id" name="medico_id" required>
+                                <option value="">Seleccione un médico...</option>
+                                {% for medico in medicos %}
+                                <option value="{{ medico.id }}" {% if medico_id == medico.id %}selected{% endif %}>
+                                    {{ medico.nombre }} {{ medico.apellido }} - {{ medico.especialidad }}
+                                </option>
+                                {% endfor %}
+                            </select>
+                        </div>
+
+                        <div class="alert alert-info">
+                            <i class="fas fa-info-circle me-2"></i>
+                            Este esquema de honorarios se aplicará de forma <strong>global</strong> a todos los servicios del médico seleccionado.
+                        </div>
+
+                        <div class="mb-3">
+                            <label class="form-label">Tipo de Cálculo Global *</label>
+                            <div class="d-flex gap-4">
+                                <div class="form-check">
+                                    <input class="form-check-input" type="radio" name="tipo" id="tipoPorcentaje"
+                                           value="porcentaje">
+                                    <label class="form-check-label" for="tipoPorcentaje">
+                                        <i class="fas fa-percent me-1"></i>Porcentaje del total facturado
+                                    </label>
+                                </div>
+                                <div class="form-check">
+                                    <input class="form-check-input" type="radio" name="tipo" id="tipoMonto"
+                                           value="monto_directo" checked>
+                                    <label class="form-check-label" for="tipoMonto">
+                                        <i class="fas fa-money-bill me-1"></i>Monto Fijo por servicio
+                                    </label>
+                                </div>
+                            </div>
+                            <div class="form-text" id="tipoAyuda">
+                                Monto fijo que cobra el médico por cada servicio realizado.
+                            </div>
+                        </div>
+
+                        <div class="mb-3" id="valorContainer">
+                            <label for="valor" class="form-label" id="valorLabel">Porcentaje Global (%) *</label>
+                            <div class="input-group">
+                                <span class="input-group-text" id="valorPrefijo" style="display: none;">$</span>
+                                <input type="number" class="form-control" id="valor" name="valor" step="0.01"
+                                       min="0.01" required placeholder="0.00">
+                                <span class="input-group-text" id="valorSufijo">%</span>
+                            </div>
+                            <div class="form-text">
+                                Este valor se aplicará al cálculo de honorarios según el tipo seleccionado.
+                            </div>
+                        </div>
+
+                        <div class="mb-3">
+                            <label for="descripcion" class="form-label">Descripción</label>
+                            <textarea class="form-control" id="descripcion" name="descripcion" rows="2"
+                                      placeholder="Detalles adicionales del esquema de honorarios"></textarea>
+                        </div>
+
+                        <div class="row mt-4">
+                            <div class="col-12">
+                                <hr>
+                                <div class="d-flex justify-content-end gap-2">
+                                    <a href="{{ url_for('honorarios') }}" class="btn btn-outline-danger">
+                                        <i class="fas fa-times me-2"></i>Cancelar
+                                    </a>
+                                    <button type="submit" class="btn btn-primary">
+                                        <i class="fas fa-save me-2"></i>Guardar Esquema Global
+                                    </button>
+                                </div>
+                            </div>
+                        </div>
+                    </form>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script>
+const radios = document.querySelectorAll('input[name="tipo"]');
+const valorInput = document.getElementById('valor');
+const valorLabel = document.getElementById('valorLabel');
+const valorPrefijo = document.getElementById('valorPrefijo');
+const valorSufijo = document.getElementById('valorSufijo');
+const tipoAyuda = document.getElementById('tipoAyuda');
+
+function actualizarTipo() {
+    const tipo = document.querySelector('input[name="tipo"]:checked').value;
+    if (tipo === 'porcentaje') {
+        valorLabel.textContent = 'Porcentaje Global (%) *';
+        valorPrefijo.style.display = 'none';
+        valorSufijo.style.display = '';
+        valorInput.max = 100;
+        valorInput.placeholder = 'Ej: 10';
+        tipoAyuda.textContent = 'Porcentaje del total facturado que cobra el médico por todos sus servicios (1-100).';
+    } else {
+        valorLabel.textContent = 'Monto Fijo Global ($) *';
+        valorPrefijo.style.display = '';
+        valorSufijo.style.display = 'none';
+        valorInput.removeAttribute('max');
+        valorInput.placeholder = '0.00';
+        tipoAyuda.textContent = 'Monto fijo que cobra el médico por cada servicio realizado.';
+    }
+}
+
+radios.forEach(r => r.addEventListener('change', actualizarTipo));
+
+// Validación del formulario
+document.getElementById('honorarioForm').addEventListener('submit', function(e) {
+    const tipo = document.querySelector('input[name="tipo"]:checked').value;
+    const valor = parseFloat(valorInput.value);
+    if (tipo === 'porcentaje' && (valor <= 0 || valor > 100)) {
+        alert('El porcentaje debe ser mayor que 0 y menor o igual a 100');
+        e.preventDefault();
+        return;
+    }
+    if (tipo === 'monto_directo' && valor <= 0) {
+        alert('El monto debe ser mayor que 0');
+        e.preventDefault();
+        return;
+    }
+});
+</script>
+{% endblock %}

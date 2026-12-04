@@ -1,0 +1,230 @@
+{% extends 'base.html' %}
+{% block title %}Master de Facturación — Medisoft{% endblock %}
+
+{% block content %}
+<div class="container-fluid px-4 py-3">
+
+  <!-- Encabezado -->
+  <div class="d-flex justify-content-between align-items-center mb-4">
+    <div>
+      <h1 class="h3 fw-bold mb-0" style="color:#667eea;">
+        <i class="fas fa-list-alt me-2"></i>Master de Facturación
+      </h1>
+      <p class="text-muted mb-0 small">Todas las facturas emitidas y reimpresión</p>
+    </div>
+    <div class="btn-group">
+      <button onclick="imprimirListado()" class="btn btn-primary">
+        <i class="fas fa-print me-2"></i>Imprimir Listado
+      </button>
+      <a href="{{ url_for('facturacion') }}" class="btn btn-outline-secondary">
+        <i class="fas fa-arrow-left me-2"></i>Volver a Facturación
+      </a>
+    </div>
+  </div>
+
+  <!-- KPI Cards -->
+  <div class="row g-3 mb-4">
+    <div class="col-6 col-md-3">
+      <div class="card border-0 shadow-sm h-100" style="border-left:4px solid #667eea !important; border-radius:12px;">
+        <div class="card-body">
+          <div class="d-flex align-items-center">
+            <div class="rounded-circle p-2 me-3" style="background:rgba(102,126,234,0.1);">
+              <i class="fas fa-file-invoice-dollar" style="color:#667eea; font-size:1.4rem;"></i>
+            </div>
+            <div>
+              <div class="text-muted small">Facturado (mes)</div>
+              <div class="fw-bold fs-5">{{ '{:,.2f}'.format(total_mes) }}</div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+    <div class="col-6 col-md-3">
+      <div class="card border-0 shadow-sm h-100" style="border-left:4px solid #28a745 !important; border-radius:12px;">
+        <div class="card-body">
+          <div class="d-flex align-items-center">
+            <div class="rounded-circle p-2 me-3" style="background:rgba(40,167,69,0.1);">
+              <i class="fas fa-check-circle" style="color:#28a745; font-size:1.4rem;"></i>
+            </div>
+            <div>
+              <div class="text-muted small">Cobrado (mes)</div>
+              <div class="fw-bold fs-5 text-success">{{ '{:,.2f}'.format(cobrado_mes) }}</div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+    <div class="col-6 col-md-3">
+      <div class="card border-0 shadow-sm h-100" style="border-left:4px solid #dc3545 !important; border-radius:12px;">
+        <div class="card-body">
+          <div class="d-flex align-items-center">
+            <div class="rounded-circle p-2 me-3" style="background:rgba(220,53,69,0.1);">
+              <i class="fas fa-clock" style="color:#dc3545; font-size:1.4rem;"></i>
+            </div>
+            <div>
+              <div class="text-muted small">Pendiente (mes)</div>
+              <div class="fw-bold fs-5 text-danger">{{ '{:,.2f}'.format(pendiente_mes) }}</div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+    <div class="col-6 col-md-3">
+      <div class="card border-0 shadow-sm h-100" style="border-left:4px solid #ffc107 !important; border-radius:12px;">
+        <div class="card-body">
+          <div class="d-flex align-items-center">
+            <div class="rounded-circle p-2 me-3" style="background:rgba(255,193,7,0.1);">
+              <i class="fas fa-list-alt" style="color:#ffc107; font-size:1.4rem;"></i>
+            </div>
+            <div>
+              <div class="text-muted small">Total Facturas</div>
+              <div class="fw-bold fs-5">{{ total_facturas }}</div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Filtros -->
+  <div class="card border-0 shadow-sm mb-3" style="border-radius:12px;">
+    <div class="card-body py-3">
+      <form method="GET" class="row g-2 align-items-center">
+        <div class="col-md-5">
+          <div class="input-group input-group-sm">
+            <span class="input-group-text bg-white border-end-0">
+              <i class="fas fa-search text-muted"></i>
+            </span>
+            <input type="text" name="q" value="{{ busqueda }}" class="form-control border-start-0"
+                   placeholder="Buscar por paciente o N° factura...">
+          </div>
+        </div>
+        <div class="col-md-3">
+          <select name="estado" class="form-select form-select-sm">
+            <option value="">— Todos los estados —</option>
+            <option value="borrador" {% if estado_filtro=='borrador' %}selected{% endif %}>Borrador</option>
+            <option value="emitida" {% if estado_filtro=='emitida' %}selected{% endif %}>Emitida</option>
+            <option value="parcial" {% if estado_filtro=='parcial' %}selected{% endif %}>Pago Parcial</option>
+            <option value="pagada" {% if estado_filtro=='pagada' %}selected{% endif %}>Pagada</option>
+            <option value="anulada" {% if estado_filtro=='anulada' %}selected{% endif %}>Anulada</option>
+          </select>
+        </div>
+        <div class="col-md-2">
+          <button type="submit" class="btn btn-primary btn-sm w-100">
+            <i class="fas fa-filter me-1"></i>Filtrar
+          </button>
+        </div>
+        <div class="col-md-2">
+          <a href="{{ url_for('master_facturacion') }}" class="btn btn-outline-secondary btn-sm w-100">
+            <i class="fas fa-times me-1"></i>Limpiar
+          </a>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Tabla -->
+  <div class="card border-0 shadow-sm" style="border-radius:12px;">
+    <div class="card-body p-0">
+      {% if facturas %}
+      <div class="table-responsive" id="tablaFacturas">
+        <table class="table table-hover align-middle mb-0">
+          <thead style="background:linear-gradient(135deg,#667eea,#764ba2); color:white;">
+            <tr>
+              <th class="px-3 py-3 rounded-top-start">N° Factura</th>
+              <th>Paciente</th>
+              <th>Fecha</th>
+              <th class="text-end">Total</th>
+              <th class="text-end">Pagado</th>
+              <th class="text-end">Pendiente</th>
+              <th class="text-center">Estado</th>
+              <th class="text-center rounded-top-end">Acciones</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for f in facturas %}
+            <tr>
+              <td class="px-3">
+                <a href="{{ url_for('detalle_factura', id=f.id) }}" class="fw-bold text-decoration-none" style="color:#667eea;">
+                  {{ f.numero_factura }}
+                </a>
+              </td>
+              <td>
+                <span class="fw-semibold">{{ f.paciente.apellido }}, {{ f.paciente.nombre }}</span>
+                <br><small class="text-muted">{{ f.paciente.dni }}</small>
+              </td>
+              <td>
+                <span class="small">{{ f.fecha_emision.strftime('%d/%m/%Y') }}</span>
+                {% if f.fecha_vencimiento %}
+                <br><small class="text-muted">Vence: {{ f.fecha_vencimiento.strftime('%d/%m/%Y') }}</small>
+                {% endif %}
+              </td>
+              <td class="text-end fw-bold">{{ '{:,.2f}'.format(f.total_ajustado) }}</td>
+              <td class="text-end text-success">{{ '{:,.2f}'.format(f.monto_pagado) }}</td>
+              <td class="text-end text-danger fw-bold">{{ '{:,.2f}'.format(f.saldo_pendiente) }}</td>
+              <td class="text-center">
+                {% set badge = {
+                  'borrador': ('secondary','Borrador'),
+                  'emitida': ('primary','Emitida'),
+                  'parcial': ('warning','Parcial'),
+                  'pagada': ('success','Pagada'),
+                  'anulada': ('danger','Anulada')
+                } %}
+                {% set b = badge.get(f.estado, ('secondary', f.estado)) %}
+                <span class="badge bg-{{ b[0] }} rounded-pill">{{ b[1] }}</span>
+              </td>
+              <td class="text-center">
+                <div class="btn-group btn-group-sm">
+                  <a href="{{ url_for('detalle_factura', id=f.id) }}" class="btn btn-outline-primary" title="Ver detalle">
+                    <i class="fas fa-eye"></i>
+                  </a>
+                  <a href="{{ url_for('descargar_pdf_factura', id=f.id) }}" class="btn btn-outline-danger" title="Descargar PDF">
+                    <i class="fas fa-file-pdf"></i>
+                  </a>
+                  {% if f.estado in ('borrador','emitida') %}
+                  <a href="{{ url_for('editar_factura', id=f.id) }}" class="btn btn-outline-warning" title="Editar">
+                    <i class="fas fa-edit"></i>
+                  </a>
+                  {% endif %}
+                </div>
+              </td>
+            </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+      {% else %}
+      <div class="text-center py-5">
+        <i class="fas fa-file-invoice-dollar fa-3x text-muted mb-3"></i>
+        <h5 class="text-muted">No hay facturas registradas</h5>
+        <a href="{{ url_for('nueva_factura') }}" class="btn btn-primary mt-2">
+          <i class="fas fa-plus me-2"></i>Crear primera factura
+        </a>
+      </div>
+      {% endif %}
+    </div>
+  </div>
+
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+function imprimirListado() {
+  window.print();
+}
+
+// Agregar estilos específicos para impresión
+const style = document.createElement('style');
+style.textContent = `
+  @media print {
+    .no-print { display: none !important; }
+    .card { border: 1px solid #ddd !important; box-shadow: none !important; }
+    .btn { display: none !important; }
+    body { background: white !important; }
+    .table { font-size: 10pt !important; }
+  }
+`;
+document.head.appendChild(style);
+</script>
+{% endblock %}

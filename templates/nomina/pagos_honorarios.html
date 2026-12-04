@@ -1,0 +1,50 @@
+{% extends "base.html" %}
+
+{% block title %}Pagos de Honorarios - Nómina{% endblock %}
+
+{% block content %}
+<div class="container-fluid">
+    <div class="d-flex justify-content-between flex-wrap flex-md-nowrap align-items-center pt-3 pb-2 mb-3 border-bottom">
+        <h1 class="h2">
+            <i class="fas fa-hand-holding-usd me-2"></i>Pagos de Honorarios
+        </h1>
+        <div class="btn-toolbar mb-2 mb-md-0">
+            <a href="{{ url_for('honorarios') }}" class="btn btn-outline-secondary">
+                <i class="fas fa-dollar-sign me-2"></i>Configurar Honorarios
+            </a>
+        </div>
+    </div>
+
+    <div class="row justify-content-center">
+        <div class="col-lg-6">
+            <div class="card">
+                <div class="card-header">
+                    <h5 class="card-title mb-0">
+                        <i class="fas fa-search me-2"></i>Buscar Médico
+                    </h5>
+                </div>
+                <div class="card-body">
+                    <form method="POST" action="{{ url_for('buscar_facturas_medico') }}">
+                        <div class="mb-3">
+                            <label for="medico_id" class="form-label">Seleccione el Médico *</label>
+                            <select class="form-select" id="medico_id" name="medico_id" required>
+                                <option value="">Seleccione un médico...</option>
+                                {% for medico in medicos %}
+                                <option value="{{ medico.id }}">
+                                    {{ medico.nombre }} {{ medico.apellido }} - {{ medico.especialidad }}
+                                </option>
+                                {% endfor %}
+                            </select>
+                        </div>
+                        <div class="d-grid">
+                            <button type="submit" class="btn btn-primary">
+                                <i class="fas fa-search me-2"></i>Buscar Facturas
+                            </button>
+                        </div>
+                    </form>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}

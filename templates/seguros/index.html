@@ -1,0 +1,133 @@
+{% extends "base.html" %}
+
+{% block title %}Seguros - Sistema Médico{% endblock %}
+
+{% block content %}
+<div class="container-fluid">
+    <div class="d-flex justify-content-between flex-wrap flex-md-nowrap align-items-center pt-3 pb-2 mb-3 border-bottom">
+        <h1 class="h2">
+            <i class="fas fa-shield-alt me-2"></i>Gestión de Seguros
+        </h1>
+        <div class="btn-toolbar mb-2 mb-md-0">
+            <a href="{{ url_for('nuevo_seguro') }}" class="btn btn-primary">
+                <i class="fas fa-plus me-2"></i>Nuevo Seguro
+            </a>
+        </div>
+    </div>
+
+    <!-- Filtros y búsqueda -->
+    <div class="card mb-4">
+        <div class="card-body">
+            <div class="row">
+                <div class="col-md-4">
+                    <div class="input-group">
+                        <span class="input-group-text">
+                            <i class="fas fa-search"></i>
+                        </span>
+                        <input type="text" class="form-control" id="searchInput" placeholder="Buscar seguros...">
+                    </div>
+                </div>
+                <div class="col-md-3">
+                    <button class="btn btn-outline-secondary" onclick="limpiarFiltros()">
+                        <i class="fas fa-times me-2"></i>Limpiar Filtros
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Tabla de seguros -->
+    <div class="card">
+        <div class="card-header">
+            <h5 class="card-title mb-0">
+                <i class="fas fa-list me-2"></i>Lista de Seguros
+            </h5>
+        </div>
+        <div class="card-body">
+            <div class="table-responsive">
+                <table class="table table-striped table-hover" id="segurosTable">
+                    <thead class="table-dark">
+                        <tr>
+                            <th>Nombre</th>
+                            <th>RIF</th>
+                            <th>Teléfono</th>
+                            <th>Contacto</th>
+                            <th>Cobertura</th>
+                            <th>Pacientes Afiliados</th>
+                            <th>Fecha Registro</th>
+                            <th>Acciones</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for seguro in seguros %}
+                        <tr>
+                            <td>{{ seguro.nombre }}</td>
+                            <td>{{ seguro.rif or 'N/A' }}</td>
+                            <td>{{ seguro.telefono or 'N/A' }}</td>
+                            <td>{{ seguro.contacto or 'N/A' }}</td>
+                            <td>{{ seguro.cobertura or 'N/A' }}</td>
+                            <td>
+                                <span class="badge bg-success">{{ seguro.pacientes|length }} afiliado(s)</span>
+                            </td>
+                            <td>{{ seguro.fecha_registro.strftime('%d/%m/%Y') }}</td>
+                            <td>
+                                <div class="btn-group" role="group">
+                                    <a href="{{ url_for('editar_seguro', id=seguro.id) }}" class="btn btn-sm btn-outline-warning" title="Editar">
+                                        <i class="fas fa-edit"></i>
+                                    </a>
+                                    <form method="POST" action="{{ url_for('eliminar_seguro', id=seguro.id) }}"
+                                          onsubmit="return confirm('¿Está seguro de que desea eliminar este seguro?');">
+                                        <button type="submit" class="btn btn-sm btn-outline-danger" title="Eliminar">
+                                            <i class="fas fa-trash"></i>
+                                        </button>
+                                    </form>
+                                </div>
+                            </td>
+                        </tr>
+                        {% else %}
+                        <tr>
+                            <td colspan="8" class="text-center text-muted">
+                                <i class="fas fa-inbox fa-2x mb-2"></i><br>
+                                No hay seguros registrados
+                            </td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script>
+// Búsqueda en tiempo real
+document.getElementById('searchInput').addEventListener('keyup', function() {
+    const searchTerm = this.value.toLowerCase();
+    const table = document.getElementById('segurosTable');
+    const rows = table.getElementsByTagName('tbody')[0].getElementsByTagName('tr');
+    
+    for (let row of rows) {
+        const cells = row.getElementsByTagName('td');
+        let found = false;
+        
+        for (let cell of cells) {
+            if (cell.textContent.toLowerCase().includes(searchTerm)) {
+                found = true;
+                break;
+            }
+        }
+        
+        row.style.display = found ? '' : 'none';
+    }
+});
+
+function limpiarFiltros() {
+    document.getElementById('searchInput').value = '';
+    const table = document.getElementById('segurosTable');
+    const rows = table.getElementsByTagName('tbody')[0].getElementsByTagName('tr');
+    for (let row of rows) {
+        row.style.display = '';
+    }
+}
+</script>
+{% endblock %}

@@ -1,0 +1,159 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<title>Factura {{ factura.numero_factura }} — Medisoft</title>
+<style>
+  body { font-family: Arial, sans-serif; font-size: 12px; margin: 30px; color:#222; }
+  table { width: 100%; border-collapse: collapse; }
+  th { background:#667eea; color:#fff; padding:8px; border:1px solid #ddd; text-align:left; }
+  td { padding:6px; border:1px solid #ddd; }
+  .right { text-align:right; }
+  .center { text-align:center; }
+  .header-box { border:2px solid #667eea; padding:16px; border-radius:8px; margin-bottom:20px; }
+  .info-grid { display:table; width:100%; }
+  .info-cell { display:table-cell; width:50%; vertical-align:top; }
+  .total-row { font-weight:bold; background:#f8f9fa; }
+  .badge { padding:3px 10px; border-radius:4px; color:#fff; font-weight:bold; }
+  .no-print { margin-top:24px; text-align:center; }
+  .no-print a, .no-print button { padding:8px 16px; margin:0 6px; border-radius:6px; border:none;
+      background:#667eea; color:#fff; text-decoration:none; cursor:pointer; font-size:13px; }
+  .no-print a { background:#6c757d; }
+  @media print { .no-print { display:none; } }
+</style>
+</head>
+<body>
+  <div class="header-box">
+    <div class="center">
+      {% if empresa %}
+      <strong style="font-size:18px;">{{ empresa.razon_social }}</strong><br>
+      RIF: {{ empresa.rif }}<br>
+      {{ empresa.direccion }}
+      {% else %}
+      <strong style="font-size:18px;">CLÍNICA</strong>
+      {% endif %}
+    </div>
+    <hr style="border-color:#667eea;margin:12px 0;">
+    <div class="info-grid">
+      <div class="info-cell">
+        <strong>FACTURA N°:</strong> {{ factura.numero_factura }}<br>
+        {% if factura.numero_control %}<strong>N° CONTROL:</strong> {{ factura.numero_control }}<br>{% endif %}
+        {% set badge = {'pagada':'#28a745','emitida':'#007bff','parcial':'#ffc107','anulada':'#dc3545','borrador':'#6c757d'}.get(factura.estado, '#6c757d') %}
+        <strong>Estado:</strong> <span class="badge" style="background:{{ badge }};">{{ factura.estado.upper() }}</span><br>
+        <strong>Fecha Emisión:</strong> {{ factura.fecha_emision.strftime('%d/%m/%Y') }}<br>
+        {% if factura.fecha_vencimiento %}<strong>Vence:</strong> {{ factura.fecha_vencimiento.strftime('%d/%m/%Y') }}<br>{% endif %}
+      </div>
+      <div class="info-cell">
+        <strong>Paciente:</strong> {{ factura.paciente.nombre }} {{ factura.paciente.apellido }}<br>
+        <strong>Cédula/RIF:</strong> {{ factura.paciente.dni }}<br>
+        {% if factura.medico %}<strong>Médico:</strong> {{ factura.medico.nombre }} {{ factura.medico.apellido }}<br>{% endif %}
+      </div>
+    </div>
+  </div>
+
+  {% if factura.observaciones and ('Hospitalización' in factura.observaciones or 'Cirugía' in factura.observaciones or 'Tratamiento' in factura.observaciones) %}
+  <div style="background:#f8f9fa;padding:10px;border:1px solid #ddd;margin-bottom:20px;border-radius:4px;">
+    <strong style="color:#667eea;">Detalles de Procedimientos:</strong><br>
+    <span style="font-size:11px;">{{ factura.observaciones }}</span>
+  </div>
+  {% endif %}
+
+  <table>
+    <thead>
+      <tr>
+        <th>Descripción</th>
+        <th style="width:80px;" class="center">Cant.</th>
+        <th style="width:100px;" class="right">Precio Unit.</th>
+        <th style="width:100px;" class="right">Subtotal</th>
+      </tr>
+    </thead>
+    <tbody>
+      {% for item in factura.items %}
+      <tr>
+        <td>{{ item.descripcion }}</td>
+        <td class="center">{{ '%.2f'|format(item.cantidad) }}</td>
+        <td class="right">{{ '{:,.2f}'.format(item.precio_unitario) }}</td>
+        <td class="right">{{ '{:,.2f}'.format(item.subtotal) }}</td>
+      </tr>
+      {% endfor %}
+    </tbody>
+    <tfoot>
+      <tr>
+        <td colspan="3" class="right"><strong>Subtotal:</strong></td>
+        <td class="right">{{ '{:,.2f}'.format(factura.subtotal) }}</td>
+      </tr>
+      {% if factura.descuento %}
+      <tr>
+        <td colspan="3" class="right"><strong>Descuento:</strong></td>
+        <td class="right">- {{ '{:,.2f}'.format(factura.descuento) }}</td>
+      </tr>
+      {% endif %}
+      <tr>
+        <td colspan="3" class="right"><strong>IVA ({{ factura.impuesto|round(0)|int }}%):</strong></td>
+        <td class="right">{{ '{:,.2f}'.format(factura.subtotal * (factura.impuesto/100)) }}</td>
+      </tr>
+      {% if factura.total_creditos %}
+      <tr>
+        <td colspan="3" class="right" style="color:#28a745;"><strong>Notas de Crédito:</strong></td>
+        <td class="right" style="color:#28a745;">- {{ '{:,.2f}'.format(factura.total_creditos) }}</td>
+      </tr>
+      {% endif %}
+      {% if factura.total_debitos %}
+      <tr>
+        <td colspan="3" class="right" style="color:#dc3545;"><strong>Notas de Débito:</strong></td>
+        <td class="right" style="color:#dc3545;">+ {{ '{:,.2f}'.format(factura.total_debitos) }}</td>
+      </tr>
+      {% endif %}
+      {% if factura.igtf_total_num %}
+      <tr>
+        <td colspan="3" class="right" style="color:#dc3545;"><strong>IGTF (divisas efectivo):</strong></td>
+        <td class="right" style="color:#dc3545;">+ {{ '{:,.2f}'.format(factura.igtf_total_num) }}</td>
+      </tr>
+      {% endif %}
+      <tr class="total-row">
+        <td colspan="3" class="right" style="font-size:14px;"><strong>TOTAL:</strong></td>
+        <td class="right" style="font-size:14px;"><strong>{{ '{:,.2f}'.format(factura.total_ajustado) }}</strong></td>
+      </tr>
+      {% if factura.igtf_total_num %}
+      <tr class="total-row">
+        <td colspan="3" class="right" style="color:#dc3545;"><strong>TOTAL CON IGTF:</strong></td>
+        <td class="right" style="color:#dc3545;"><strong>{{ '{:,.2f}'.format(factura.total_con_igtf) }}</strong></td>
+      </tr>
+      {% endif %}
+      {% if factura.tasa_cambio_aplicada and factura.total_bs_bcv %}
+      <tr>
+        <td colspan="3" class="right"><strong>Tasa BCV / Total en Bs:</strong></td>
+        <td class="right">{{ '{:,.4f}'.format(factura.tasa_cambio_aplicada) }} · Bs {{ '{:,.2f}'.format(factura.total_bs_bcv) }}</td>
+      </tr>
+      {% endif %}
+      <tr>
+        <td colspan="3" class="right"><strong>Monto Pagado:</strong></td>
+        <td class="right" style="color:#28a745;">{{ '{:,.2f}'.format(factura.monto_pagado) }}</td>
+      </tr>
+      <tr>
+        <td colspan="3" class="right"><strong>Saldo Pendiente:</strong></td>
+        <td class="right" style="color:#dc3545;"><strong>{{ '{:,.2f}'.format(factura.saldo_pendiente) }}</strong></td>
+      </tr>
+    </tfoot>
+  </table>
+
+  {% if factura.observaciones %}
+  <p><strong>Observaciones:</strong> {{ factura.observaciones }}</p>
+  {% endif %}
+
+  <div class="no-print">
+    <button onclick="window.print()">Imprimir</button>
+    <a href="{{ url_for('facturacion') }}">Volver a Facturación</a>
+  </div>
+
+  <script>
+    var destinoFacturacion = "{{ url_for('facturacion') }}";
+    window.addEventListener('load', function () {
+      try { window.print(); } catch (e) {}
+    });
+    window.addEventListener('afterprint', function () {
+      window.location.href = destinoFacturacion;
+    });
+  </script>
+</body>
+</html>

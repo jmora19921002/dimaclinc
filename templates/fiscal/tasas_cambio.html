@@ -1,0 +1,110 @@
+{% extends 'base.html' %}
+
+{% block title %}Tasa de Cambio BCV - Dima Clinic{% endblock %}
+
+{% block content %}
+<div class="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4 mb-6">
+    <div>
+        <h1 class="text-2xl font-bold text-slate-800"><i class="fas fa-dollar-sign text-emerald-600 mr-2"></i>Tasa de Cambio (Referencia BCV)</h1>
+        <p class="text-sm text-slate-500 mt-1">Registro diario de la tasa Bs por USD usada en facturación, multipago e IGTF.</p>
+    </div>
+</div>
+
+<!-- Tasa vigente -->
+<div class="grid grid-cols-1 md:grid-cols-3 gap-4 mb-6">
+    <div class="bg-white rounded-xl border border-slate-200 p-4">
+        <p class="text-xs text-slate-500 uppercase tracking-wide">Tasa vigente USD → VES</p>
+        <p class="text-3xl font-bold text-emerald-700 mt-1">
+            {% if vigente %}{{ '{:,.4f}'.format(vigente.tasa) }} Bs{% else %}Sin registrar{% endif %}
+        </p>
+        {% if vigente %}
+        <p class="text-xs text-slate-500 mt-1">Del {{ vigente.fecha.strftime('%d/%m/%Y') }}</p>
+        {% endif %}
+    </div>
+    <div class="bg-white rounded-xl border border-slate-200 p-4">
+        <p class="text-xs text-slate-500 uppercase tracking-wide">IGTF</p>
+        <p class="text-3xl font-bold text-indigo-700 mt-1">{{ '{:.2f}'.format((cfg_fiscal.tasa_igtf or 0) * 100) }}%</p>
+        <p class="text-xs text-slate-500 mt-1">Aplica a: {{ cfg_fiscal.metodos_igtf or 'Efectivo USD' }}</p>
+    </div>
+    <div class="bg-white rounded-xl border border-slate-200 p-4">
+        <p class="text-xs text-slate-500 uppercase tracking-wide">Facturación electrónica</p>
+        <p class="mt-1">
+            {% if cfg_fiscal.habilitar_facturacion_electronica %}
+            <span class="text-sm font-bold text-emerald-600">Activa</span>
+            <span class="text-xs bg-emerald-100 text-emerald-700 border border-emerald-300 rounded px-2 py-0.5 ml-1">{{ cfg_fiscal.ambiente_facturacion }}</span>
+            {% else %}
+            <span class="text-sm font-bold text-slate-500">Desactivada</span>
+            {% endif %}
+        </p>
+        <a href="{{ url_for('fiscal.series_facturacion') }}" class="text-xs text-indigo-600 hover:underline mt-2 inline-block"><i class="fas fa-cog mr-1"></i>Configurar</a>
+    </div>
+</div>
+
+<!-- Registrar tasa -->
+<div class="bg-white rounded-xl border border-slate-200 p-5 mb-6">
+    <h2 class="font-bold text-slate-800 mb-4"><i class="fas fa-plus-circle text-indigo-600 mr-2"></i>Registrar tasa del día</h2>
+    <form method="POST" action="{{ url_for('fiscal.tasas_cambio_guardar') }}" class="grid grid-cols-1 md:grid-cols-5 gap-3 items-end">
+        <div>
+            <label class="text-sm text-slate-600">Fecha</label>
+            <input type="date" name="fecha" class="w-full border border-slate-300 rounded-lg px-3 py-2 text-sm">
+        </div>
+        <div>
+            <label class="text-sm text-slate-600">Moneda origen</label>
+            <select name="moneda_origen" class="w-full border border-slate-300 rounded-lg px-3 py-2 text-sm">
+                <option value="USD">USD ($)</option>
+                <option value="EUR">EUR (€)</option>
+                <option value="COP">COP ($)</option>
+            </select>
+        </div>
+        <div>
+            <label class="text-sm text-slate-600">Moneda destino</label>
+            <select name="moneda_destino" class="w-full border border-slate-300 rounded-lg px-3 py-2 text-sm">
+                <option value="VES">Bolívares (Bs)</option>
+            </select>
+        </div>
+        <div>
+            <label class="text-sm text-slate-600">Tasa * <span class="text-slate-400">(Bs por 1 USD)</span></label>
+            <input type="number" step="0.0001" min="0.0001" name="tasa" required
+                   class="w-full border border-slate-300 rounded-lg px-3 py-2 text-sm" placeholder="Ej: 86.4210">
+        </div>
+        <button type="submit" class="px-4 py-2 bg-emerald-600 hover:bg-emerald-700 text-white rounded-lg text-sm whitespace-nowrap">
+            <i class="fas fa-save mr-1"></i>Guardar tasa
+        </button>
+    </form>
+</div>
+
+<!-- Historial -->
+<div class="bg-white rounded-xl border border-slate-200 p-5">
+    <h2 class="font-bold text-slate-800 mb-4"><i class="fas fa-history text-slate-500 mr-2"></i>Historial de tasas</h2>
+    {% if historial %}
+    <div class="overflow-x-auto">
+        <table class="w-full text-sm">
+            <thead>
+                <tr class="text-left text-slate-500 border-b border-slate-200">
+                    <th class="py-2 pr-3">Fecha</th>
+                    <th class="py-2 pr-3">Par</th>
+                    <th class="py-2 pr-3 text-right">Tasa</th>
+                    <th class="py-2">Vigente</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for t in historial %}
+                <tr class="border-b border-slate-100">
+                    <td class="py-2 pr-3 text-slate-700">{{ t.fecha.strftime('%d/%m/%Y') }}</td>
+                    <td class="py-2 pr-3 text-slate-600">{{ t.moneda_origen }} → {{ t.moneda_destino }}</td>
+                    <td class="py-2 pr-3 text-right font-semibold text-slate-800">{{ '{:,.4f}'.format(t.tasa) }}</td>
+                    <td class="py-2">
+                        {% if t.es_actual %}
+                        <span class="text-xs bg-emerald-100 text-emerald-700 border border-emerald-300 rounded px-2 py-0.5">Sí</span>
+                        {% else %}<span class="text-xs text-slate-400">—</span>{% endif %}
+                    </td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+    {% else %}
+    <p class="text-sm text-slate-500">No hay tasas registradas todavía.</p>
+    {% endif %}
+</div>
+{% endblock %}

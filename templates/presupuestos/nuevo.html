@@ -1,0 +1,208 @@
+{% extends 'base.html' %}
+{% block title %}Nuevo Presupuesto{% endblock %}
+{% block content %}
+<div class="mb-4 d-flex justify-content-between align-items-center">
+    <div>
+        <h1 class="text-2xl font-bold text-gray-800"><i class="fas fa-file-invoice text-info mr-2"></i>Nuevo Presupuesto</h1>
+        <p class="text-muted small">Genere una cotización para el paciente</p>
+    </div>
+    <a href="{{ url_for('presupuestos') }}" class="btn btn-outline-secondary"><i class="fas fa-arrow-left mr-2"></i>Volver</a>
+</div>
+
+<form method="POST">
+<div class="row g-4">
+    <!-- Datos generales -->
+    <div class="col-md-8">
+        <div class="card shadow-sm">
+            <div class="card-header bg-white"><h6 class="fw-bold mb-0"><i class="fas fa-info-circle text-info mr-2"></i>Información del Presupuesto</h6></div>
+            <div class="card-body">
+                <div class="row g-3">
+                    <div class="col-md-6">
+                        <label class="form-label fw-semibold">Paciente *</label>
+                        <select name="paciente_id" class="form-select" required>
+                            <option value="">-- Seleccionar paciente --</option>
+                            {% for p in pacientes %}<option value="{{ p.id }}">{{ p.apellido }}, {{ p.nombre }} — {{ p.dni }}</option>{% endfor %}
+                        </select>
+                    </div>
+                    <div class="col-md-6">
+                        <label class="form-label fw-semibold">Médico Tratante</label>
+                        <select name="medico_id" class="form-select">
+                            <option value="">-- Sin médico --</option>
+                            {% for m in medicos %}<option value="{{ m.id }}">{{ m.nombre }} {{ m.apellido }}</option>{% endfor %}
+                        </select>
+                    </div>
+                    <div class="col-12">
+                        <label class="form-label fw-semibold">Título / Motivo *</label>
+                        <input type="text" name="titulo" class="form-control" required placeholder="Ej: Presupuesto para apendicectomía">
+                    </div>
+                    <div class="col-12">
+                        <label class="form-label fw-semibold">Descripción</label>
+                        <textarea name="descripcion" class="form-control" rows="2" placeholder="Descripción general del procedimiento o servicio"></textarea>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Ítems -->
+        <div class="card shadow-sm mt-4">
+            <div class="card-header bg-white d-flex justify-content-between align-items-center">
+                <h6 class="fw-bold mb-0"><i class="fas fa-list text-success mr-2"></i>Servicios / Ítems</h6>
+                <button type="button" class="btn btn-sm btn-outline-success" id="btnAddPre"><i class="fas fa-plus mr-1"></i>Añadir ítem</button>
+            </div>
+            <div class="card-body p-0">
+                <div class="table-responsive">
+                    <table class="table table-bordered mb-0">
+                        <thead class="table-light">
+                            <tr><th>Tarifa de Referencia</th><th>Descripción *</th><th>Cant.</th><th>P. Unit.</th><th>Subtotal</th><th></th></tr>
+                        </thead>
+                        <tbody id="preItems">
+                            <tr class="pre-item">
+                                <td>
+                                    <select name="tarifa_id[]" class="form-select form-select-sm" onchange="cargarTarifa(this)">
+                                        <option value="">-- Manual --</option>
+                                        {% for t in tarifas %}<option value="{{ t.id }}" data-precio="{{ t.precio_base }}" data-nombre="{{ t.nombre }}">{{ t.nombre }}</option>{% endfor %}
+                                    </select>
+                                </td>
+                                <td><input type="text" name="descripcion[]" class="form-control form-control-sm pre-desc" required placeholder="Descripción del servicio"></td>
+                                <td><input type="number" name="cantidad[]" class="form-control form-control-sm pre-qty" min="0.01" step="0.01" value="1" oninput="calcPreRow(this)"></td>
+                                <td><input type="number" name="precio_unitario[]" class="form-control form-control-sm pre-price" min="0" step="0.01" value="0" oninput="calcPreRow(this)"></td>
+                                <td><input type="text" class="form-control form-control-sm pre-sub" readonly value="0.00"></td>
+                                <td><button type="button" class="btn btn-sm btn-danger btn-del-pre"><i class="fas fa-trash"></i></button></td>
+                            </tr>
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Panel derecho: financiamiento y totales -->
+    <div class="col-md-4">
+        <div class="card shadow-sm mb-4">
+            <div class="card-header bg-white"><h6 class="fw-bold mb-0"><i class="fas fa-hand-holding-usd text-primary mr-2"></i>Financiamiento</h6></div>
+            <div class="card-body">
+                <div class="mb-3">
+                    <label class="form-label fw-semibold">Tipo *</label>
+                    <select name="tipo_financiamiento" class="form-select" id="tipoFin" onchange="toggleFin()">
+                        <option value="particular">Particular</option>
+                        <option value="seguro">Seguro</option>
+                        <option value="empresa">Empresa</option>
+                    </select>
+                </div>
+                <div id="bloqueSeguro" class="mb-3 d-none">
+                    <label class="form-label fw-semibold">Seguro</label>
+                    <select name="seguro_id" class="form-select">
+                        <option value="">-- Seleccionar --</option>
+                        {% for s in seguros %}<option value="{{ s.id }}">{{ s.nombre }}</option>{% endfor %}
+                    </select>
+                </div>
+                <div id="bloqueEmpresa" class="mb-3 d-none">
+                    <label class="form-label fw-semibold">Empresa</label>
+                    <select name="empresa_afiliadora_id" class="form-select">
+                        <option value="">-- Seleccionar --</option>
+                        {% for e in empresas %}<option value="{{ e.id }}">{{ e.nombre }}</option>{% endfor %}
+                    </select>
+                </div>
+                <div class="mb-3">
+                    <label class="form-label fw-semibold">Vencimiento</label>
+                    <input type="date" name="fecha_vencimiento" class="form-control">
+                </div>
+            </div>
+        </div>
+
+        <div class="card shadow-sm mb-4">
+            <div class="card-header bg-white"><h6 class="fw-bold mb-0"><i class="fas fa-calculator text-warning mr-2"></i>Totales</h6></div>
+            <div class="card-body">
+                <div class="mb-2 d-flex justify-content-between">
+                    <span>Subtotal:</span><strong id="dispSubtotal">0.00</strong>
+                </div>
+                <div class="mb-2">
+                    <label class="form-label small fw-semibold">Descuento (Bs.)</label>
+                    <input type="number" name="descuento" id="descuento" class="form-control form-control-sm" min="0" step="0.01" value="0" oninput="calcTotales()">
+                </div>
+                <div class="mb-2">
+                    <label class="form-label small fw-semibold">IVA (%)</label>
+                    <input type="number" name="impuesto" id="ivaPre" class="form-control form-control-sm" min="0" step="0.01" value="16" oninput="calcTotales()">
+                </div>
+                <hr>
+                <div class="d-flex justify-content-between fs-5">
+                    <span class="fw-bold">TOTAL:</span><strong id="dispTotal" class="text-success">0.00</strong>
+                </div>
+            </div>
+        </div>
+
+        <div class="card shadow-sm">
+            <div class="card-header bg-white"><h6 class="fw-bold mb-0"><i class="fas fa-sticky-note text-secondary mr-2"></i>Observaciones</h6></div>
+            <div class="card-body">
+                <div class="mb-3">
+                    <label class="form-label fw-semibold small">Observaciones</label>
+                    <textarea name="observaciones" class="form-control" rows="2" placeholder="Notas adicionales..."></textarea>
+                </div>
+                <div class="mb-3">
+                    <label class="form-label fw-semibold small">Condiciones</label>
+                    <textarea name="condiciones" class="form-control" rows="2" placeholder="Condiciones de pago, vigencia..."></textarea>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<div class="d-flex justify-content-end gap-2 mt-4">
+    <a href="{{ url_for('presupuestos') }}" class="btn btn-secondary">Cancelar</a>
+    <button type="submit" class="btn btn-info text-white"><i class="fas fa-save mr-2"></i>Crear Presupuesto</button>
+</div>
+</form>
+{% endblock %}
+{% block scripts %}
+<script>
+function cargarTarifa(sel) {
+    const opt = sel.options[sel.selectedIndex];
+    const row = sel.closest('.pre-item');
+    if (opt.value) {
+        row.querySelector('.pre-desc').value = opt.dataset.nombre;
+        row.querySelector('.pre-price').value = parseFloat(opt.dataset.precio).toFixed(2);
+        calcPreRow(row.querySelector('.pre-price'));
+    }
+}
+function calcPreRow(el) {
+    const row = el.closest('.pre-item');
+    const qty = parseFloat(row.querySelector('.pre-qty').value)||0;
+    const price = parseFloat(row.querySelector('.pre-price').value)||0;
+    row.querySelector('.pre-sub').value = (qty*price).toFixed(2);
+    calcTotales();
+}
+function calcTotales() {
+    let sub = 0;
+    document.querySelectorAll('.pre-sub').forEach(c => sub += parseFloat(c.value)||0);
+    const desc = parseFloat(document.getElementById('descuento').value)||0;
+    const iva = parseFloat(document.getElementById('ivaPre').value)||0;
+    const base = Math.max(0, sub - desc);
+    const total = base + base*(iva/100);
+    document.getElementById('dispSubtotal').textContent = sub.toFixed(2);
+    document.getElementById('dispTotal').textContent = total.toFixed(2);
+}
+document.getElementById('btnAddPre').addEventListener('click', () => {
+    const clone = document.querySelector('.pre-item').cloneNode(true);
+    clone.querySelectorAll('input').forEach(i => i.value = i.classList.contains('pre-qty') ? '1' : (i.classList.contains('pre-sub') ? '0.00' : '0'));
+    clone.querySelectorAll('select').forEach(s => s.selectedIndex = 0);
+    clone.querySelector('.pre-desc').value = '';
+    clone.querySelector('[name="tarifa_id[]"]').addEventListener('change', function(){cargarTarifa(this);});
+    clone.querySelector('.pre-qty').addEventListener('input', function(){calcPreRow(this);});
+    clone.querySelector('.pre-price').addEventListener('input', function(){calcPreRow(this);});
+    document.getElementById('preItems').appendChild(clone);
+});
+document.getElementById('preItems').addEventListener('click', e => {
+    if (e.target.closest('.btn-del-pre')) {
+        if (document.querySelectorAll('.pre-item').length > 1) {
+            e.target.closest('.pre-item').remove();
+            calcTotales();
+        }
+    }
+});
+function toggleFin() {
+    const val = document.getElementById('tipoFin').value;
+    document.getElementById('bloqueSeguro').classList.toggle('d-none', val !== 'seguro');
+    document.getElementById('bloqueEmpresa').classList.toggle('d-none', val !== 'empresa');
+}
+</script>
+{% endblock %}

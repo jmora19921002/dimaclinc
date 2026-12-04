@@ -1,0 +1,209 @@
+{% extends "base.html" %}
+
+{% block title %}Facturar Estudio - Imagenología{% endblock %}
+
+{% block content %}
+<div class="container-fluid">
+    <div class="d-flex justify-content-between align-items-center mb-4">
+        <h2><i class="fas fa-file-invoice-dollar text-success me-2"></i>Generar Factura - Imagenología</h2>
+        <a href="{{ url_for('imagenologia') }}" class="btn btn-secondary">
+            <i class="fas fa-arrow-left me-2"></i>Volver
+        </a>
+    </div>
+
+    <div class="row">
+        <div class="col-md-8">
+            <div class="card">
+                <div class="card-header">
+                    <h5 class="mb-0"><i class="fas fa-file-invoice me-2"></i>Detalles de la Factura</h5>
+                </div>
+                <div class="card-body">
+                    <form method="POST">
+                        <!-- Información del Paciente -->
+                        <div class="alert alert-info">
+                            <h6><i class="fas fa-user-injured me-2"></i>Paciente</h6>
+                            <p><strong>{{ orden.paciente.apellido }}, {{ orden.paciente.nombre }}</strong><br>
+                            Cédula/RIF: {{ orden.paciente.dni }}<br>
+                            Email: {{ orden.paciente.email or 'No especificado' }}</p>
+                        </div>
+
+                        <!-- Información del Estudio -->
+                        <div class="alert alert-warning">
+                            <h6><i class="fas fa-x-ray me-2"></i>Estudio de Imagenología</h6>
+                            <p><strong>{{ orden.tipo_examen.nombre }}</strong><br>
+                            Código: {{ orden.tipo_examen.codigo }}<br>
+                            Categoría: {{ orden.tipo_examen.categoria }}<br>
+                            {% if orden.area_cuerpo %}
+                            Área: {{ orden.area_cuerpo }}<br>
+                            {% endif %}
+                            {% if orden.contraste %}
+                            <span class="badge bg-primary">Con contraste</span>
+                            {% endif %}
+                            </p>
+                        </div>
+
+                        <!-- Detalles de Facturación -->
+                        <div class="row mb-3">
+                            <div class="col-md-6">
+                                <label for="precio" class="form-label">Precio Unitario</label>
+                                <input type="number" class="form-control" id="precio" name="precio" 
+                                       value="{{ orden.tipo_examen.precio or 0 }}" step="0.01" readonly>
+                            </div>
+                            <div class="col-md-6">
+                                <label for="cantidad" class="form-label">Cantidad</label>
+                                <input type="number" class="form-control" id="cantidad" name="cantidad" 
+                                       value="1" step="1" readonly>
+                            </div>
+                        </div>
+
+                        <div class="row mb-3">
+                            <div class="col-md-6">
+                                <label for="subtotal" class="form-label">Subtotal</label>
+                                <input type="number" class="form-control" id="subtotal" name="subtotal" 
+                                       value="{{ orden.tipo_examen.precio or 0 }}" step="0.01" readonly>
+                            </div>
+                            <div class="col-md-6">
+                                <label for="impuesto" class="form-label">IVA (16%)</label>
+                                <input type="number" class="form-control" id="impuesto" name="impuesto" 
+                                       value="{{ (orden.tipo_examen.precio or 0) * 0.16 }}" step="0.01" readonly>
+                            </div>
+                        </div>
+
+                        <div class="row mb-3">
+                            <div class="col-md-6">
+                                <label for="descuento" class="form-label">Descuento</label>
+                                <input type="number" class="form-control" id="descuento" name="descuento" 
+                                       value="0" step="0.01" oninput="calcularTotal()">
+                            </div>
+                            <div class="col-md-6">
+                                <label for="total" class="form-label">Total a Pagar</label>
+                                <input type="number" class="form-control" id="total" name="total" 
+                                       value="{{ (orden.tipo_examen.precio or 0) * 1.16 }}" step="0.01" readonly>
+                            </div>
+                        </div>
+
+                        <div class="row mb-3">
+                            <div class="col-md-6">
+                                <label for="fecha_vencimiento" class="form-label">Fecha de Vencimiento</label>
+                                <input type="date" class="form-control" id="fecha_vencimiento" name="fecha_vencimiento">
+                            </div>
+                            <div class="col-md-6">
+                                <label for="metodo_pago" class="form-label">Método de Pago</label>
+                                <select class="form-select" id="metodo_pago" name="metodo_pago">
+                                    <option value="efectivo">Efectivo</option>
+                                    <option value="transferencia">Transferencia</option>
+                                    <option value="tarjeta">Tarjeta de Crédito/Débito</option>
+                                    <option value="seguro">Seguro</option>
+                                </select>
+                            </div>
+                        </div>
+
+                        <div class="mb-3">
+                            <label for="observaciones" class="form-label">Observaciones</label>
+                            <textarea class="form-control" id="observaciones" name="observaciones" 
+                                      rows="3" placeholder="Observaciones adicionales de la factura..."></textarea>
+                        </div>
+
+                        <div class="row">
+                            <div class="col-md-12">
+                                <button type="submit" class="btn btn-success">
+                                    <i class="fas fa-save me-2"></i>Generar Factura
+                                </button>
+                                <a href="{{ url_for('imagenologia') }}" class="btn btn-secondary">
+                                    <i class="fas fa-times me-2"></i>Cancelar
+                                </a>
+                            </div>
+                        </div>
+                    </form>
+                </div>
+            </div>
+        </div>
+
+        <div class="col-md-4">
+            <div class="card mb-4">
+                <div class="card-header">
+                    <h5 class="mb-0"><i class="fas fa-info-circle me-2"></i>Información de la Orden</h5>
+                </div>
+                <div class="card-body">
+                    <div class="mb-3">
+                        <strong>ID Orden:</strong> #{{ orden.id }}
+                    </div>
+                    <div class="mb-3">
+                        <strong>Fecha Solicitud:</strong> {{ orden.fecha_solicitud.strftime('%d/%m/%Y %H:%M') }}
+                    </div>
+                    <div class="mb-3">
+                        <strong>Prioridad:</strong> 
+                        <span class="badge bg-{{ 'danger' if orden.prioridad == 'urgente' else 'warning' if orden.prioridad == 'alta' else 'info' }}">
+                            {{ orden.prioridad|capitalize }}
+                        </span>
+                    </div>
+                    <div class="mb-3">
+                        <strong>Estado:</strong> 
+                        <span class="badge bg-{{ 'success' if orden.estado == 'validado' else 'info' if orden.estado == 'completado' else 'warning' }}">
+                            {{ orden.estado|replace('_', ' ')|capitalize }}
+                        </span>
+                    </div>
+                    <div class="mb-3">
+                        <strong>Médico Solicitante:</strong> Dr. {{ orden.medico_solicitante.apellido }}
+                    </div>
+                    {% if orden.tecnico %}
+                    <div class="mb-3">
+                        <strong>Técnico:</strong> {{ orden.tecnico.nombre }} {{ orden.tecnico.apellido }}
+                    </div>
+                    {% endif %}
+                    {% if orden.resultados and orden.resultados[0].radiologo %}
+                    <div class="mb-3">
+                        <strong>Radiólogo:</strong> Dr. {{ orden.resultados[0].radiologo.apellido }}
+                    </div>
+                    {% endif %}
+                </div>
+            </div>
+
+            <div class="card">
+                <div class="card-header">
+                    <h5 class="mb-0"><i class="fas fa-calculator me-2"></i>Resumen</h5>
+                </div>
+                <div class="card-body">
+                    <table class="table table-sm">
+                        <tr>
+                            <td>Subtotal:</td>
+                            <td class="text-end">{{ orden.tipo_examen.precio or 0 }} Bs</td>
+                        </tr>
+                        <tr>
+                            <td>IVA (16%):</td>
+                            <td class="text-end">{{ (orden.tipo_examen.precio or 0) * 0.16 }} Bs</td>
+                        </tr>
+                        <tr>
+                            <td>Descuento:</td>
+                            <td class="text-end" id="resumenDescuento">0.00 Bs</td>
+                        </tr>
+                        <tr class="table-primary">
+                            <td><strong>Total:</strong></td>
+                            <td class="text-end"><strong id="resumenTotal">{{ (orden.tipo_examen.precio or 0) * 1.16 }} Bs</strong></td>
+                        </tr>
+                    </table>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script>
+function calcularTotal() {
+    const precio = parseFloat(document.getElementById('precio').value) || 0;
+    const cantidad = parseFloat(document.getElementById('cantidad').value) || 1;
+    const descuento = parseFloat(document.getElementById('descuento').value) || 0;
+    
+    const subtotal = precio * cantidad;
+    const impuesto = subtotal * 0.16;
+    const total = subtotal + impuesto - descuento;
+    
+    document.getElementById('subtotal').value = subtotal.toFixed(2);
+    document.getElementById('impuesto').value = impuesto.toFixed(2);
+    document.getElementById('total').value = total.toFixed(2);
+    
+    document.getElementById('resumenDescuento').textContent = descuento.toFixed(2) + ' Bs';
+    document.getElementById('resumenTotal').textContent = total.toFixed(2) + ' Bs';
+}
+</script>
+{% endblock %}

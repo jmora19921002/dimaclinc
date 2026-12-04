@@ -1,0 +1,305 @@
+{% extends "base.html" %}
+
+{% block title %}Ficha del Médico - Sistema Médico{% endblock %}
+
+{% block content %}
+<div class="container-fluid">
+    <div class="d-flex justify-content-between flex-wrap flex-md-nowrap align-items-center pt-3 pb-2 mb-3 border-bottom">
+        <h1 class="h2">
+            <i class="fas fa-user-md me-2"></i>Ficha del Médico
+        </h1>
+        <div class="btn-toolbar mb-2 mb-md-0">
+            <a href="{{ url_for('medicos') }}" class="btn btn-outline-secondary">
+                <i class="fas fa-arrow-left me-2"></i>Volver
+            </a>
+        </div>
+    </div>
+
+    <div class="row justify-content-center">
+        <div class="col-lg-8">
+            <div class="card mb-4">
+                <div class="card-header">
+                    <h5 class="card-title mb-0">
+                        <i class="fas fa-user-edit me-2"></i>Información del Médico
+                    </h5>
+                </div>
+                <div class="card-body">
+                    <form method="POST" id="medicoForm">
+                        <div class="mb-3">
+                            <label for="dni" class="form-label">Cédula/RIF *</label>
+                            <input type="text" class="form-control" id="dni" name="dni" required
+                                   pattern="[0-9]{8}" maxlength="8" placeholder="12345678"
+                                   value="{{ medico.dni }}">
+                            <div class="form-text">Ingrese el Cédula/RIF sin puntos ni espacios</div>
+                        </div>
+
+                        <div class="row">
+                            <div class="col-md-6 mb-3">
+                                <label for="nombre" class="form-label">Nombre *</label>
+                                <input type="text" class="form-control" id="nombre" name="nombre" required
+                                       value="{{ medico.nombre }}">
+                            </div>
+                            <div class="col-md-6 mb-3">
+                                <label for="apellido" class="form-label">Apellido *</label>
+                                <input type="text" class="form-control" id="apellido" name="apellido" required
+                                       value="{{ medico.apellido }}">
+                            </div>
+                        </div>
+
+                        <div class="mb-3">
+                            <label for="especialidad" class="form-label">Especialidad *</label>
+                            <select class="form-select" id="especialidad" name="especialidad" required>
+                                <option value="">Seleccione una especialidad...</option>
+                                {% set especialidades = ['Cardiología', 'Dermatología', 'Endocrinología', 'Gastroenterología', 'Ginecología', 'Neurología', 'Oftalmología', 'Ortopedia', 'Pediatría', 'Psiquiatría', 'Traumatología', 'Urología', 'Medicina General', 'Cirugía General', 'Anestesiología', 'Radiología', 'Patología', 'Otra'] %}
+                                {% for esp in especialidades %}
+                                <option value="{{ esp }}" {% if medico.especialidad == esp %}selected{% endif %}>{{ esp }}</option>
+                                {% endfor %}
+                            </select>
+                        </div>
+
+                        <div class="row">
+                            <div class="col-md-6 mb-3">
+                                <label for="telefono" class="form-label">Teléfono</label>
+                                <input type="tel" class="form-control" id="telefono" name="telefono"
+                                       placeholder="+54 9 11 1234-5678" value="{{ medico.telefono or '' }}">
+                            </div>
+                            <div class="col-md-6 mb-3">
+                                <label for="email" class="form-label">Email</label>
+                                <input type="email" class="form-control" id="email" name="email"
+                                       placeholder="medico@email.com" value="{{ medico.email or '' }}">
+                            </div>
+                        </div>
+
+                        <div class="row mt-4">
+                            <div class="col-12">
+                                <hr>
+                                <div class="d-flex justify-content-end gap-2">
+                                    <a href="{{ url_for('medicos') }}" class="btn btn-outline-danger">
+                                        <i class="fas fa-times me-2"></i>Cancelar
+                                    </a>
+                                    <button type="submit" class="btn btn-primary">
+                                        <i class="fas fa-save me-2"></i>Guardar Cambios
+                                    </button>
+                                </div>
+                            </div>
+                        </div>
+                    </form>
+                </div>
+            </div>
+
+            <!-- Tipo de Honorarios -->
+            <div class="card" id="honorarios">
+                <div class="card-header d-flex justify-content-between align-items-center">
+                    <h5 class="card-title mb-0">
+                        <i class="fas fa-dollar-sign me-2"></i>Tipo de Honorarios
+                    </h5>
+                    <a href="{{ url_for('honorarios', medico_id=medico.id) }}" class="btn btn-sm btn-outline-info">
+                        <i class="fas fa-list me-1"></i>Ver todos
+                    </a>
+                </div>
+                <div class="card-body">
+                    <form method="POST" action="{{ url_for('nuevo_honorario') }}" id="honorarioForm">
+                        <input type="hidden" name="medico_id" value="{{ medico.id }}">
+                        <input type="hidden" name="destino" value="{{ url_for('editar_medico', id=medico.id) }}">
+
+                        <div class="row">
+                            <div class="col-md-6 mb-3">
+                                <label for="servicio" class="form-label">Servicio *</label>
+                                <input type="text" class="form-control" id="servicio" name="servicio" required
+                                       placeholder="Ej: Consulta, Cirugía, Hospitalización">
+                            </div>
+                            <div class="col-md-6 mb-3">
+                                <label class="form-label">Tipo de Honorario *</label>
+                                <div class="d-flex gap-4">
+                                    <div class="form-check">
+                                        <input class="form-check-input" type="radio" name="tipo" id="tipoPorcentaje"
+                                               value="porcentaje">
+                                        <label class="form-check-label" for="tipoPorcentaje">
+                                            <i class="fas fa-percent me-1"></i>Porcentaje
+                                        </label>
+                                    </div>
+                                    <div class="form-check">
+                                        <input class="form-check-input" type="radio" name="tipo" id="tipoMonto"
+                                               value="monto_directo" checked>
+                                        <label class="form-check-label" for="tipoMonto">
+                                            <i class="fas fa-money-bill me-1"></i>Monto directo
+                                        </label>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+
+                        <div class="row">
+                            <div class="col-md-4 mb-3">
+                                <label for="valor" class="form-label" id="valorLabel">Monto Directo ($) *</label>
+                                <div class="input-group">
+                                    <span class="input-group-text" id="valorPrefijo">$</span>
+                                    <input type="number" class="form-control" id="valor" name="valor" step="0.01"
+                                           min="0.01" required placeholder="0.00">
+                                    <span class="input-group-text" id="valorSufijo" style="display: none;">%</span>
+                                </div>
+                            </div>
+                            <div class="col-md-5 mb-3">
+                                <label for="descripcion" class="form-label">Descripción</label>
+                                <input type="text" class="form-control" id="descripcion" name="descripcion"
+                                       placeholder="Detalle adicional">
+                            </div>
+                            <div class="col-md-3 mb-3 d-flex align-items-end">
+                                <button type="submit" class="btn btn-primary w-100">
+                                    <i class="fas fa-plus me-2"></i>Agregar
+                                </button>
+                            </div>
+                        </div>
+                    </form>
+
+                    {% if medico.honorarios %}
+                    <hr>
+                    <div class="table-responsive">
+                        <table class="table table-sm table-striped">
+                            <thead class="table-dark">
+                                <tr>
+                                    <th>Servicio</th>
+                                    <th>Tipo</th>
+                                    <th>Valor</th>
+                                    <th>Estado</th>
+                                    <th>Acciones</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                {% for honorario in medico.honorarios %}
+                                <tr>
+                                    <td>{{ honorario.servicio }}</td>
+                                    <td>
+                                        {% if honorario.tipo == 'porcentaje' %}
+                                        <span class="badge bg-primary"><i class="fas fa-percent me-1"></i>Porcentaje</span>
+                                        {% else %}
+                                        <span class="badge bg-success"><i class="fas fa-money-bill me-1"></i>Monto directo</span>
+                                        {% endif %}
+                                    </td>
+                                    <td>
+                                        {% if honorario.tipo == 'porcentaje' %}
+                                        <strong>{{ honorario.valor|round(2) }}%</strong>
+                                        {% else %}
+                                        <strong>${{ honorario.valor|round(2) }}</strong>
+                                        {% endif %}
+                                    </td>
+                                    <td>
+                                        <span class="badge bg-{{ 'success' if honorario.activo else 'secondary' }}">
+                                            {{ 'Activo' if honorario.activo else 'Inactivo' }}
+                                        </span>
+                                    </td>
+                                    <td>
+                                        <div class="btn-group" role="group">
+                                            <a href="{{ url_for('editar_honorario', id=honorario.id) }}" class="btn btn-sm btn-outline-warning" title="Editar">
+                                                <i class="fas fa-edit"></i>
+                                            </a>
+                                            <form method="POST" action="{{ url_for('eliminar_honorario', id=honorario.id) }}"
+                                                  onsubmit="return confirm('¿Está seguro de que desea eliminar este honorario?');">
+                                                <input type="hidden" name="destino" value="{{ url_for('editar_medico', id=medico.id) }}">
+                                                <button type="submit" class="btn btn-sm btn-outline-danger" title="Eliminar">
+                                                    <i class="fas fa-trash"></i>
+                                                </button>
+                                            </form>
+                                        </div>
+                                    </td>
+                                </tr>
+                                {% endfor %}
+                            </tbody>
+                        </table>
+                    </div>
+                    {% else %}
+                    <div class="alert alert-info mt-3 mb-0 py-2">
+                        <i class="fas fa-info-circle me-2"></i>Este médico aún no tiene honorarios configurados. Use el formulario de arriba para indicar el tipo de honorario (porcentaje o monto directo) que cobra.
+                    </div>
+                    {% endif %}
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script>
+const radios = document.querySelectorAll('input[name="tipo"]');
+const valorInput = document.getElementById('valor');
+const valorLabel = document.getElementById('valorLabel');
+const valorPrefijo = document.getElementById('valorPrefijo');
+const valorSufijo = document.getElementById('valorSufijo');
+
+function actualizarTipo() {
+    const tipo = document.querySelector('input[name="tipo"]:checked').value;
+    if (tipo === 'porcentaje') {
+        valorLabel.textContent = 'Porcentaje (%) *';
+        valorPrefijo.style.display = 'none';
+        valorSufijo.style.display = '';
+        valorInput.max = 100;
+        valorInput.placeholder = 'Ej: 10';
+    } else {
+        valorLabel.textContent = 'Monto Directo ($) *';
+        valorPrefijo.style.display = '';
+        valorSufijo.style.display = 'none';
+        valorInput.removeAttribute('max');
+        valorInput.placeholder = '0.00';
+    }
+}
+
+radios.forEach(r => r.addEventListener('change', actualizarTipo));
+
+// Validación del formulario del médico
+document.getElementById('medicoForm').addEventListener('submit', function(e) {
+    const dni = document.getElementById('dni').value;
+    const nombre = document.getElementById('nombre').value;
+    const apellido = document.getElementById('apellido').value;
+
+    if (!/^\d{8}$/.test(dni)) {
+        alert('El Cédula/RIF debe tener exactamente 8 dígitos numéricos');
+        e.preventDefault();
+        return;
+    }
+    if (nombre.trim().length < 2) {
+        alert('El nombre debe tener al menos 2 caracteres');
+        e.preventDefault();
+        return;
+    }
+    if (apellido.trim().length < 2) {
+        alert('El apellido debe tener al menos 2 caracteres');
+        e.preventDefault();
+        return;
+    }
+});
+
+// Validación en tiempo real del Cédula/RIF
+document.getElementById('dni').addEventListener('input', function() {
+    this.value = this.value.replace(/\D/g, '');
+    if (this.value.length > 8) {
+        this.value = this.value.slice(0, 8);
+    }
+});
+
+// Validación en tiempo real del teléfono
+document.getElementById('telefono').addEventListener('input', function() {
+    this.value = this.value.replace(/[^\d\s\-\+\(\)]/g, '');
+});
+
+// Validación del honorario (tipo + valor)
+document.getElementById('honorarioForm').addEventListener('submit', function(e) {
+    const tipo = document.querySelector('input[name="tipo"]:checked').value;
+    const valor = parseFloat(valorInput.value);
+    if (tipo === 'porcentaje' && (valor <= 0 || valor > 100)) {
+        alert('El porcentaje debe ser mayor que 0 y menor o igual a 100');
+        e.preventDefault();
+        return;
+    }
+    if (tipo === 'monto_directo' && valor <= 0) {
+        alert('El monto debe ser mayor que 0');
+        e.preventDefault();
+        return;
+    }
+    const servicio = document.getElementById('servicio').value;
+    if (servicio.trim().length < 2) {
+        alert('El servicio debe tener al menos 2 caracteres');
+        e.preventDefault();
+        return;
+    }
+});
+</script>
+{% endblock %}

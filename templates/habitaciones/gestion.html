@@ -1,0 +1,222 @@
+{% extends 'base.html' %}
+
+{% block title %}Registro de Habitaciones y Camas - Dima Clinic{% endblock %}
+
+{% block content %}
+<div class="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4 mb-6">
+    <div>
+        <h1 class="text-2xl font-bold text-slate-800"><i class="fas fa-door-open text-sky-600 mr-2"></i>Registro de Habitaciones y Camas</h1>
+        <p class="text-sm text-slate-500 mt-1">Habitaciones por piso y tipo, con estado sincronizado con la pizarra de enfermería.</p>
+    </div>
+    <button onclick="toggleModal('modalNueva')" class="px-4 py-2 bg-sky-600 hover:bg-sky-700 text-white rounded-lg text-sm font-medium">
+        <i class="fas fa-plus mr-1"></i>Nueva habitación
+    </button>
+</div>
+
+<!-- KPIs -->
+{% set total_habitaciones = por_piso.values() | map('length') | sum %}
+<div class="grid grid-cols-2 md:grid-cols-4 gap-3 mb-6">
+    <div class="bg-white rounded-xl border border-slate-200 p-4">
+        <p class="text-xs text-slate-500 uppercase tracking-wide">Habitaciones</p>
+        <p class="text-2xl font-bold text-slate-800 mt-1">{{ total_habitaciones }}</p>
+    </div>
+    <div class="bg-white rounded-xl border border-slate-200 p-4">
+        <p class="text-xs text-slate-500 uppercase tracking-wide">Camas totales</p>
+        <p class="text-2xl font-bold text-slate-800 mt-1">{{ total_camas }}</p>
+    </div>
+    <div class="bg-white rounded-xl border border-emerald-200 p-4">
+        <p class="text-xs text-emerald-600 uppercase tracking-wide">Camas disponibles</p>
+        <p class="text-2xl font-bold text-emerald-600 mt-1">{{ total_camas - camas_ocupadas }}</p>
+    </div>
+    <div class="bg-white rounded-xl border border-red-200 p-4">
+        <p class="text-xs text-red-600 uppercase tracking-wide">Camas ocupadas</p>
+        <p class="text-2xl font-bold text-red-600 mt-1">{{ camas_ocupadas }}</p>
+    </div>
+</div>
+
+<!-- Habitaciones por piso -->
+{% for piso in pisos %}
+<div class="mb-6">
+    <h2 class="font-bold text-slate-700 mb-3"><i class="fas fa-building text-slate-400 mr-2"></i>Piso: {{ piso }}</h2>
+    <div class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4">
+        {% for hab in por_piso[piso] %}
+        {% set camas_hab = hab.camas | list %}
+        {% set ocupadas_hab = [] %}
+        {% for c in camas_hab %}{% if (c.estado_cama or ('Ocupada' if c.ocupada else 'Disponible')) == 'Ocupada' %}{% if ocupadas_hab.append(c) %}{% endif %}{% endif %}{% endfor %}
+        <div class="bg-white rounded-xl border {{ 'border-amber-300' if hab.estado == 'Mantenimiento' else ('border-blue-300' if hab.estado == 'Limpieza' else 'border-slate-200') }} p-4">
+            <div class="flex items-center justify-between mb-2">
+                <div>
+                    <p class="font-bold text-slate-800">Hab. {{ hab.numero }}</p>
+                    <p class="text-xs text-slate-500">{{ hab.tipo }} · {{ camas_hab | length }} cama(s)</p>
+                </div>
+                <span class="text-xs px-2 py-1 rounded-full border {{ 'bg-red-50 text-red-600 border-red-200' if hab.estado == 'Ocupada' else ('bg-amber-50 text-amber-600 border-amber-200' if hab.estado == 'Mantenimiento' else ('bg-blue-50 text-blue-600 border-blue-200' if hab.estado == 'Limpieza' else 'bg-emerald-50 text-emerald-600 border-emerald-200')) }}">
+                    {{ hab.estado }}
+                </span>
+            </div>
+            <!-- Camas -->
+            <div class="space-y-1.5 mb-3">
+                {% for c in camas_hab %}
+                {% set est = (c.estado_cama or ('Ocupada' if c.ocupada else 'Disponible')) %}
+                <div class="flex items-center justify-between border border-slate-100 rounded-lg px-2.5 py-1.5">
+                    <span class="text-sm text-slate-700"><i class="fas fa-bed {{ 'text-red-500' if est == 'Ocupada' else ('text-amber-500' if est == 'Mantenimiento' else ('text-blue-500' if est == 'Limpieza' else 'text-emerald-500')) }} mr-2"></i>{{ c.codigo_cama or c.numero }}</span>
+                    <div class="flex items-center gap-1.5">
+                        <span class="text-xs {{ 'text-red-600' if est == 'Ocupada' else 'text-slate-500' }}">{{ est }}</span>
+                        <span class="relative inline-block text-left">
+                            <form method="POST" action="{{ url_for('habitaciones.cama_estado', id=c.id) }}" class="inline-flex items-center">
+                                <select name="estado" onchange="this.form.submit()" class="text-xs border border-slate-200 rounded px-1.5 py-1 bg-white">
+                                    {% for e in estados %}
+                                    <option value="{{ e }}" {{ 'selected' if e == est }}>{{ e }}</option>
+                                    {% endfor %}
+                                </select>
+                            </form>
+                            <form method="POST" action="{{ url_for('habitaciones.cama_eliminar', id=c.id) }}" class="inline"
+                                  onsubmit="return confirm('¿Eliminar la cama {{ c.codigo_cama or c.numero }}?');">
+                                <button type="submit" class="text-slate-300 hover:text-red-500 text-xs px-1"><i class="fas fa-trash"></i></button>
+                            </form>
+                        </span>
+                    </div>
+                </div>
+                {% endfor %}
+            </div>
+            <!-- Acciones habitación -->
+            <div class="flex flex-wrap gap-1.5">
+                <button onclick="abrirCama({{ hab.id }}, '{{ hab.numero | e }}')" class="text-xs px-2 py-1.5 bg-sky-50 hover:bg-sky-100 text-sky-700 rounded">
+                    <i class="fas fa-bed mr-1"></i>+ Cama
+                </button>
+                <button onclick="abrirEditar({{ hab.id }}, '{{ hab.numero | e }}', '{{ (hab.piso or '') | e }}', '{{ hab.tipo }}', '{{ (hab.observaciones or '') | e }}')" class="text-xs px-2 py-1.5 bg-slate-100 hover:bg-slate-200 text-slate-700 rounded">
+                    <i class="fas fa-pen mr-1"></i>Editar
+                </button>
+                {% for e in estados if e != hab.estado %}
+                <form method="POST" action="{{ url_for('habitaciones.habitacion_estado', id=hab.id) }}" class="inline">
+                    <input type="hidden" name="estado" value="{{ e }}">
+                    <button type="submit" class="text-xs px-2 py-1.5 rounded border {{ 'border-blue-200 text-blue-600 hover:bg-blue-50' if e == 'Limpieza' else 'border-amber-200 text-amber-600 hover:bg-amber-50' if e == 'Mantenimiento' else 'border-emerald-200 text-emerald-600 hover:bg-emerald-50' if e == 'Disponible' else 'border-red-200 text-red-600 hover:bg-red-50' }}" title="Marcar como {{ e }}">{{ e }}</button>
+                </form>
+                {% endfor %}
+                <form method="POST" action="{{ url_for('habitaciones.habitacion_eliminar', id=hab.id) }}" class="inline" onsubmit="return confirm('¿Eliminar la habitación {{ hab.numero }}? Las camas quedarán sin habitación.');">
+                    <button type="submit" class="text-xs px-2 py-1.5 text-red-500 hover:bg-red-50 rounded" title="Eliminar"><i class="fas fa-trash"></i></button>
+                </form>
+            </div>
+        </div>
+        {% endfor %}
+    </div>
+</div>
+{% endfor %}
+{% if not por_piso %}
+<div class="bg-white rounded-xl border border-slate-200 p-10 text-center text-sm text-slate-500 mb-6">
+    No hay habitaciones registradas. El sistema agrupará automáticamente las camas existentes la primera vez que entre aquí.
+</div>
+{% endif %}
+
+<!-- Modal: nueva habitación -->
+<div id="modalNueva" class="hidden fixed inset-0 z-50 bg-black/50 flex items-center justify-center px-4">
+    <div class="bg-white rounded-xl w-full max-w-md p-5">
+        <h3 class="font-bold text-slate-800 mb-4"><i class="fas fa-door-open text-sky-600 mr-2"></i>Nueva habitación</h3>
+        <form method="POST" action="{{ url_for('habitaciones.habitacion_crear') }}" class="space-y-3">
+            <div class="grid grid-cols-2 gap-3">
+                <div>
+                    <label class="text-sm text-slate-600">Número *</label>
+                    <input name="numero" maxlength="20" required class="w-full border border-slate-300 rounded-lg px-3 py-2 text-sm" placeholder="Ej: 101">
+                </div>
+                <div>
+                    <label class="text-sm text-slate-600">Piso</label>
+                    <input name="piso" maxlength="20" class="w-full border border-slate-300 rounded-lg px-3 py-2 text-sm" placeholder="Ej: 1er Piso">
+                </div>
+            </div>
+            <div>
+                <label class="text-sm text-slate-600">Tipo</label>
+                <select name="tipo" class="w-full border border-slate-300 rounded-lg px-3 py-2 text-sm">
+                    {% for t in tipos %}<option value="{{ t }}">{{ t }}</option>{% endfor %}
+                </select>
+            </div>
+            <div>
+                <label class="text-sm text-slate-600">Observaciones</label>
+                <textarea name="observaciones" rows="2" class="w-full border border-slate-300 rounded-lg px-3 py-2 text-sm"></textarea>
+            </div>
+            <div class="flex justify-end gap-2 pt-2">
+                <button type="button" onclick="toggleModal('modalNueva')" class="px-3 py-2 border border-slate-300 rounded-lg text-sm">Cancelar</button>
+                <button type="submit" class="px-4 py-2 bg-sky-600 hover:bg-sky-700 text-white rounded-lg text-sm">Guardar</button>
+            </div>
+        </form>
+    </div>
+</div>
+
+<!-- Modal: editar habitación -->
+<div id="modalEditar" class="hidden fixed inset-0 z-50 bg-black/50 flex items-center justify-center px-4">
+    <div class="bg-white rounded-xl w-full max-w-md p-5">
+        <h3 class="font-bold text-slate-800 mb-4"><i class="fas fa-pen text-slate-500 mr-2"></i>Editar habitación</h3>
+        <form method="POST" action="" id="formEditar" class="space-y-3">
+            <div class="grid grid-cols-2 gap-3">
+                <div>
+                    <label class="text-sm text-slate-600">Número *</label>
+                    <input name="numero" id="editNumero" maxlength="20" required class="w-full border border-slate-300 rounded-lg px-3 py-2 text-sm">
+                </div>
+                <div>
+                    <label class="text-sm text-slate-600">Piso</label>
+                    <input name="piso" id="editPiso" maxlength="20" class="w-full border border-slate-300 rounded-lg px-3 py-2 text-sm">
+                </div>
+            </div>
+            <div>
+                <label class="text-sm text-slate-600">Tipo</label>
+                <select name="tipo" id="editTipo" class="w-full border border-slate-300 rounded-lg px-3 py-2 text-sm">
+                    {% for t in tipos %}<option value="{{ t }}">{{ t }}</option>{% endfor %}
+                </select>
+            </div>
+            <div>
+                <label class="text-sm text-slate-600">Observaciones</label>
+                <textarea name="observaciones" id="editObs" rows="2" class="w-full border border-slate-300 rounded-lg px-3 py-2 text-sm"></textarea>
+            </div>
+            <div class="flex justify-end gap-2 pt-2">
+                <button type="button" onclick="toggleModal('modalEditar')" class="px-3 py-2 border border-slate-300 rounded-lg text-sm">Cancelar</button>
+                <button type="submit" class="px-4 py-2 bg-sky-600 hover:bg-sky-700 text-white rounded-lg text-sm">Actualizar</button>
+            </div>
+        </form>
+    </div>
+</div>
+
+<!-- Modal: agregar cama -->
+<div id="modalCama" class="hidden fixed inset-0 z-50 bg-black/50 flex items-center justify-center px-4">
+    <div class="bg-white rounded-xl w-full max-w-md p-5">
+        <h3 class="font-bold text-slate-800 mb-1"><i class="fas fa-bed text-sky-600 mr-2"></i>Nueva cama</h3>
+        <p id="camaHabNombre" class="text-xs text-slate-500 mb-4">Código automático si se deja vacío (ej. 101-1).</p>
+        <form method="POST" action="" id="formCama" class="space-y-3">
+            <div>
+                <label class="text-sm text-slate-600">Código / nombre de cama</label>
+                <input name="codigo_cama" maxlength="20" class="w-full border border-slate-300 rounded-lg px-3 py-2 text-sm" placeholder="Ej: UCI-3">
+            </div>
+            <div>
+                <label class="text-sm text-slate-600">Observaciones</label>
+                <textarea name="observaciones" rows="2" class="w-full border border-slate-300 rounded-lg px-3 py-2 text-sm"></textarea>
+            </div>
+            <div class="flex justify-end gap-2 pt-2">
+                <button type="button" onclick="toggleModal('modalCama')" class="px-3 py-2 border border-slate-300 rounded-lg text-sm">Cancelar</button>
+                <button type="submit" class="px-4 py-2 bg-sky-600 hover:bg-sky-700 text-white rounded-lg text-sm">Agregar</button>
+            </div>
+        </form>
+    </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+function toggleModal(id) {
+    document.getElementById(id).classList.toggle('hidden');
+}
+var URL_BASE = '{{ url_for("habitaciones.habitaciones_gestion") }}';
+function abrirEditar(id, numero, piso, tipo, obs) {
+    var form = document.getElementById('formEditar');
+    form.action = URL_BASE + '/' + id + '/editar';
+    document.getElementById('editNumero').value = numero;
+    document.getElementById('editPiso').value = piso;
+    document.getElementById('editTipo').value = tipo;
+    document.getElementById('editObs').value = obs;
+    toggleModal('modalEditar');
+}
+function abrirCama(id, habNumero) {
+    var form = document.getElementById('formCama');
+    form.action = URL_BASE + '/' + id + '/camas';
+    document.getElementById('camaHabNombre').textContent = 'Cama en la habitación ' + habNumero + '. Código automático (ej. ' + habNumero + '-1) si se deja vacío.';
+    form.querySelector('input[name=codigo_cama]').value = '';
+    toggleModal('modalCama');
+}
+</script>
+{% endblock %}

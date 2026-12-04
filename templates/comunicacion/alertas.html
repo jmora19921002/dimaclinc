@@ -1,0 +1,79 @@
+{% extends "base.html" %}
+
+{% block title %}Alertas{% endblock %}
+
+{% block content %}
+<div class="container-fluid mt-4">
+    <h2 class="mb-4"><i class="fas fa-exclamation-triangle"></i> Alertas del Personal</h2>
+
+    {% if current_user.rol in ['administrador', 'medico', 'enfermera'] %}
+    <div class="card shadow-sm mb-4">
+        <div class="card-header bg-warning">
+            <h5 class="mb-0"><i class="fas fa-plus me-2"></i>Crear Alerta</h5>
+        </div>
+        <div class="card-body">
+            <form method="POST" action="{{ url_for('nueva_alerta') }}">
+                <div class="row g-2">
+                    <div class="col-md-2">
+                        <select name="tipo" class="form-select" required>
+                            <option value="info">Info</option>
+                            <option value="importante">Importante</option>
+                            <option value="urgente">Urgente</option>
+                        </select>
+                    </div>
+                    <div class="col-md-3">
+                        <input type="text" name="titulo" class="form-control" placeholder="Título de la alerta" required>
+                    </div>
+                    <div class="col-md-5">
+                        <input type="text" name="contenido" class="form-control" placeholder="Contenido de la alerta" required>
+                    </div>
+                    <div class="col-md-2">
+                        <button type="submit" class="btn btn-warning w-100">
+                            <i class="fas fa-bell"></i> Publicar
+                        </button>
+                    </div>
+                </div>
+            </form>
+        </div>
+    </div>
+    {% endif %}
+
+    <div class="card shadow-sm">
+        <div class="card-header">
+            <h5 class="mb-0"><i class="fas fa-list me-2"></i>Alertas Activas ({{ alertas|length }})</h5>
+        </div>
+        <div class="card-body">
+            {% if alertas %}
+                {% for a in alertas %}
+                <div class="border rounded p-3 mb-3 {% if a.tipo == 'urgente' %}border-danger{% elif a.tipo == 'importante' %}border-warning{% endif %}">
+                    <div class="d-flex justify-content-between align-items-start">
+                        <div>
+                            <span class="badge {% if a.tipo == 'urgente' %}bg-danger{% elif a.tipo == 'importante' %}bg-warning{% else %}bg-info{% endif %} mb-1">
+                                {{ a.tipo }}
+                            </span>
+                            <h6 class="mb-1">{{ a.titulo }}</h6>
+                            <p class="mb-1">{{ a.contenido }}</p>
+                            <small class="text-muted">
+                                {{ a.fecha_creacion.strftime('%d/%m/%Y %H:%M') }}
+                                {% if a.usuario_creador %} - Por: {{ a.usuario_creador.nombre_completo }}{% endif %}
+                            </small>
+                        </div>
+                        {% if current_user.rol == 'administrador' or a.usuario_creador_id == current_user.id %}
+                        <form method="POST" action="{{ url_for('desactivar_alerta', id=a.id) }}">
+                            <button type="submit" class="btn btn-sm btn-outline-danger" title="Desactivar alerta">
+                                <i class="fas fa-check"></i> Resolver
+                            </button>
+                        </form>
+                        {% endif %}
+                    </div>
+                </div>
+                {% endfor %}
+            {% else %}
+            <div class="alert alert-success mb-0">
+                <i class="fas fa-check-circle"></i> No hay alertas activas.
+            </div>
+            {% endif %}
+        </div>
+    </div>
+</div>
+{% endblock %}

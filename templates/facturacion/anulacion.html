@@ -1,0 +1,143 @@
+{% extends 'base.html' %}
+{% block title %}Anulación de Facturas — Medisoft{% endblock %}
+
+{% block content %}
+<div class="container-fluid px-4 py-3">
+
+  <div class="d-flex justify-content-between align-items-center mb-4">
+    <div>
+      <nav aria-label="breadcrumb">
+        <ol class="breadcrumb mb-1">
+          <li class="breadcrumb-item"><a href="{{ url_for('facturacion') }}" style="color:#667eea;">Facturación</a></li>
+          <li class="breadcrumb-item active">Anulación de Facturas</li>
+        </ol>
+      </nav>
+      <h1 class="h3 fw-bold mb-0" style="color:#667eea;">
+        <i class="fas fa-ban me-2"></i>Anulación de Facturas
+      </h1>
+      <p class="text-muted mb-0 small">Anule facturas indicando el motivo. La acción queda registrada en auditoría.</p>
+    </div>
+  </div>
+
+  <div class="card border-0 shadow-sm mb-4" style="border-radius:12px;">
+    <div class="card-body">
+      <form method="GET" action="{{ url_for('anulacion_facturas') }}" class="row g-2 align-items-end">
+        <div class="col-md-6">
+          <label class="form-label fw-semibold small mb-1">Buscar</label>
+          <input type="text" name="q" class="form-control" value="{{ q }}"
+                 placeholder="N° de factura, paciente...">
+        </div>
+        <div class="col-md-3">
+          <label class="form-label fw-semibold small mb-1">Estado</label>
+          <select name="estado" class="form-select">
+            <option value="">Todos</option>
+            {% for e in ['borrador','emitida','parcial','pagada','anulada'] %}
+            <option value="{{ e }}" {% if estado_filtro == e %}selected{% endif %}>{{ e|capitalize }}</option>
+            {% endfor %}
+          </select>
+        </div>
+        <div class="col-md-3">
+          <button type="submit" class="btn btn-primary w-100">
+            <i class="fas fa-search me-1"></i>Filtrar
+          </button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <div class="card border-0 shadow-sm" style="border-radius:12px;">
+    <div class="card-body p-0">
+      {% if facturas %}
+      <div class="table-responsive">
+        <table class="table table-hover align-middle mb-0">
+          <thead style="background:linear-gradient(135deg,#667eea,#764ba2); color:white;">
+            <tr>
+              <th class="px-3 py-3">N° Factura</th>
+              <th>Fecha</th>
+              <th>Paciente</th>
+              <th class="text-end">Total</th>
+              <th class="text-end">Saldo</th>
+              <th class="text-center">Estado</th>
+              <th class="text-center">Acciones</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% set badge_map = {'borrador':('secondary','Borrador'), 'emitida':('primary','Emitida'),
+               'parcial':('warning','Pago Parcial'), 'pagada':('success','Pagada'), 'anulada':('danger','Anulada')} %}
+            {% for f in facturas %}
+            <tr>
+              <td class="px-3 fw-semibold">
+                <a href="{{ url_for('detalle_factura', id=f.id) }}" style="color:#667eea;">{{ f.numero_factura }}</a>
+              </td>
+              <td class="small">{{ f.fecha_emision.strftime('%d/%m/%Y') if f.fecha_emision }}</td>
+              <td>{{ f.paciente.apellido }}, {{ f.paciente.nombre }}</td>
+              <td class="text-end">{{ '{:,.2f}'.format(f.total_ajustado) }}</td>
+              <td class="text-end text-danger">{{ '{:,.2f}'.format(f.saldo_pendiente) }}</td>
+              <td class="text-center">
+                {% set b = badge_map.get(f.estado, ('secondary', f.estado)) %}
+                <span class="badge bg-{{ b[0] }}">{{ b[1] }}</span>
+              </td>
+              <td class="text-center">
+                {% if f.estado != 'anulada' %}
+                <button type="button" class="btn btn-sm btn-outline-danger"
+                        data-url="{{ url_for('anular_factura', id=f.id) }}"
+                        data-numero="{{ f.numero_factura }}"
+                        onclick="abrirAnular(this)">
+                  <i class="fas fa-ban"></i> Anular
+                </button>
+                {% else %}
+                <span class="text-muted small">—</span>
+                {% endif %}
+              </td>
+            </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+      {% else %}
+      <div class="text-center py-5">
+        <i class="fas fa-file-invoice fa-3x text-muted mb-3"></i>
+        <h5 class="text-muted">No se encontraron facturas</h5>
+      </div>
+      {% endif %}
+    </div>
+  </div>
+</div>
+
+<!-- Modal Anular Factura -->
+<div class="modal fade" id="modalAnular" tabindex="-1" aria-hidden="true">
+  <div class="modal-dialog">
+    <div class="modal-content" style="border-radius:14px; border:none;">
+      <div class="modal-header bg-danger text-white" style="border-radius:14px 14px 0 0;">
+        <h5 class="modal-title"><i class="fas fa-ban me-2"></i>Anular Factura</h5>
+        <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+      </div>
+      <form method="POST" id="formAnular">
+        <input type="hidden" name="origen" value="anulacion">
+        <div class="modal-body">
+          <p class="mb-3">¿Anular la factura <strong id="anularNumero"></strong>? Esta acción no se puede deshacer.</p>
+          <label class="form-label fw-semibold">Motivo de anulación *</label>
+          <textarea name="motivo" class="form-control" rows="3" required
+                    placeholder="Indique el motivo de la anulación..."></textarea>
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Cancelar</button>
+          <button type="submit" class="btn btn-danger">
+            <i class="fas fa-ban me-2"></i>Anular Factura
+          </button>
+        </div>
+      </form>
+    </div>
+  </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+function abrirAnular(btn) {
+  document.getElementById('formAnular').action = btn.dataset.url;
+  document.getElementById('anularNumero').textContent = btn.dataset.numero;
+  bootstrap.Modal.getOrCreateInstance(document.getElementById('modalAnular')).show();
+}
+</script>
+{% endblock %}

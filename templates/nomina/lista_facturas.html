@@ -1,0 +1,146 @@
+{% extends "base.html" %}
+
+{% block title %}Facturas del Médico - Nómina{% endblock %}
+
+{% block content %}
+<div class="container-fluid">
+    <div class="d-flex justify-content-between flex-wrap flex-md-nowrap align-items-center pt-3 pb-2 mb-3 border-bottom">
+        <h1 class="h2">
+            <i class="fas fa-file-invoice-dollar me-2"></i>Facturas de {{ medico.nombre }} {{ medico.apellido }}
+        </h1>
+        <div class="btn-toolbar mb-2 mb-md-0">
+            <a href="{{ url_for('pagos_honorarios') }}" class="btn btn-outline-secondary">
+                <i class="fas fa-arrow-left me-2"></i>Volver
+            </a>
+        </div>
+    </div>
+
+    <div class="alert alert-info">
+        <i class="fas fa-info-circle me-2"></i>
+        Se muestran todas las facturas donde el médico <strong>{{ medico.nombre }} {{ medico.apellido }}</strong> participó.
+        Seleccione las facturas para generar el pago de honorarios.
+    </div>
+
+    <div class="card">
+        <div class="card-header">
+            <h5 class="card-title mb-0">
+                <i class="fas fa-list me-2"></i>Lista de Facturas
+            </h5>
+        </div>
+        <div class="card-body">
+            <form method="POST" action="{{ url_for('generar_pagos_multiple') }}">
+                <input type="hidden" name="medico_id" value="{{ medico_id }}">
+                
+                <div class="table-responsive">
+                    <table class="table table-striped table-hover">
+                        <thead class="table-dark">
+                            <tr>
+                                <th width="50">
+                                    <div class="form-check">
+                                        <input class="form-check-input" type="checkbox" id="selectAll" onchange="toggleAll(this)">
+                                    </div>
+                                </th>
+                                <th>N° Factura</th>
+                                <th>Fecha</th>
+                                <th>Paciente</th>
+                                <th>Total</th>
+                                <th>Estado</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            {% for factura in facturas %}
+                            <tr>
+                                <td>
+                                    <div class="form-check">
+                                        <input class="form-check-input factura-checkbox" type="checkbox" 
+                                               name="facturas[]" value="{{ factura.id }}" 
+                                               onchange="calcularTotal()">
+                                    </div>
+                                </td>
+                                <td><strong>{{ factura.numero_factura }}</strong></td>
+                                <td>{{ factura.fecha_emision.strftime('%d/%m/%Y') }}</td>
+                                <td>{{ factura.paciente.nombre }} {{ factura.paciente.apellido }}</td>
+                                <td><strong>${{ factura.total|round(2) }}</strong></td>
+                                <td>
+                                    <span class="badge bg-{{ 'success' if factura.estado == 'pagada' else 'warning' }}">
+                                        {{ factura.estado|capitalize }}
+                                    </span>
+                                </td>
+                            </tr>
+                            {% else %}
+                            <tr>
+                                <td colspan="6" class="text-center text-muted">
+                                    <i class="fas fa-inbox fa-2x mb-2"></i><br>
+                                    No hay facturas registradas para este médico
+                                </td>
+                            </tr>
+                            {% endfor %}
+                        </tbody>
+                    </table>
+                </div>
+
+                {% if facturas %}
+                <div class="row mt-4">
+                    <div class="col-md-6">
+                        <div class="card bg-light">
+                            <div class="card-body">
+                                <h6 class="mb-2">Resumen de Selección</h6>
+                                <p class="mb-1">Facturas seleccionadas: <strong id="cantidadFacturas">0</strong></p>
+                                <p class="mb-0">Total a pagar: <strong class="text-primary" id="totalSeleccionado">$0.00</strong></p>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="col-md-6">
+                        <div class="mb-3">
+                            <label for="metodo_pago" class="form-label">Método de Pago *</label>
+                            <select class="form-select" id="metodo_pago" name="metodo_pago" required>
+                                <option value="">Seleccione método...</option>
+                                <option value="efectivo">Efectivo</option>
+                                <option value="transferencia">Transferencia Bancaria</option>
+                                <option value="cheque">Cheque</option>
+                                <option value="deposito">Depósito</option>
+                            </select>
+                        </div>
+                        <div class="mb-3">
+                            <label for="observaciones" class="form-label">Observaciones</label>
+                            <textarea class="form-control" id="observaciones" name="observaciones" rows="2"
+                                      placeholder="Notas adicionales sobre el pago"></textarea>
+                        </div>
+                        <div class="d-grid">
+                            <button type="submit" class="btn btn-success" id="btnPagar" disabled>
+                                <i class="fas fa-money-bill-wave me-2"></i>Pagar Honorarios Seleccionados
+                            </button>
+                        </div>
+                    </div>
+                </div>
+                {% endif %}
+            </form>
+        </div>
+    </div>
+</div>
+
+<script>
+function toggleAll(checkbox) {
+    const checkboxes = document.querySelectorAll('.factura-checkbox');
+    checkboxes.forEach(chk => chk.checked = checkbox.checked);
+    calcularTotal();
+}
+
+function calcularTotal() {
+    const checkboxes = document.querySelectorAll('.factura-checkbox:checked');
+    const cantidad = checkboxes.length;
+    let total = 0;
+    
+    checkboxes.forEach(chk => {
+        const row = chk.closest('tr');
+        const totalCell = row.cells[4].textContent;
+        const valor = parseFloat(totalCell.replace('$', '').replace(',', ''));
+        total += valor;
+    });
+    
+    document.getElementById('cantidadFacturas').textContent = cantidad;
+    document.getElementById('totalSeleccionado').textContent = '$' + total.toFixed(2);
+    document.getElementById('btnPagar').disabled = cantidad === 0;
+}
+</script>
+{% endblock %}

@@ -1,0 +1,73 @@
+{% extends "base.html" %}
+
+{% block title %}Seleccionar Paciente{% endblock %}
+
+{% block content %}
+<div class="container-fluid mt-4">
+    <h2 class="mb-4"><i class="fas fa-user-injured"></i> Seleccionar Paciente</h2>
+
+    <div class="card shadow-sm">
+        <div class="card-header">
+            <div class="row g-2">
+                <div class="col-md-6">
+                    <input type="text" id="buscarPaciente" class="form-control" placeholder="Buscar por nombre, apellido o cédula...">
+                </div>
+            </div>
+        </div>
+        <div class="card-body">
+            {% if pacientes %}
+            <div class="table-responsive">
+                <table class="table table-hover" id="tablaPacientes">
+                    <thead>
+                        <tr>
+                            <th>Cédula</th>
+                            <th>Nombre</th>
+                            <th>Teléfono</th>
+                            <th>Acciones</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for p in pacientes %}
+                        <tr>
+                            <td>{{ p.dni }}</td>
+                            <td>{{ p.nombre }} {{ p.apellido }}</td>
+                            <td>{{ p.telefono or '-' }}</td>
+                            <td>
+                                <a href="{{ url_for('historia_unica', paciente_id=p.id) }}" class="btn btn-sm btn-primary" title="Historia Única">
+                                    <i class="fas fa-file-medical"></i> Historia
+                                </a>
+                                <a href="{{ url_for('historia_timeline', paciente_id=p.id) }}" class="btn btn-sm btn-outline-primary" title="Timeline">
+                                    <i class="fas fa-stream"></i> Timeline
+                                </a>
+                            </td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+            {% else %}
+            <div class="alert alert-info mb-0">
+                <i class="fas fa-info-circle"></i> No hay pacientes registrados.
+            </div>
+            {% endif %}
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+document.addEventListener('DOMContentLoaded', function() {
+    const busca = document.getElementById('buscarPaciente');
+    const filas = document.querySelectorAll('#tablaPacientes tbody tr');
+    if (busca) {
+        busca.addEventListener('input', function() {
+            const texto = this.value.toLowerCase();
+            filas.forEach(function(fila) {
+                fila.style.display = fila.textContent.toLowerCase().indexOf(texto) !== -1 ? '' : 'none';
+            });
+        });
+    }
+});
+</script>
+{% endblock %}

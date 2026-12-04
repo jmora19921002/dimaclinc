@@ -1,0 +1,285 @@
+{% extends "base.html" %}
+
+{% block title %}Nuevo Radiólogo - Dima Clinic{% endblock %}
+
+{% block content %}
+<div class="container-fluid">
+    <div class="d-flex justify-content-between align-items-center mb-4">
+        <h2><i class="fas fa-x-ray text-info me-2"></i>Nuevo Radiólogo</h2>
+        <a href="{{ url_for('radiologos') }}" class="btn btn-secondary">
+            <i class="fas fa-arrow-left me-2"></i>Volver
+        </a>
+    </div>
+
+    <div class="row">
+        <div class="col-md-8">
+            <div class="card">
+                <div class="card-header">
+                    <h5 class="mb-0"><i class="fas fa-user-plus me-2"></i>Información del Radiólogo</h5>
+                </div>
+                <div class="card-body">
+                    <form method="POST">
+                        <!-- Información Personal -->
+                        <h6 class="mb-3 text-primary"><i class="fas fa-user me-2"></i>Información Personal</h6>
+                        <div class="row mb-3">
+                            <div class="col-md-6">
+                                <label for="rif" class="form-label">RIF *</label>
+                                <input type="text" class="form-control" id="rif" name="rif" 
+                                       placeholder="Ej: J-12345678-9" required>
+                            </div>
+                            <div class="col-md-6">
+                                <label for="cedula" class="form-label">Cédula</label>
+                                <input type="text" class="form-control" id="cedula" name="cedula" 
+                                       placeholder="Número de cédula">
+                            </div>
+                        </div>
+
+                        <div class="row mb-3">
+                            <div class="col-md-6">
+                                <label for="nombre" class="form-label">Primer Nombre *</label>
+                                <input type="text" class="form-control" id="nombre" name="nombre" 
+                                       placeholder="Nombre" required>
+                            </div>
+                            <div class="col-md-6">
+                                <label for="segundo_nombre" class="form-label">Segundo Nombre</label>
+                                <input type="text" class="form-control" id="segundo_nombre" name="segundo_nombre" 
+                                       placeholder="Segundo nombre">
+                            </div>
+                        </div>
+
+                        <div class="row mb-3">
+                            <div class="col-md-6">
+                                <label for="apellido" class="form-label">Primer Apellido *</label>
+                                <input type="text" class="form-control" id="apellido" name="apellido" 
+                                       placeholder="Apellido" required>
+                            </div>
+                            <div class="col-md-6">
+                                <label for="segundo_apellido" class="form-label">Segundo Apellido</label>
+                                <input type="text" class="form-control" id="segundo_apellido" name="segundo_apellido" 
+                                       placeholder="Segundo apellido">
+                            </div>
+                        </div>
+
+                        <div class="row mb-3">
+                            <div class="col-md-6">
+                                <label for="fecha_nacimiento" class="form-label">Fecha de Nacimiento</label>
+                                <input type="date" class="form-control" id="fecha_nacimiento" name="fecha_nacimiento">
+                            </div>
+                            <div class="col-md-6">
+                                <label for="genero" class="form-label">Género</label>
+                                <select class="form-select" id="genero" name="genero">
+                                    <option value="">Seleccionar</option>
+                                    <option value="M">Masculino</option>
+                                    <option value="F">Femenino</option>
+                                </select>
+                            </div>
+                        </div>
+
+                        <hr>
+
+                        <!-- Información de Contacto -->
+                        <h6 class="mb-3 text-primary"><i class="fas fa-phone me-2"></i>Información de Contacto</h6>
+                        <div class="row mb-3">
+                            <div class="col-md-6">
+                                <label for="email" class="form-label">Email *</label>
+                                <input type="email" class="form-control" id="email" name="email" 
+                                       placeholder="correo@ejemplo.com" required>
+                            </div>
+                            <div class="col-md-6">
+                                <label for="telefono" class="form-label">Teléfono Principal *</label>
+                                <input type="text" class="form-control" id="telefono" name="telefono" 
+                                       placeholder="Ej: 0414-123-4567" required>
+                            </div>
+                        </div>
+
+                        <div class="row mb-3">
+                            <div class="col-md-6">
+                                <label for="telefono_secundario" class="form-label">Teléfono Secundario</label>
+                                <input type="text" class="form-control" id="telefono_secundario" name="telefono_secundario" 
+                                       placeholder="Ej: 0212-123-4567">
+                            </div>
+                            <div class="col-md-6">
+                                <label for="direccion" class="form-label">Dirección</label>
+                                <input type="text" class="form-control" id="direccion" name="direccion" 
+                                       placeholder="Dirección completa">
+                            </div>
+                        </div>
+
+                        <hr>
+
+                        <!-- Información Profesional -->
+                        <h6 class="mb-3 text-primary"><i class="fas fa-graduation-cap me-2"></i>Información Profesional</h6>
+                        <div class="row mb-3">
+                            <div class="col-md-6">
+                                <label for="tipo" class="form-label">Especialidad/Tipo *</label>
+                                <select class="form-select" id="tipo" name="tipo" required>
+                                    <option value="">Seleccionar especialidad</option>
+                                    <option value="General">Radiólogo General</option>
+                                    <option value="Hematologia">Hematología</option>
+                                    <option value="Microbiologia">Microbiología</option>
+                                    <option value="Parasitologia">Parasitología</option>
+                                    <option value="Inmunologia">Inmunología</option>
+                                    <option value="Bioquimica">Bioquímica</option>
+                                    <option value="Hormonal">Hormonal</option>
+                                    <option value="Toxicologia">Toxicología</option>
+                                    <option value="Molecular">Biología Molecular</option>
+                                    <option value="Otro">Otro</option>
+                                </select>
+                            </div>
+                            <div class="col-md-6">
+                                <label for="licencia" class="form-label">Número de Licencia</label>
+                                <input type="text" class="form-control" id="licencia" name="licencia" 
+                                       placeholder="Número de licencia MPS">
+                            </div>
+                        </div>
+
+                        <div class="row mb-3">
+                            <div class="col-md-6">
+                                <label for="universidad" class="form-label">Universidad de Egreso</label>
+                                <input type="text" class="form-control" id="universidad" name="universidad" 
+                                       placeholder="Universidad">
+                            </div>
+                            <div class="col-md-6">
+                                <label for="anio_graduacion" class="form-label">Año de Graduación</label>
+                                <input type="number" class="form-control" id="anio_graduacion" name="anio_graduacion" 
+                                       placeholder="Año" min="1950" max="2026">
+                            </div>
+                        </div>
+
+                        <div class="row mb-3">
+                            <div class="col-md-6">
+                                <label for="experiencia_anos" class="form-label">Años de Experiencia</label>
+                                <input type="number" class="form-control" id="experiencia_anos" name="experiencia_anos" 
+                                       placeholder="Años" min="0" max="50">
+                            </div>
+                            <div class="col-md-6">
+                                <label for="horario" class="form-label">Horario de Trabajo</label>
+                                <input type="text" class="form-control" id="horario" name="horario" 
+                                       placeholder="Ej: L-V 8:00-17:00">
+                            </div>
+                        </div>
+
+                        <div class="mb-3">
+                            <label for="areas_especializacion" class="form-label">Áreas de Especialización</label>
+                            <textarea class="form-control" id="areas_especializacion" name="areas_especializacion" 
+                                      rows="2" placeholder="Ej: Hematología, Microbiología, Parasitología..."></textarea>
+                        </div>
+
+                        <div class="mb-3">
+                            <label for="certificaciones" class="form-label">Certificaciones Adicionales</label>
+                            <textarea class="form-control" id="certificaciones" name="certificaciones" 
+                                      rows="2" placeholder="Certificaciones, cursos, capacitaciones..."></textarea>
+                        </div>
+
+                        <hr>
+
+                        <!-- Información Laboral -->
+                        <h6 class="mb-3 text-primary"><i class="fas fa-briefcase me-2"></i>Información Laboral</h6>
+                        <div class="row mb-3">
+                            <div class="col-md-6">
+                                <label for="fecha_contratacion" class="form-label">Fecha de Contratación</label>
+                                <input type="date" class="form-control" id="fecha_contratacion" name="fecha_contratacion">
+                            </div>
+                            <div class="col-md-6">
+                                <label for="tipo_contrato" class="form-label">Tipo de Contrato</label>
+                                <select class="form-select" id="tipo_contrato" name="tipo_contrato">
+                                    <option value="">Seleccionar</option>
+                                    <option value="Tiempo Completo">Tiempo Completo</option>
+                                    <option value="Medio Tiempo">Medio Tiempo</option>
+                                    <option value="Por Horas">Por Horas</option>
+                                    <option value="Contrato">Contrato</option>
+                                </select>
+                            </div>
+                        </div>
+
+                        <div class="row mb-3">
+                            <div class="col-md-6">
+                                <label for="turno" class="form-label">Turno Preferido</label>
+                                <select class="form-select" id="turno" name="turno">
+                                    <option value="">Seleccionar</option>
+                                    <option value="Mañana">Mañana (6:00-14:00)</option>
+                                    <option value="Tarde">Tarde (14:00-22:00)</option>
+                                    <option value="Noche">Noche (22:00-6:00)</option>
+                                    <option value="Mixto">Mixto</option>
+                                </select>
+                            </div>
+                            <div class="col-md-6">
+                                <label for="sueldo" class="form-label">Sueldo Mensual</label>
+                                <input type="number" class="form-control" id="sueldo" name="sueldo" 
+                                       placeholder="Monto mensual" step="0.01">
+                            </div>
+                        </div>
+
+                        <div class="mb-3">
+                            <label for="observaciones" class="form-label">Observaciones</label>
+                            <textarea class="form-control" id="observaciones" name="observaciones" 
+                                      rows="3" placeholder="Observaciones adicionales..."></textarea>
+                        </div>
+
+                        <div class="row">
+                            <div class="col-md-12">
+                                <button type="submit" class="btn btn-success">
+                                    <i class="fas fa-save me-2"></i>Guardar Radiólogo
+                                </button>
+                                <a href="{{ url_for('bioanalistas') }}" class="btn btn-secondary">
+                                    <i class="fas fa-times me-2"></i>Cancelar
+                                </a>
+                            </div>
+                        </div>
+                    </form>
+                </div>
+            </div>
+        </div>
+
+        <div class="col-md-4">
+            <div class="card mb-4">
+                <div class="card-header">
+                    <h5 class="mb-0"><i class="fas fa-info-circle me-2"></i>Información de Ayuda</h5>
+                </div>
+                <div class="card-body">
+                    <h6 class="text-primary">Campos Obligatorios</h6>
+                    <ul class="small">
+                        <li>RIF: Identificación fiscal</li>
+                        <li>Nombre y Apellido: Datos personales</li>
+                        <li>Email: Correo electrónico</li>
+                        <li>Teléfono: Contacto principal</li>
+                        <li>Especialidad: Área de trabajo</li>
+                    </ul>
+                    <hr>
+                    <h6 class="text-primary">Formato RIF</h6>
+                    <p class="small">Ejemplo: J-12345678-9 o V-12345678</p>
+                    <hr>
+                    <h6 class="text-primary">Especialidades Disponibles</h6>
+                    <ul class="small">
+                        <li>Radiólogo General</li>
+                        <li>Hematología</li>
+                        <li>Microbiología</li>
+                        <li>Parasitología</li>
+                        <li>Inmunología</li>
+                        <li>Bioquímica</li>
+                        <li>Hormonal</li>
+                        <li>Toxicología</li>
+                        <li>Biología Molecular</li>
+                    </ul>
+                </div>
+            </div>
+
+            <div class="card">
+                <div class="card-header">
+                    <h5 class="mb-0"><i class="fas fa-shield-alt me-2"></i>Documentación Requerida</h5>
+                </div>
+                <div class="card-body">
+                    <ul class="small">
+                        <li><i class="fas fa-file-alt me-2"></i>Copia de RIF</li>
+                        <li><i class="fas fa-file-alt me-2"></i>Cédula de Identidad</li>
+                        <li><i class="fas fa-file-alt me-2"></i>Título Universitario</li>
+                        <li><i class="fas fa-file-alt me-2"></i>Licencia MPS</li>
+                        <li><i class="fas fa-file-alt me-2"></i>Certificados de Estudios</li>
+                        <li><i class="fas fa-file-alt me-2"></i>Referencias Laborales</li>
+                    </ul>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}

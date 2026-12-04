@@ -1,0 +1,108 @@
+{% extends 'base.html' %}
+{% block title %}Editar Medicamento — Farmacia{% endblock %}
+{% block content %}
+<div class="container-fluid px-4 py-3">
+
+  <div class="d-flex justify-content-between align-items-center mb-4">
+    <div>
+      <nav aria-label="breadcrumb"><ol class="breadcrumb mb-1">
+        <li class="breadcrumb-item"><a href="{{ url_for('farmacia') }}" style="color:#667eea;">Farmacia</a></li>
+        <li class="breadcrumb-item"><a href="{{ url_for('farmacia_inventario') }}" style="color:#667eea;">Inventario</a></li>
+        <li class="breadcrumb-item active">Editar</li>
+      </ol></nav>
+      <h1 class="h3 fw-bold mb-0" style="color:#667eea;">
+        <i class="fas fa-edit me-2"></i>Editar: {{ med.nombre }}
+      </h1>
+    </div>
+    <a href="{{ url_for('farmacia_movimientos', id=med.id) }}" class="btn btn-outline-info">
+      <i class="fas fa-history me-2"></i>Ver Movimientos
+    </a>
+  </div>
+
+  <div class="row justify-content-center">
+    <div class="col-lg-8">
+      <div class="card border-0 shadow-sm" style="border-radius:14px;">
+        <div class="card-header" style="background:linear-gradient(135deg,#667eea,#764ba2); color:white; border-radius:14px 14px 0 0;">
+          <h6 class="mb-0"><i class="fas fa-pills me-2"></i>{{ med.nombre }} — Código: {{ med.codigo }}</h6>
+        </div>
+        <div class="card-body">
+          <!-- Stock actual (solo lectura) -->
+          <div class="alert alert-info py-2 mb-4">
+            <i class="fas fa-info-circle me-2"></i>
+            Stock actual: <strong class="fs-5 {% if med.stock <= med.stock_minimo %}text-danger{% else %}text-success{% endif %}">{{ med.stock }} unidades</strong>
+            — Para modificar el stock usa el <strong>botón de Ajuste</strong> en el inventario.
+          </div>
+
+          <form method="POST" action="{{ url_for('farmacia_editar_medicamento', id=med.id) }}">
+            <div class="row g-3">
+              <div class="col-md-6">
+                <label class="form-label fw-semibold">Nombre *</label>
+                <input type="text" name="nombre" class="form-control" value="{{ med.nombre }}" required>
+              </div>
+              <div class="col-md-6">
+                <label class="form-label fw-semibold">Principio Activo</label>
+                <input type="text" name="principio_activo" class="form-control" value="{{ med.principio_activo or '' }}">
+              </div>
+              <div class="col-md-6">
+                <label class="form-label fw-semibold">Presentación</label>
+                <input type="text" name="presentacion" class="form-control" value="{{ med.presentacion or '' }}">
+              </div>
+              <div class="col-md-6">
+                <label class="form-label fw-semibold">Categoría</label>
+                <input type="text" name="categoria" class="form-control" list="categorias-list" value="{{ med.categoria or '' }}">
+                <datalist id="categorias-list">
+                  <option value="Analgésico"><option value="Antibiótico">
+                  <option value="Antinflamatorio"><option value="Antihistamínico">
+                  <option value="Antihipertensivo"><option value="Vitamina / Suplemento">
+                  <option value="Antiparasitario"><option value="Antifúngico">
+                  <option value="Sedante / Ansiolítico"><option value="Oftalmológico"><option value="Tópico">
+                </datalist>
+              </div>
+              <div class="col-md-6">
+                <label class="form-label fw-semibold">Ubicación en Farmacia</label>
+                <input type="text" name="ubicacion" class="form-control" value="{{ med.ubicacion or '' }}">
+              </div>
+              <div class="col-md-3">
+                <label class="form-label fw-semibold">Stock Mínimo</label>
+                <input type="number" name="stock_minimo" class="form-control" value="{{ med.stock_minimo }}" min="0">
+              </div>
+              <div class="col-md-3">
+                <label class="form-label fw-semibold">Precio Unitario *</label>
+                <div class="input-group">
+                  <span class="input-group-text">Bs</span>
+                  <input type="number" name="precio_unitario" class="form-control" value="{{ med.precio_unitario }}" min="0" step="0.01" required>
+                </div>
+              </div>
+              <div class="col-md-6">
+                <label class="form-label fw-semibold">Fecha de Vencimiento</label>
+                <input type="date" name="fecha_vencimiento" class="form-control"
+                       value="{{ med.fecha_vencimiento.isoformat() if med.fecha_vencimiento else '' }}">
+              </div>
+              <div class="col-md-6">
+                <label class="form-label fw-semibold">Proveedor</label>
+                <select name="proveedor_id" class="form-select">
+                  <option value="">— Sin proveedor —</option>
+                  {% for p in proveedores %}
+                  <option value="{{ p.id }}" {% if med.proveedor_id==p.id %}selected{% endif %}>{{ p.razon_social }}</option>
+                  {% endfor %}
+                </select>
+              </div>
+              <div class="col-12">
+                <label class="form-label fw-semibold">Descripción / Observaciones</label>
+                <textarea name="descripcion" class="form-control" rows="2">{{ med.descripcion or '' }}</textarea>
+              </div>
+            </div>
+            <hr class="my-4">
+            <div class="d-flex gap-2">
+              <button type="submit" class="btn btn-warning flex-grow-1 py-2">
+                <i class="fas fa-save me-2"></i>Guardar Cambios
+              </button>
+              <a href="{{ url_for('farmacia_inventario') }}" class="btn btn-outline-secondary px-4">Cancelar</a>
+            </div>
+          </form>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}

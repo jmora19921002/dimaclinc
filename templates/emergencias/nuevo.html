@@ -1,0 +1,217 @@
+{% extends "base.html" %}
+
+{% block title %}Nueva Emergencia - Medisoft{% endblock %}
+
+{% block content %}
+<div class="container-fluid">
+    <div class="d-flex justify-content-between align-items-center mb-4">
+        <h2><i class="fas fa-ambulance text-danger me-2"></i>Nueva Emergencia</h2>
+    <a href="{{ url_for('buscar_emergencias') }}" class="btn btn-outline-secondary">
+            <i class="fas fa-arrow-left me-2"></i>Volver
+        </a>
+    </div>
+
+    <div class="row">
+        <div class="col-lg-8">
+            <div class="card">
+                <div class="card-header bg-danger text-white">
+                    <h5 class="mb-0"><i class="fas fa-exclamation-triangle me-2"></i>Registro de Emergencia</h5>
+                </div>
+                <div class="card-body">
+                    <form method="POST" action="{{ url_for('nueva_emergencia') }}" onsubmit="capturarMedicamentosInsumos(event)">
+                        <div class="row">
+                            <div class="col-md-6 mb-3">
+                                <label for="paciente_id" class="form-label">Paciente *</label>
+                                <select class="form-select" id="paciente_id" name="paciente_id" required>
+                                    <option value="">Seleccionar paciente</option>
+                                    {% for paciente in pacientes %}
+                                    <option value="{{ paciente.id }}">
+                                        {{ paciente.apellido }}, {{ paciente.nombre }} - Cédula/RIF: {{ paciente.dni }}
+                                    </option>
+                                    {% endfor %}
+                                </select>
+                            </div>
+                            <div class="col-md-6 mb-3">
+                                <label for="medico_id" class="form-label">Médico Atendiente *</label>
+                                <select class="form-select" id="medico_id" name="medico_id" required>
+                                    <option value="">Seleccionar médico</option>
+                                    {% for medico in medicos %}
+                                    <option value="{{ medico.id }}">
+                                        Dr. {{ medico.apellido }} - {{ medico.especialidad }}
+                                    </option>
+                                    {% endfor %}
+                                </select>
+                            </div>
+                        </div>
+
+                        <div class="mb-3">
+                            <label for="motivo" class="form-label">Motivo de Emergencia *</label>
+                            <textarea class="form-control" id="motivo" name="motivo" rows="3" 
+                                      placeholder="Describa el motivo de la emergencia..." required></textarea>
+                        </div>
+
+                        <div class="row">
+                            <div class="col-md-6 mb-3">
+                                <label for="medicamentos_aplicados" class="form-label">Medicamentos Aplicados</label>
+                                <input type="text" class="form-control mb-2" placeholder="Buscar medicamentos..." onkeyup="filtrarMedicamentos(this.value)">
+                                <div class="border p-3 rounded" style="max-height:150px; overflow-y:auto;" id="listaMedicamentos">
+                                    {% for medicamento in medicamentos %}
+                                    <div class="form-check item-medicamento">
+                                        <input class="form-check-input" type="checkbox" name="medicamento_{{ medicamento.id }}" id="medicamento_{{ medicamento.id }}" value="{{ medicamento.id }}">
+                                        <label class="form-check-label" for="medicamento_{{ medicamento.id }}">
+                                            {{ medicamento.nombre }} <small class="text-muted">({{ medicamento.stock }} disponibles)</small>
+                                        </label>
+                                    </div>
+                                    {% endfor %}
+                                </div>
+                                <input type="hidden" name="medicamentos_seleccionados" id="medicamentosSeleccionados">
+                            </div>
+                            <div class="col-md-6 mb-3">
+                                <label for="instrumentos_aplicados" class="form-label">Instrumentos Utilizados</label>
+                                <input type="text" class="form-control mb-2" placeholder="Buscar insumos..." onkeyup="filtrarInsumos(this.value)">
+                                <div class="border p-3 rounded" style="max-height:150px; overflow-y:auto;" id="listaInsumos">
+                                    {% for insumo in insumos %}
+                                    <div class="form-check item-insumo">
+                                        <input class="form-check-input" type="checkbox" name="insumo_{{ insumo.id }}" id="insumo_{{ insumo.id }}" value="{{ insumo.id }}">
+                                        <label class="form-check-label" for="insumo_{{ insumo.id }}">
+                                            {{ insumo.nombre }} <small class="text-muted">({{ insumo.cantidad_actual }} disponibles)</small>
+                                        </label>
+                                    </div>
+                                    {% endfor %}
+                                </div>
+                                <input type="hidden" name="insumos_seleccionados" id="insumosSeleccionados">
+                            </div>
+                        </div>
+
+                        <div class="row">
+                            <div class="col-md-6 mb-3">
+                                <label for="tiempo_observacion" class="form-label">Tiempo de Observación</label>
+                                <input type="text" class="form-control" id="tiempo_observacion" name="tiempo_observacion" 
+                                       placeholder="Ej: 2 horas, 30 minutos">
+                            </div>
+                            <div class="col-md-6 mb-3">
+                                <div class="form-check mt-4">
+                                    <input class="form-check-input" type="checkbox" id="tratamiento_aplicado" name="tratamiento_aplicado">
+                                    <label class="form-check-label" for="tratamiento_aplicado">
+                                        Tratamiento Aplicado
+                                    </label>
+                                </div>
+                            </div>
+                        </div>
+
+                        <div class="mb-3">
+                            <label for="observaciones" class="form-label">Observaciones Adicionales</label>
+                            <textarea class="form-control" id="observaciones" name="observaciones" 
+                                      rows="4" placeholder="Observaciones importantes, estado del paciente, etc..."></textarea>
+                        </div>
+
+                        <div class="d-grid gap-2 d-md-flex justify-content-md-end">
+                            <button type="submit" class="btn btn-danger btn-lg">
+                                <i class="fas fa-save me-2"></i>Registrar Emergencia
+                            </button>
+                        </div>
+                    </form>
+                </div>
+            </div>
+        </div>
+
+        <div class="col-lg-4">
+            <div class="card">
+                <div class="card-header bg-info text-white">
+                    <h6 class="mb-0"><i class="fas fa-info-circle me-2"></i>Información Importante</h6>
+                </div>
+                <div class="card-body">
+                    <div class="alert alert-warning">
+                        <i class="fas fa-exclamation-triangle me-2"></i>
+                        <strong>Emergencia:</strong> Registre inmediatamente toda la información disponible.
+                    </div>
+                    <ul class="list-unstyled">
+                        <li class="mb-2">
+                            <i class="fas fa-check text-success me-2"></i>
+                            Complete todos los campos obligatorios
+                        </li>
+                        <li class="mb-2">
+                            <i class="fas fa-check text-success me-2"></i>
+                            Describa detalladamente el motivo
+                        </li>
+                        <li class="mb-2">
+                            <i class="fas fa-check text-success me-2"></i>
+                            Registre medicamentos e instrumentos
+                        </li>
+                        <li class="mb-2">
+                            <i class="fas fa-check text-success me-2"></i>
+                            Incluya observaciones relevantes
+                        </li>
+                    </ul>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+function capturarMedicamentosInsumos(event) {
+    // Capturar medicamentos seleccionados
+    const medicamentosSeleccionados = [];
+    document.querySelectorAll('input[name^="medicamento_"]:checked').forEach(checkbox => {
+        const id = checkbox.value;
+        const label = document.querySelector(`label[for="medicamento_${id}"]`).textContent;
+        medicamentosSeleccionados.push({
+            id: id,
+            nombre: label.split('(')[0].trim()
+        });
+    });
+    document.getElementById('medicamentosSeleccionados').value = JSON.stringify(medicamentosSeleccionados);
+    
+    // Capturar insumos seleccionados
+    const insumosSeleccionados = [];
+    document.querySelectorAll('input[name^="insumo_"]:checked').forEach(checkbox => {
+        const id = checkbox.value;
+        const label = document.querySelector(`label[for="insumo_${id}"]`).textContent;
+        insumosSeleccionados.push({
+            id: id,
+            nombre: label.split('(')[0].trim()
+        });
+    });
+    document.getElementById('insumosSeleccionados').value = JSON.stringify(insumosSeleccionados);
+    
+    // Permitir que el formulario se envíe
+    return true;
+}
+
+// Funciones de filtrado
+function filtrarMedicamentos(busqueda) {
+    const termino = busqueda.toLowerCase();
+    document.querySelectorAll('.item-medicamento').forEach(item => {
+        const texto = item.textContent.toLowerCase();
+        item.style.display = texto.includes(termino) ? '' : 'none';
+    });
+}
+
+function filtrarInsumos(busqueda) {
+    const termino = busqueda.toLowerCase();
+    document.querySelectorAll('.item-insumo').forEach(item => {
+        const texto = item.textContent.toLowerCase();
+        item.style.display = texto.includes(termino) ? '' : 'none';
+    });
+}
+
+document.addEventListener('DOMContentLoaded', function() {
+    // Validación del formulario
+    const form = document.querySelector('form');
+    form.addEventListener('submit', function(e) {
+        const paciente = document.getElementById('paciente_id').value;
+        const medico = document.getElementById('medico_id').value;
+        const motivo = document.getElementById('motivo').value.trim();
+        
+        if (!paciente || !medico || !motivo) {
+            e.preventDefault();
+            alert('Por favor complete todos los campos obligatorios.');
+            return false;
+        }
+    });
+});
+</script>
+{% endblock %}

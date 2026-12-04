@@ -1,0 +1,121 @@
+{% extends 'base.html' %}
+{% block title %}Gestión de Almacenes{% endblock %}
+{% block content %}
+<div class="mb-4 d-flex justify-content-between align-items-center">
+    <div>
+        <h1 class="text-2xl font-bold text-gray-800"><i class="fas fa-warehouse text-secondary mr-2"></i>Gestión de Almacenes</h1>
+        <p class="text-muted small">Administración de almacenes múltiples</p>
+    </div>
+    <button class="btn btn-secondary" data-bs-toggle="modal" data-bs-target="#modalNuevoAlmacen">
+        <i class="fas fa-plus mr-2"></i>Nuevo Almacén
+    </button>
+</div>
+
+<div class="row g-4">
+    {% for a in almacenes %}
+    <div class="col-md-4">
+        <div class="card shadow-sm h-100 {{ '' if a.activo else 'opacity-50' }}">
+            <div class="card-header d-flex justify-content-between align-items-center" style="background: {{ '#e0f2fe' if a.activo else '#f3f4f6' }}">
+                <h6 class="mb-0 fw-bold"><i class="fas fa-warehouse mr-2 text-blue-600"></i>{{ a.nombre }}</h6>
+                <span class="badge {{ 'bg-success' if a.activo else 'bg-secondary' }}">{{ 'Activo' if a.activo else 'Inactivo' }}</span>
+            </div>
+            <div class="card-body">
+                <p class="text-muted small mb-1"><i class="fas fa-map-marker-alt mr-1"></i>{{ a.ubicacion or 'Sin ubicación' }}</p>
+                <p class="text-muted small mb-1"><i class="fas fa-user mr-1"></i>{{ a.responsable or 'Sin responsable' }}</p>
+                <p class="text-muted small mb-2">{{ a.descripcion or 'Sin descripción' }}</p>
+                <small class="text-muted">Registrado: {{ a.fecha_registro.strftime('%d/%m/%Y') }}</small>
+            </div>
+            <div class="card-footer bg-transparent">
+                <a href="{{ url_for('editar_almacen', id=a.id) }}" class="btn btn-sm btn-outline-secondary">
+                    <i class="fas fa-edit mr-1"></i>Editar
+                </a>
+            </div>
+        </div>
+    </div>
+    {% else %}
+    <div class="col-12 text-center py-5 text-muted">
+        <i class="fas fa-warehouse fa-4x mb-3 text-gray-300"></i>
+        <p>No hay almacenes registrados. Cree el primero.</p>
+    </div>
+    {% endfor %}
+</div>
+
+<!-- Modal Nuevo Almacén -->
+<div class="modal fade" id="modalNuevoAlmacen" tabindex="-1">
+    <div class="modal-dialog">
+        <div class="modal-content">
+            <div class="modal-header bg-secondary text-white">
+                <h5 class="modal-title"><i class="fas fa-warehouse mr-2"></i>Nuevo Almacén</h5>
+                <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+            </div>
+            <form method="POST">
+                <div class="modal-body">
+                    <div class="mb-3">
+                        <label class="form-label fw-semibold">Nombre *</label>
+                        <input type="text" name="nombre" class="form-control" required placeholder="Ej: Almacén Central">
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label fw-semibold">Ubicación</label>
+                        <input type="text" name="ubicacion" class="form-control" placeholder="Ej: Planta baja, área de farmacia">
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label fw-semibold">Responsable</label>
+                        <input type="text" name="responsable" class="form-control" placeholder="Nombre del responsable">
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label fw-semibold">Descripción</label>
+                        <textarea name="descripcion" class="form-control" rows="2"></textarea>
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancelar</button>
+                    <button type="submit" class="btn btn-primary"><i class="fas fa-save mr-2"></i>Guardar</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+{% if almacen_editar %}
+<!-- Modal Editar (se abre automáticamente) -->
+<div class="modal fade show" id="modalEditarAlmacen" tabindex="-1" style="display:block;" aria-modal="true">
+    <div class="modal-dialog">
+        <div class="modal-content">
+            <div class="modal-header bg-warning">
+                <h5 class="modal-title"><i class="fas fa-edit mr-2"></i>Editar: {{ almacen_editar.nombre }}</h5>
+                <a href="{{ url_for('almacenes') }}" class="btn-close"></a>
+            </div>
+            <form method="POST" action="{{ url_for('editar_almacen', id=almacen_editar.id) }}">
+                <div class="modal-body">
+                    <div class="mb-3">
+                        <label class="form-label fw-semibold">Nombre *</label>
+                        <input type="text" name="nombre" class="form-control" required value="{{ almacen_editar.nombre }}">
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label fw-semibold">Ubicación</label>
+                        <input type="text" name="ubicacion" class="form-control" value="{{ almacen_editar.ubicacion or '' }}">
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label fw-semibold">Responsable</label>
+                        <input type="text" name="responsable" class="form-control" value="{{ almacen_editar.responsable or '' }}">
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label fw-semibold">Descripción</label>
+                        <textarea name="descripcion" class="form-control" rows="2">{{ almacen_editar.descripcion or '' }}</textarea>
+                    </div>
+                    <div class="form-check">
+                        <input type="checkbox" name="activo" class="form-check-input" id="chkActivo" {{ 'checked' if almacen_editar.activo }}>
+                        <label class="form-check-label" for="chkActivo">Almacén activo</label>
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <a href="{{ url_for('almacenes') }}" class="btn btn-secondary">Cancelar</a>
+                    <button type="submit" class="btn btn-warning"><i class="fas fa-save mr-2"></i>Actualizar</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+<div class="modal-backdrop fade show"></div>
+{% endif %}
+{% endblock %}

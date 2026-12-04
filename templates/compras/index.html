@@ -1,0 +1,151 @@
+{% extends 'base.html' %}
+{% block title %}Compras e Inventario{% endblock %}
+{% block content %}
+<div class="mb-6 flex items-center justify-between">
+    <div>
+        <h1 class="text-2xl font-bold text-gray-800"><i class="fas fa-shopping-cart text-blue-600 mr-2"></i>Compras e Inventario Avanzado</h1>
+        <p class="text-gray-500 text-sm mt-1">Panel de control del módulo de compras y control de inventarios</p>
+    </div>
+</div>
+
+<!-- Cards de resumen -->
+<div class="row g-4 mb-6">
+    <div class="col-md-4 col-lg-2">
+        <div class="card shadow-sm border-0 h-100" style="border-left:4px solid #3b82f6!important;">
+            <div class="card-body text-center">
+                <i class="fas fa-file-alt fa-2x text-primary mb-2"></i>
+                <div class="fs-3 fw-bold">{{ total_ordenes }}</div>
+                <div class="text-muted small">Órdenes de Compra</div>
+            </div>
+        </div>
+    </div>
+    <div class="col-md-4 col-lg-2">
+        <div class="card shadow-sm border-0 h-100" style="border-left:4px solid #f59e0b!important;">
+            <div class="card-body text-center">
+                <i class="fas fa-clock fa-2x text-warning mb-2"></i>
+                <div class="fs-3 fw-bold">{{ ordenes_pendientes }}</div>
+                <div class="text-muted small">Órdenes Pendientes</div>
+            </div>
+        </div>
+    </div>
+    <div class="col-md-4 col-lg-2">
+        <div class="card shadow-sm border-0 h-100" style="border-left:4px solid #10b981!important;">
+            <div class="card-body text-center">
+                <i class="fas fa-receipt fa-2x text-success mb-2"></i>
+                <div class="fs-3 fw-bold">{{ compras_mes }}</div>
+                <div class="text-muted small">Compras del Mes</div>
+            </div>
+        </div>
+    </div>
+    <div class="col-md-4 col-lg-2">
+        <div class="card shadow-sm border-0 h-100" style="border-left:4px solid #6366f1!important;">
+            <div class="card-body text-center">
+                <i class="fas fa-warehouse fa-2x text-indigo-500 mb-2"></i>
+                <div class="fs-3 fw-bold">{{ total_almacenes }}</div>
+                <div class="text-muted small">Almacenes Activos</div>
+            </div>
+        </div>
+    </div>
+    <div class="col-md-4 col-lg-2">
+        <div class="card shadow-sm border-0 h-100" style="border-left:4px solid #ef4444!important;">
+            <div class="card-body text-center">
+                <i class="fas fa-clipboard-list fa-2x text-danger mb-2"></i>
+                <div class="fs-3 fw-bold">{{ solicitudes_pendientes }}</div>
+                <div class="text-muted small">Solicitudes Pendientes</div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Accesos rápidos -->
+<div class="row g-4 mb-6">
+    <div class="col-md-12">
+        <div class="card shadow-sm">
+            <div class="card-header bg-white"><h5 class="mb-0"><i class="fas fa-th text-blue-600 mr-2"></i>Accesos Rápidos</h5></div>
+            <div class="card-body">
+                <div class="row g-3">
+                    <div class="col-6 col-md-3 col-lg-2">
+                        <a href="{{ url_for('ordenes_compra') }}" class="btn btn-outline-primary w-100 py-3 d-flex flex-column align-items-center gap-2">
+                            <i class="fas fa-file-alt fa-lg"></i><span class="small">Órdenes de Compra</span>
+                        </a>
+                    </div>
+                    <div class="col-6 col-md-3 col-lg-2">
+                        <a href="{{ url_for('registros_compra') }}" class="btn btn-outline-success w-100 py-3 d-flex flex-column align-items-center gap-2">
+                            <i class="fas fa-receipt fa-lg"></i><span class="small">Registro Compras</span>
+                        </a>
+                    </div>
+                    <div class="col-6 col-md-3 col-lg-2">
+                        <a href="{{ url_for('ajustes_inventario') }}" class="btn btn-outline-warning w-100 py-3 d-flex flex-column align-items-center gap-2">
+                            <i class="fas fa-sliders-h fa-lg"></i><span class="small">Ajustes / Kárdex</span>
+                        </a>
+                    </div>
+                    <div class="col-6 col-md-3 col-lg-2">
+                        <a href="{{ url_for('kardex_inventario') }}" class="btn btn-outline-info w-100 py-3 d-flex flex-column align-items-center gap-2">
+                            <i class="fas fa-list-alt fa-lg"></i><span class="small">Ver Kárdex</span>
+                        </a>
+                    </div>
+                    <div class="col-6 col-md-3 col-lg-2">
+                        <a href="{{ url_for('almacenes') }}" class="btn btn-outline-secondary w-100 py-3 d-flex flex-column align-items-center gap-2">
+                            <i class="fas fa-warehouse fa-lg"></i><span class="small">Almacenes</span>
+                        </a>
+                    </div>
+                    <div class="col-6 col-md-3 col-lg-2">
+                        <a href="{{ url_for('traslados_almacen') }}" class="btn btn-outline-dark w-100 py-3 d-flex flex-column align-items-center gap-2">
+                            <i class="fas fa-exchange-alt fa-lg"></i><span class="small">Traslados</span>
+                        </a>
+                    </div>
+                    <div class="col-6 col-md-3 col-lg-2">
+                        <a href="{{ url_for('solicitudes_internas') }}" class="btn btn-outline-danger w-100 py-3 d-flex flex-column align-items-center gap-2">
+                            <i class="fas fa-clipboard-list fa-lg"></i><span class="small">Solicitudes Internas</span>
+                        </a>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Últimos ajustes -->
+<div class="card shadow-sm">
+    <div class="card-header bg-white d-flex justify-content-between align-items-center">
+        <h5 class="mb-0"><i class="fas fa-history text-blue-600 mr-2"></i>Últimos Ajustes de Inventario</h5>
+        <a href="{{ url_for('ajustes_inventario') }}" class="btn btn-sm btn-outline-primary">Ver todos</a>
+    </div>
+    <div class="card-body p-0">
+        <div class="table-responsive">
+            <table class="table table-hover mb-0">
+                <thead class="table-light">
+                    <tr>
+                        <th>Número</th><th>Tipo</th><th>Producto</th>
+                        <th>Cantidad</th><th>Motivo</th><th>Fecha</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for aj in ajustes_recientes %}
+                    <tr>
+                        <td><span class="badge bg-secondary">{{ aj.numero }}</span></td>
+                        <td>
+                            {% if aj.tipo in ['entrada','ajuste_positivo','devolucion'] %}
+                                <span class="badge bg-success">{{ aj.tipo|replace('_',' ')|title }}</span>
+                            {% else %}
+                                <span class="badge bg-danger">{{ aj.tipo|replace('_',' ')|title }}</span>
+                            {% endif %}
+                        </td>
+                        <td>
+                            {% if aj.medicamento %}{{ aj.medicamento.nombre }}
+                            {% elif aj.insumo %}{{ aj.insumo.nombre }}
+                            {% else %}-{% endif %}
+                        </td>
+                        <td>{{ aj.cantidad }}</td>
+                        <td>{{ aj.motivo or '-' }}</td>
+                        <td>{{ aj.fecha_ajuste.strftime('%d/%m/%Y %H:%M') }}</td>
+                    </tr>
+                    {% else %}
+                    <tr><td colspan="6" class="text-center text-muted py-3">No hay ajustes recientes</td></tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div>
+{% endblock %}

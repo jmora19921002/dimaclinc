@@ -1,0 +1,139 @@
+{% extends "base.html" %}
+
+{% block title %}Historia Clínica Única{% endblock %}
+
+{% block content %}
+<div class="container-fluid mt-4">
+    <div class="d-flex justify-content-between align-items-center mb-3">
+        <h2><i class="fas fa-file-medical"></i> Historia Clínica Única</h2>
+        <a href="{{ url_for('historia_timeline', paciente_id=paciente.id) }}" class="btn btn-outline-primary">
+            <i class="fas fa-stream"></i> Ver Timeline
+        </a>
+    </div>
+
+    <div class="card shadow-sm mb-4">
+        <div class="card-header bg-primary text-white">
+            <h5 class="mb-0"><i class="fas fa-user-injured me-2"></i>{{ paciente.nombre }} {{ paciente.apellido }}</h5>
+        </div>
+        <div class="card-body">
+            <div class="row">
+                <div class="col-md-3"><strong>Cédula/RIF:</strong> {{ paciente.dni }}</div>
+                <div class="col-md-3"><strong>Género:</strong> {{ paciente.genero }}</div>
+                <div class="col-md-3"><strong>Nacimiento:</strong> {{ paciente.fecha_nacimiento.strftime('%d/%m/%Y') }}</div>
+                <div class="col-md-3"><strong>Teléfono:</strong> {{ paciente.telefono or '-' }}</div>
+                <div class="col-md-12 mt-2"><strong>Dirección:</strong> {{ paciente.direccion or '-' }}</div>
+            </div>
+        </div>
+    </div>
+
+    <div class="row mb-3">
+        <div class="col"><span class="badge bg-info fs-6">Consultas: {{ consultas|length }}</span></div>
+        <div class="col"><span class="badge bg-danger fs-6">Emergencias: {{ emergencias|length }}</span></div>
+        <div class="col"><span class="badge bg-success fs-6">Tratamientos: {{ tratamientos|length }}</span></div>
+        <div class="col"><span class="badge bg-warning fs-6">Cirugías: {{ cirugias|length }}</span></div>
+        <div class="col"><span class="badge bg-primary fs-6">Hospitalizaciones: {{ hospitalizaciones|length }}</span></div>
+        <div class="col"><span class="badge bg-secondary fs-6">Exámenes: {{ examenes|length }}</span></div>
+    </div>
+
+    {% if consultas %}
+    <div class="card shadow-sm mb-4">
+        <div class="card-header bg-info text-white"><h6 class="mb-0"><i class="fas fa-stethoscope me-2"></i>Consultas</h6></div>
+        <div class="card-body">
+            {% for c in consultas %}
+            <div class="border-bottom pb-2 mb-2">
+                <strong>{{ c.fecha_consulta.strftime('%d/%m/%Y') }}</strong> - {{ c.medico.nombre }} {{ c.medico.apellido }}<br>
+                <strong>Motivo:</strong> {{ c.motivo }}
+                {% if c.examenes_realizados %}<br><strong>Exámenes:</strong> {{ c.examenes_realizados }}{% endif %}
+                {% if c.tratamiento_aplicado %}<br><strong>Tratamiento:</strong> {{ c.tratamiento_aplicado }}{% endif %}
+                {% if c.ordenes_medicas %}<br><strong>Órdenes:</strong> {{ c.ordenes_medicas }}{% endif %}
+                {% if c.observaciones %}<br><small class="text-muted">{{ c.observaciones }}</small>{% endif %}
+            </div>
+            {% endfor %}
+        </div>
+    </div>
+    {% endif %}
+
+    {% if emergencias %}
+    <div class="card shadow-sm mb-4">
+        <div class="card-header bg-danger text-white"><h6 class="mb-0"><i class="fas fa-ambulance me-2"></i>Emergencias</h6></div>
+        <div class="card-body">
+            {% for e in emergencias %}
+            <div class="border-bottom pb-2 mb-2">
+                <strong>{{ e.fecha_emergencia.strftime('%d/%m/%Y') }}</strong> - {{ e.medico.nombre }} {{ e.medico.apellido }}<br>
+                <strong>Motivo:</strong> {{ e.motivo }}
+                {% if e.medicamentos_aplicados %}<br><strong>Medicamentos:</strong> {{ e.medicamentos_aplicados }}{% endif %}
+                {% if e.observaciones %}<br><small class="text-muted">{{ e.observaciones }}</small>{% endif %}
+            </div>
+            {% endfor %}
+        </div>
+    </div>
+    {% endif %}
+
+    {% if tratamientos %}
+    <div class="card shadow-sm mb-4">
+        <div class="card-header bg-success text-white"><h6 class="mb-0"><i class="fas fa-heartbeat me-2"></i>Tratamientos</h6></div>
+        <div class="card-body">
+            {% for t in tratamientos %}
+            <div class="border-bottom pb-2 mb-2">
+                <strong>{{ t.fecha_inicio.strftime('%d/%m/%Y') }}</strong> - {{ t.medico.nombre }} {{ t.medico.apellido }}
+                <span class="badge {% if t.estado == 'activo' %}bg-success{% elif t.estado == 'completado' %}bg-primary{% else %}bg-secondary{% endif %}">{{ t.estado }}</span><br>
+                <strong>Medicamentos:</strong> {{ t.medicamentos_suministrados }}
+                {% if t.observaciones %}<br><small class="text-muted">{{ t.observaciones }}</small>{% endif %}
+            </div>
+            {% endfor %}
+        </div>
+    </div>
+    {% endif %}
+
+    {% if cirugias %}
+    <div class="card shadow-sm mb-4">
+        <div class="card-header bg-warning"><h6 class="mb-0"><i class="fas fa-syringe me-2"></i>Cirugías</h6></div>
+        <div class="card-body">
+            {% for c in cirugias %}
+            <div class="border-bottom pb-2 mb-2">
+                <strong>{{ c.fecha_cirugia.strftime('%d/%m/%Y') }}</strong> - {{ c.tipo_cirugia }} ({{ c.duracion_horas }} horas)<br>
+                <strong>Médico:</strong> {{ c.medico.nombre }} {{ c.medico.apellido }} - <strong>Enfermera:</strong> {{ c.enfermera.nombre }} {{ c.enfermera.apellido }}
+            </div>
+            {% endfor %}
+        </div>
+    </div>
+    {% endif %}
+
+    {% if hospitalizaciones %}
+    <div class="card shadow-sm mb-4">
+        <div class="card-header bg-primary text-white"><h6 class="mb-0"><i class="fas fa-procedures me-2"></i>Hospitalizaciones</h6></div>
+        <div class="card-body">
+            {% for h in hospitalizaciones %}
+            <div class="border-bottom pb-2 mb-2">
+                <strong>{{ h.fecha_ingreso.strftime('%d/%m/%Y') }}</strong> - {{ h.dias_hospitalizado }} días<br>
+                {% if h.observaciones %}{{ h.observaciones }}<br>{% endif %}
+                <small class="text-muted">Médico: {{ h.medico.nombre }} {{ h.medico.apellido }} | Enfermera: {{ h.enfermera.nombre }} {{ h.enfermera.apellido }}</small>
+            </div>
+            {% endfor %}
+        </div>
+    </div>
+    {% endif %}
+
+    {% if examenes %}
+    <div class="card shadow-sm mb-4">
+        <div class="card-header bg-secondary text-white"><h6 class="mb-0"><i class="fas fa-flask me-2"></i>Exámenes</h6></div>
+        <div class="card-body">
+            {% for e in examenes %}
+            <div class="border-bottom pb-2 mb-2">
+                <strong>{{ e.fecha_solicitud.strftime('%d/%m/%Y') }}</strong> - {{ e.tipo_examen }}
+                <span class="badge {% if e.estado == 'completado' %}bg-success{% elif e.estado == 'en_proceso' %}bg-warning{% else %}bg-secondary{% endif %}">{{ e.estado }}</span><br>
+                {% if e.valores_resultados %}<strong>Resultados:</strong> {{ e.valores_resultados }}<br>{% endif %}
+                <small class="text-muted">Solicitado por: {{ e.medico_solicitante.nombre }} {{ e.medico_solicitante.apellido }}</small>
+            </div>
+            {% endfor %}
+        </div>
+    </div>
+    {% endif %}
+
+    {% if not consultas and not emergencias and not tratamientos and not cirugias and not hospitalizaciones and not examenes %}
+    <div class="alert alert-warning">
+        <i class="fas fa-info-circle"></i> Este paciente no tiene registros médicos todavía.
+    </div>
+    {% endif %}
+</div>
+{% endblock %}

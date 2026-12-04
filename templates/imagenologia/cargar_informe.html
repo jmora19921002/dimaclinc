@@ -1,0 +1,212 @@
+{% extends "base.html" %}
+
+{% block title %}Cargar Informe - Imagenología{% endblock %}
+
+{% block content %}
+<div class="container-fluid">
+    <div class="d-flex justify-content-between align-items-center mb-4">
+        <h2><i class="fas fa-x-ray text-info me-2"></i>Cargar Informe de Imagenología</h2>
+        <a href="{{ url_for('imagenologia') }}" class="btn btn-secondary">
+            <i class="fas fa-arrow-left me-2"></i>Volver
+        </a>
+    </div>
+
+    <div class="row">
+        <div class="col-md-4">
+            <div class="card mb-4">
+                <div class="card-header">
+                    <h5 class="mb-0"><i class="fas fa-info-circle me-2"></i>Información de la Orden</h5>
+                </div>
+                <div class="card-body">
+                    <div class="mb-3">
+                        <strong>Paciente:</strong><br>
+                        {{ orden.paciente.apellido }}, {{ orden.paciente.nombre }}<br>
+                        <small class="text-muted">Cédula/RIF: {{ orden.paciente.dni }}</small>
+                    </div>
+                    <div class="mb-3">
+                        <strong>Tipo de Estudio:</strong><br>
+                        {{ tipo_examen.nombre }}
+                    </div>
+                    <div class="mb-3">
+                        <strong>Área del Cuerpo:</strong><br>
+                        {{ orden.area_cuerpo or 'No especificada' }}
+                    </div>
+                    <div class="mb-3">
+                        <strong>Contraste:</strong><br>
+                        {{ 'Sí' if orden.contraste else 'No' }}
+                    </div>
+                    <div class="mb-3">
+                        <strong>Médico Solicitante:</strong><br>
+                        Dr. {{ orden.medico_solicitante.apellido }}
+                    </div>
+                    <div class="mb-3">
+                        <strong>Fecha Solicitud:</strong><br>
+                        {{ orden.fecha_solicitud.strftime('%d/%m/%Y %H:%M') }}
+                    </div>
+                    <div class="mb-3">
+                        <strong>Motivo:</strong><br>
+                        {{ orden.motivo }}
+                    </div>
+                </div>
+            </div>
+
+            <div class="card">
+                <div class="card-header">
+                    <h5 class="mb-0"><i class="fas fa-paperclip me-2"></i>Archivos Adjuntos</h5>
+                </div>
+                <div class="card-body">
+                    {% if adjuntos %}
+                        <ul class="list-group">
+                            {% for adjunto in adjuntos %}
+                            <li class="list-group-item d-flex justify-content-between align-items-center">
+                                <div>
+                                    <i class="fas fa-file me-2"></i>
+                                    {{ adjunto.nombre_archivo }}
+                                    <br><small class="text-muted">{{ adjunto.descripcion or '' }}</small>
+                                </div>
+                                <div>
+                                    <a href="{{ url_for('static', filename=adjunto.ruta_archivo.replace('static/', '')) }}" 
+                                       target="_blank" class="btn btn-sm btn-outline-primary">
+                                        <i class="fas fa-eye"></i>
+                                    </a>
+                                    <button type="button" class="btn btn-sm btn-outline-danger" 
+                                            onclick="eliminarAdjunto({{ adjunto.id }})">
+                                        <i class="fas fa-trash"></i>
+                                    </button>
+                                </div>
+                            </li>
+                            {% endfor %}
+                        </ul>
+                    {% else %}
+                        <p class="text-muted text-center">No hay archivos adjuntos</p>
+                    {% endif %}
+                </div>
+            </div>
+        </div>
+
+        <div class="col-md-8">
+            <div class="card">
+                <div class="card-header">
+                    <h5 class="mb-0"><i class="fas fa-edit me-2"></i>Informe Radiológico</h5>
+                </div>
+                <div class="card-body">
+                    <form method="POST" id="formInforme" enctype="multipart/form-data">
+                        <div class="row mb-3">
+                            <div class="col-md-6">
+                                <label for="tecnico_id" class="form-label">Técnico Responsable *</label>
+                                <select class="form-select" id="tecnico_id" name="tecnico_id" required>
+                                    <option value="">Seleccionar técnico</option>
+                                    {% for tecnico in tecnicos %}
+                                    <option value="{{ tecnico.id }}">
+                                        {{ tecnico.apellido }}, {{ tecnico.nombre }}
+                                    </option>
+                                    {% endfor %}
+                                </select>
+                            </div>
+                            <div class="col-md-6">
+                                <label for="fecha_estudio" class="form-label">Fecha del Estudio</label>
+                                <input type="datetime-local" class="form-control" id="fecha_estudio" name="fecha_estudio" 
+                                       value="{{ orden.fecha_estudio.strftime('%Y-%m-%dT%H:%M') if orden.fecha_estudio else '' }}">
+                            </div>
+                        </div>
+
+                        <div class="row mb-3">
+                            <div class="col-md-6">
+                                <label for="tecnica_utilizada" class="form-label">Técnica Utilizada</label>
+                                <input type="text" class="form-control" id="tecnica_utilizada" name="tecnica_utilizada" 
+                                       placeholder="Ej: Radiografía simple, TC con contraste..."
+                                       value="{{ resultado_existente.tecnica_utilizada if resultado_existente else '' }}">
+                            </div>
+                            <div class="col-md-6">
+                                <label for="radiologo_id" class="form-label">Radiólogo</label>
+                                <select class="form-select" id="radiologo_id" name="radiologo_id">
+                                    <option value="">Seleccionar radiólogo</option>
+                                    {% for medico in medicos %}
+                                    <option value="{{ medico.id }}" 
+                                            {{ 'selected' if resultado_existente and resultado_existente.radiologo_id == medico.id else '' }}>
+                                        Dr. {{ medico.apellido }} - {{ medico.especialidad }}
+                                    </option>
+                                    {% endfor %}
+                                </select>
+                            </div>
+                        </div>
+
+                        <hr>
+
+                        <div class="mb-3">
+                            <label for="informe_radiologico" class="form-label">Informe Radiológico *</label>
+                            <textarea class="form-control" id="informe_radiologico" name="informe_radiologico" 
+                                      rows="5" placeholder="Descripción detallada de los hallazgos..." required
+                                      >{{ resultado_existente.informe_radiologico if resultado_existente else '' }}</textarea>
+                        </div>
+
+                        <div class="mb-3">
+                            <label for="hallazgos" class="form-label">Hallazgos Importantes</label>
+                            <textarea class="form-control" id="hallazgos" name="hallazgos" 
+                                      rows="3" placeholder="Hallazgos relevantes..."
+                                      >{{ resultado_existente.hallazgos if resultado_existente else '' }}</textarea>
+                        </div>
+
+                        <div class="mb-3">
+                            <label for="conclusion" class="form-label">Conclusión / Diagnóstico</label>
+                            <textarea class="form-control" id="conclusion" name="conclusion" 
+                                      rows="3" placeholder="Conclusión del estudio..."
+                                      >{{ resultado_existente.conclusion if resultado_existente else '' }}</textarea>
+                        </div>
+
+                        <hr>
+
+                        <div class="mb-3">
+                            <label for="archivo_adjunto" class="form-label">Adjuntar Archivo (Imagen, PDF, DICOM)</label>
+                            <input type="file" class="form-control" id="archivo_adjunto" name="archivo_adjunto" 
+                                   accept="image/*,.pdf,.dcm">
+                        </div>
+
+                        <div class="mb-3">
+                            <label for="descripcion_archivo" class="form-label">Descripción del Archivo</label>
+                            <input type="text" class="form-control" id="descripcion_archivo" name="descripcion_archivo" 
+                                   placeholder="Descripción breve del archivo...">
+                        </div>
+
+                        <div class="row">
+                            <div class="col-md-12">
+                                <button type="submit" class="btn btn-success">
+                                    <i class="fas fa-save me-2"></i>Guardar Informe
+                                </button>
+                                <button type="button" class="btn btn-warning" onclick="marcarCompletado()">
+                                    <i class="fas fa-check me-2"></i>Marcar como Completado
+                                </button>
+                                <a href="{{ url_for('imagenologia') }}" class="btn btn-secondary">
+                                    <i class="fas fa-times me-2"></i>Cancelar
+                                </a>
+                            </div>
+                        </div>
+                    </form>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script>
+function eliminarAdjunto(adjuntoId) {
+    if (confirm('¿Eliminar este archivo adjunto?')) {
+        // Aquí se podría agregar una llamada AJAX para eliminar el adjunto
+        console.log('Eliminar adjunto:', adjuntoId);
+    }
+}
+
+function marcarCompletado() {
+    const form = document.getElementById('formInforme');
+    
+    // Agregar campo oculto para marcar como completado
+    const input = document.createElement('input');
+    input.type = 'hidden';
+    input.name = 'marcar_completado';
+    input.value = 'true';
+    form.appendChild(input);
+    
+    form.submit();
+}
+</script>
+{% endblock %}

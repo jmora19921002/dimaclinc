@@ -1,0 +1,132 @@
+{% extends 'base.html' %}
+{% block title %}Nuevo Despacho — Farmacia{% endblock %}
+{% block content %}
+<div class="container-fluid px-4 py-3">
+
+  <div class="d-flex justify-content-between align-items-center mb-4">
+    <div>
+      <nav aria-label="breadcrumb"><ol class="breadcrumb mb-1">
+        <li class="breadcrumb-item"><a href="{{ url_for('farmacia') }}" style="color:#667eea;">Farmacia</a></li>
+        <li class="breadcrumb-item"><a href="{{ url_for('farmacia_despachos') }}" style="color:#667eea;">Despachos</a></li>
+        <li class="breadcrumb-item active">Nuevo Despacho</li>
+      </ol></nav>
+      <h1 class="h3 fw-bold mb-0" style="color:#667eea;"><i class="fas fa-hand-holding-medical me-2"></i>Registrar Despacho</h1>
+    </div>
+  </div>
+
+  <div class="row g-4 justify-content-center">
+    <div class="col-lg-7">
+      <div class="card border-0 shadow-sm" style="border-radius:14px;">
+        <div class="card-header" style="background:linear-gradient(135deg,#28a745,#20c997); color:white; border-radius:14px 14px 0 0;">
+          <h6 class="mb-0"><i class="fas fa-prescription-bottle-alt me-2"></i>Datos del Despacho</h6>
+        </div>
+        <div class="card-body">
+          <form method="POST" action="{{ url_for('farmacia_nuevo_despacho') }}">
+
+            <div class="mb-3">
+              <label class="form-label fw-semibold">Paciente *</label>
+              <select name="paciente_id" class="form-select" required>
+                <option value="">— Seleccionar paciente —</option>
+                {% for p in pacientes %}
+                <option value="{{ p.id }}">{{ p.apellido }}, {{ p.nombre }} ({{ p.dni }})</option>
+                {% endfor %}
+              </select>
+            </div>
+
+            <div class="mb-3">
+              <label class="form-label fw-semibold">Médico que prescribe</label>
+              <select name="medico_id" class="form-select">
+                <option value="">— Opcional —</option>
+                {% for m in medicos %}
+                <option value="{{ m.id }}">Dr. {{ m.apellido }}, {{ m.nombre }}</option>
+                {% endfor %}
+              </select>
+            </div>
+
+            <div class="mb-3">
+              <label class="form-label fw-semibold">Medicamento *</label>
+              <select name="medicamento_id" class="form-select" id="selectMedicamento"
+                      onchange="cargarInfoMedicamento(this.value)" required>
+                <option value="">— Seleccionar medicamento —</option>
+                {% for m in medicamentos %}
+                <option value="{{ m.id }}" data-stock="{{ m.stock }}" data-precio="{{ m.precio_unitario }}">
+                  {{ m.nombre }} — {{ m.presentacion or '' }} (Stock: {{ m.stock }})
+                </option>
+                {% endfor %}
+              </select>
+            </div>
+
+            <!-- Info del medicamento seleccionado -->
+            <div id="infoMedicamento" class="alert alert-info py-2 mb-3 d-none">
+              <div class="row">
+                <div class="col-6">
+                  <strong>Stock disponible:</strong> <span id="stockDisponible" class="text-success fw-bold">—</span>
+                </div>
+                <div class="col-6 text-end">
+                  <strong>Precio unitario:</strong> <span id="precioUnit">—</span>
+                </div>
+              </div>
+            </div>
+
+            <div class="row g-3 mb-3">
+              <div class="col-md-5">
+                <label class="form-label fw-semibold">Cantidad *</label>
+                <input type="number" name="cantidad" id="inputCantidad" class="form-control"
+                       min="1" value="1" onchange="calcularTotal()" required>
+              </div>
+              <div class="col-md-7">
+                <label class="form-label fw-semibold">Total estimado</label>
+                <div class="input-group">
+                  <span class="input-group-text">Bs</span>
+                  <input type="text" id="totalEstimado" class="form-control fw-bold text-success" readonly value="0.00">
+                </div>
+              </div>
+            </div>
+
+            <div class="mb-3">
+              <label class="form-label fw-semibold">Indicaciones / Posología</label>
+              <textarea name="indicaciones" class="form-control" rows="3"
+                        placeholder="Ej: 1 tableta cada 8 horas por 5 días, después de los alimentos..."></textarea>
+            </div>
+
+            <div class="d-flex gap-2">
+              <button type="submit" class="btn btn-success flex-grow-1 py-2">
+                <i class="fas fa-check me-2"></i>Confirmar Despacho
+              </button>
+              <a href="{{ url_for('farmacia_despachos') }}" class="btn btn-outline-secondary px-4">
+                Cancelar
+              </a>
+            </div>
+          </form>
+        </div>
+      </div>
+    </div>
+  </div>
+
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+let precioActual = 0;
+function cargarInfoMedicamento(id) {
+  const sel = document.getElementById('selectMedicamento');
+  const opt = sel.options[sel.selectedIndex];
+  if (!id) {
+    document.getElementById('infoMedicamento').classList.add('d-none');
+    return;
+  }
+  const stock = opt.dataset.stock;
+  const precio = parseFloat(opt.dataset.precio);
+  precioActual = precio;
+  document.getElementById('stockDisponible').textContent = stock + ' unidades';
+  document.getElementById('precioUnit').textContent = precio.toFixed(2);
+  document.getElementById('infoMedicamento').classList.remove('d-none');
+  calcularTotal();
+}
+function calcularTotal() {
+  const cant = parseInt(document.getElementById('inputCantidad').value) || 0;
+  document.getElementById('totalEstimado').value = (cant * precioActual).toFixed(2);
+}
+</script>
+{% endblock %}

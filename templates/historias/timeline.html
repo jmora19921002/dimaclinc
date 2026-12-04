@@ -1,0 +1,75 @@
+{% extends "base.html" %}
+
+{% block title %}Timeline del Paciente{% endblock %}
+
+{% block content %}
+<div class="container-fluid mt-4">
+    <div class="d-flex justify-content-between align-items-center mb-3">
+        <h2><i class="fas fa-stream"></i> Línea de Tiempo Médica</h2>
+        <a href="{{ url_for('historia_unica', paciente_id=paciente.id) }}" class="btn btn-outline-primary">
+            <i class="fas fa-file-medical"></i> Historia Única
+        </a>
+    </div>
+
+    <div class="card shadow-sm mb-4">
+        <div class="card-header bg-primary text-white">
+            <h5 class="mb-0"><i class="fas fa-user-injured me-2"></i>{{ paciente.nombre }} {{ paciente.apellido }} ({{ paciente.dni }})</h5>
+        </div>
+    </div>
+
+    {% if eventos %}
+    <div class="position-relative" style="padding-left: 30px;">
+        <div class="position-absolute top-0 bottom-0 start-0" style="width: 3px; background: #667eea; left: 10px;"></div>
+        {% for e in eventos %}
+        <div class="position-relative mb-4" style="padding-left: 20px;">
+            <div class="position-absolute rounded-circle" style="left: -24px; top: 5px; width: 14px; height: 14px;
+                background:
+                    {% if e.tipo == 'consulta' %} #0dcaf0
+                    {% elif e.tipo == 'emergencia' %} #dc3545
+                    {% elif e.tipo == 'tratamiento' %} #28a745
+                    {% elif e.tipo == 'cirugia' %} #ffc107
+                    {% elif e.tipo == 'hospitalizacion' %} #6f42c1
+                    {% else %} #6c757d
+                    {% endif %};
+                border: 2px solid white; box-shadow: 0 0 0 2px #667eea;">
+            </div>
+            <div class="card shadow-sm">
+                <div class="card-body py-2">
+                    <div class="d-flex justify-content-between align-items-center">
+                        <div>
+                            <span class="badge {% if e.tipo == 'consulta' %}bg-info{% elif e.tipo == 'emergencia' %}bg-danger{% elif e.tipo == 'tratamiento' %}bg-success{% elif e.tipo == 'cirugia' %}bg-warning{% else %}bg-secondary{% endif %} text-uppercase">
+                                {{ e.tipo }}
+                            </span>
+                            <strong class="ms-2">{{ e.fecha.strftime('%d/%m/%Y %H:%M') }}</strong>
+                        </div>
+                    </div>
+                    <div class="small mt-1">
+                        {% if e.tipo == 'consulta' %}
+                            {{ e.data.motivo }}
+                            {% if e.data.medico %}<br><span class="text-muted">Médico: {{ e.data.medico.nombre }} {{ e.data.medico.apellido }}</span>{% endif %}
+                        {% elif e.tipo == 'emergencia' %}
+                            {{ e.data.motivo }}
+                            {% if e.data.medico %}<br><span class="text-muted">Atendido por: {{ e.data.medico.nombre }} {{ e.data.medico.apellido }}</span>{% endif %}
+                        {% elif e.tipo == 'tratamiento' %}
+                            {{ e.data.medicamentos_suministrados or 'Tratamiento médico' }}
+                            <span class="badge {% if e.data.estado == 'activo' %}bg-success{% else %}bg-secondary{% endif %}">{{ e.data.estado }}</span>
+                        {% elif e.tipo == 'cirugia' %}
+                            {{ e.data.tipo_cirugia }} ({{ e.data.duracion_horas }} horas)
+                            {% if e.data.medico %}<br><span class="text-muted">Médico: {{ e.data.medico.nombre }} {{ e.data.medico.apellido }}</span>{% endif %}
+                        {% elif e.tipo == 'hospitalizacion' %}
+                            Hospitalización por {{ e.data.dias_hospitalizado }} días
+                            {% if e.data.observaciones %}<br>{{ e.data.observaciones }}{% endif %}
+                        {% endif %}
+                    </div>
+                </div>
+            </div>
+        </div>
+        {% endfor %}
+    </div>
+    {% else %}
+    <div class="alert alert-warning">
+        <i class="fas fa-info-circle"></i> Este paciente no tiene eventos médicos registrados.
+    </div>
+    {% endif %}
+</div>
+{% endblock %}

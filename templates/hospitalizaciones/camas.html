@@ -1,0 +1,160 @@
+{% extends "base.html" %}
+
+{% block title %}Camas Hospitalarias{% endblock %}
+
+{% block content %}
+<div class="container-fluid mt-4">
+    <div class="d-flex justify-content-between align-items-center mb-3">
+        <h2><i class="fas fa-bed"></i> Gestión de Camas</h2>
+        <button type="button" class="btn btn-primary" data-bs-toggle="modal" data-bs-target="#modalNuevaCama">
+            <i class="fas fa-plus"></i> Nueva Cama
+        </button>
+    </div>
+
+    <div class="row mb-3">
+        <div class="col-md-3 col-6">
+            <div class="card bg-success text-white mb-3">
+                <div class="card-body py-2 text-center">
+                    <span class="badge bg-white text-dark mb-1">Disponibles</span>
+                    <div class="h4 mb-0">{{ camas|selectattr('ocupada', 'equalto', false)|list|length }}</div>
+                </div>
+            </div>
+        </div>
+        <div class="col-md-3 col-6">
+            <div class="card bg-danger text-white mb-3">
+                <div class="card-body py-2 text-center">
+                    <span class="badge bg-white text-dark mb-1">Ocupadas</span>
+                    <div class="h4 mb-0">{{ camas|selectattr('ocupada', 'equalto', true)|list|length }}</div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    {% if camas %}
+    <div class="row">
+        {% for cama in camas %}
+        <div class="col-md-3 col-sm-6 mb-3">
+            <div class="card shadow-sm {% if cama.ocupada %}border-danger{% else %}border-success{% endif %}">
+                <div class="card-body text-center">
+                    <div class="h5">{{ cama.numero }}</div>
+                    <div>
+                        <span class="badge {% if cama.ocupada %}bg-danger{% else %}bg-success{% endif %}">
+                            {{ 'Ocupada' if cama.ocupada else 'Disponible' }}
+                        </span>
+                    </div>
+                    <small class="text-muted d-block">{{ cama.piso or 'Piso N/D' }} - {{ cama.tipo or 'General' }}</small>
+                    {% if cama.ocupada and cama.paciente %}
+                        <div class="mt-2">
+                            <strong>{{ cama.paciente.nombre }} {{ cama.paciente.apellido }}</strong><br>
+                            <small class="text-muted">Desde {{ cama.fecha_ocupacion.strftime('%d/%m/%Y') if cama.fecha_ocupacion }}</small>
+                        </div>
+                    {% endif %}
+                    <div class="mt-2">
+                        {% if cama.ocupada %}
+                        <form method="POST" action="{{ url_for('liberar_cama', id=cama.id) }}" class="d-inline">
+                            <button type="submit" class="btn btn-sm btn-outline-success" title="Liberar cama">
+                                <i class="fas fa-unlock"></i> Liberar
+                            </button>
+                        </form>
+                        {% else %}
+                        <button type="button" class="btn btn-sm btn-outline-primary" onclick="abrirAsignar({{ cama.id }}, '{{ cama.numero }}')">
+                            <i class="fas fa-user-plus"></i> Asignar
+                        </button>
+                        {% endif %}
+                    </div>
+                </div>
+            </div>
+        </div>
+        {% endfor %}
+    </div>
+    {% else %}
+    <div class="alert alert-info">
+        <i class="fas fa-info-circle"></i> No hay camas registradas. 
+        <button class="btn btn-link p-0 align-baseline" data-bs-toggle="modal" data-bs-target="#modalNuevaCama">Registrar la primera</button>
+    </div>
+    {% endif %}
+</div>
+
+<!-- Modal Nueva Cama -->
+<div class="modal fade" id="modalNuevaCama" tabindex="-1">
+    <div class="modal-dialog">
+        <div class="modal-content">
+            <div class="modal-header bg-primary text-white">
+                <h5 class="modal-title"><i class="fas fa-bed me-2"></i>Registrar Cama</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <form method="POST" action="{{ url_for('nueva_cama') }}">
+                <div class="modal-body">
+                    <div class="mb-3">
+                        <label class="form-label">Número de Cama *</label>
+                        <input type="text" name="numero" class="form-control" required placeholder="Ej: 101-A">
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label">Piso</label>
+                        <input type="text" name="piso" class="form-control" placeholder="Ej: Piso 1">
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label">Tipo</label>
+                        <select name="tipo" class="form-select">
+                            <option value="general">General</option>
+                            <option value="uci">UCI</option>
+                            <option value="pediatria">Pediatría</option>
+                            <option value="maternidad">Maternidad</option>
+                            <option value="quirurgica">Quirúrgica</option>
+                        </select>
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label">Observaciones</label>
+                        <textarea name="observaciones" class="form-control" rows="2"></textarea>
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancelar</button>
+                    <button type="submit" class="btn btn-primary">Guardar</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+<!-- Modal Asignar Paciente -->
+<div class="modal fade" id="modalAsignar" tabindex="-1">
+    <div class="modal-dialog">
+        <div class="modal-content">
+            <div class="modal-header bg-success text-white">
+                <h5 class="modal-title"><i class="fas fa-user-plus me-2"></i>Asignar Paciente a Cama <span id="camaNombre"></span></h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <form method="POST" id="formAsignar">
+                <div class="modal-body">
+                    <label class="form-label">Paciente *</label>
+                    <select name="paciente_id" class="form-select" required>
+                        <option value="">Seleccionar paciente...</option>
+                        {% for p in pacientes %}
+                        <option value="{{ p.id }}">{{ p.nombre }} {{ p.apellido }} ({{ p.dni }})</option>
+                        {% endfor %}
+                    </select>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancelar</button>
+                    <button type="submit" class="btn btn-success">Asignar</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+let modalAsignar = null;
+function abrirAsignar(id, numero) {
+    document.getElementById('camaNombre').textContent = numero;
+    document.getElementById('formAsignar').action = '/hospitalizaciones/camas/' + id + '/asignar';
+    if (!modalAsignar) {
+        modalAsignar = new bootstrap.Modal(document.getElementById('modalAsignar'));
+    }
+    modalAsignar.show();
+}
+</script>
+{% endblock %}

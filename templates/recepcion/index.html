@@ -1,0 +1,151 @@
+{% extends "base.html" %}
+
+{% block title %}Recepción{% endblock %}
+
+{% block content %}
+<div class="container-fluid mt-4">
+    <div class="d-flex justify-content-between align-items-center mb-3">
+        <h2><i class="fas fa-clinic-medical"></i> Recepción de Pacientes</h2>
+        <a href="{{ url_for('registrar_recepcion') }}" class="btn btn-primary">
+            <i class="fas fa-user-plus"></i> Registrar Llegada
+        </a>
+    </div>
+
+    <div class="row">
+        <div class="col-lg-7 mb-4">
+            <div class="card shadow-sm">
+                <div class="card-header bg-warning">
+                    <h5 class="mb-0"><i class="fas fa-hourglass-half me-2"></i>Cola de Espera ({{ cola|length }})</h5>
+                </div>
+                <div class="card-body">
+                    {% if cola %}
+                    <div class="table-responsive">
+                        <table class="table table-hover">
+                            <thead>
+                                <tr>
+                                    <th>Prioridad</th>
+                                    <th>Paciente</th>
+                                    <th>Llegada</th>
+                                    <th>Motivo</th>
+                                    <th>Acciones</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                {% for r in cola %}
+                                <tr>
+                                    <td>
+                                        {% if r.prioridad == 'urgente' %}
+                                            <span class="badge bg-danger">Urgente</span>
+                                        {% elif r.prioridad == 'alta' %}
+                                            <span class="badge bg-warning">Alta</span>
+                                        {% elif r.prioridad == 'normal' %}
+                                            <span class="badge bg-info">Normal</span>
+                                        {% else %}
+                                            <span class="badge bg-secondary">Baja</span>
+                                        {% endif %}
+                                    </td>
+                                    <td>{{ r.paciente.nombre }} {{ r.paciente.apellido }}</td>
+                                    <td>{{ r.fecha_llegada.strftime('%H:%M') }}</td>
+                                    <td>{{ r.motivo }}</td>
+                                    <td>
+                                        <form method="POST" action="{{ url_for('atender_recepcion', id=r.id) }}" class="d-inline">
+                                            <button type="submit" class="btn btn-sm btn-success" title="Pasar a atención">
+                                                <i class="fas fa-user-md"></i> Atender
+                                            </button>
+                                        </form>
+                                    </td>
+                                </tr>
+                                {% endfor %}
+                            </tbody>
+                        </table>
+                    </div>
+                    {% else %}
+                    <div class="alert alert-info mb-0">
+                        <i class="fas fa-check-circle"></i> No hay pacientes en espera.
+                    </div>
+                    {% endif %}
+                </div>
+            </div>
+        </div>
+
+        <div class="col-lg-5">
+            <div class="card shadow-sm">
+                <div class="card-header bg-primary text-white">
+                    <h5 class="mb-0"><i class="fas fa-stethoscope me-2"></i>En Atención ({{ en_atencion|length }})</h5>
+                </div>
+                <div class="card-body">
+                    {% if en_atencion %}
+                        {% for r in en_atencion %}
+                        <div class="border rounded p-3 mb-3">
+                            <div class="d-flex justify-content-between">
+                                <div>
+                                    <strong>{{ r.paciente.nombre }} {{ r.paciente.apellido }}</strong><br>
+                                    <small>{{ r.motivo }}</small><br>
+                                    <small class="text-muted">
+                                        {% if r.medico_asignado %}Médico: {{ r.medico_asignado.nombre }} {{ r.medico_asignado.apellido }}{% endif %}
+                                    </small>
+                                </div>
+                                <form method="POST" action="{{ url_for('completar_recepcion', id=r.id) }}">
+                                    <button type="submit" class="btn btn-sm btn-success">
+                                        <i class="fas fa-check"></i> Completar
+                                    </button>
+                                </form>
+                            </div>
+                        </div>
+                        {% endfor %}
+                    {% else %}
+                    <div class="alert alert-info mb-0">
+                        <i class="fas fa-info-circle"></i> No hay pacientes en atención actualmente.
+                    </div>
+                    {% endif %}
+                </div>
+            </div>
+
+            <div class="card shadow-sm mt-4">
+                <div class="card-header bg-success text-white">
+                    <h5 class="mb-0"><i class="fas fa-bed me-2"></i>Estado de Camas</h5>
+                </div>
+                <div class="card-body">
+                    {% if camas %}
+                    <div class="row">
+                        {% for cama in camas %}
+                        <div class="col-6 mb-2">
+                            <div class="card {% if cama.ocupada %}border-danger{% else %}border-success{% endif %} py-2">
+                                <div class="card-body py-1 text-center">
+                                    <div class="h6 mb-1">{{ cama.numero }}</div>
+                                    <div>
+                                        <span class="badge {% if cama.ocupada %}bg-danger{% else %}bg-success{% endif %} badge-sm">
+                                            {{ 'Ocupada' if cama.ocupada else 'Disponible' }}
+                                        </span>
+                                    </div>
+                                    {% if cama.ocupada and cama.paciente %}
+                                    <small class="d-block text-muted mt-1">
+                                        {{ cama.paciente.nombre }} {{ cama.paciente.apellido }}
+                                    </small>
+                                    {% endif %}
+                                </div>
+                            </div>
+                        </div>
+                        {% endfor %}
+                    </div>
+                    {% else %}
+                    <div class="alert alert-info mb-0">
+                        <i class="fas fa-info-circle"></i> No hay camas registradas.
+                    </div>
+                    {% endif %}
+                </div>
+            </div>
+
+            <div class="card shadow-sm mt-4">
+                <div class="card-header"><h6 class="mb-0"><i class="fas fa-info-circle me-2"></i>Leyenda de Prioridad</h6></div>
+                <div class="card-body py-2">
+                    <span class="badge bg-danger me-1">Urgente</span>
+                    <span class="badge bg-warning me-1">Alta</span>
+                    <span class="badge bg-info me-1">Normal</span>
+                    <span class="badge bg-secondary">Baja</span>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}

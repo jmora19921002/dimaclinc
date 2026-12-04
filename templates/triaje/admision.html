@@ -1,0 +1,125 @@
+{% extends 'base.html' %}
+
+{% block title %}Admisión Rápida - Dima Clinic{% endblock %}
+
+{% block content %}
+<div class="max-w-4xl mx-auto">
+    <div class="flex items-center gap-4 mb-6">
+        <a href="{{ url_for('clinico.triaje') }}" class="text-slate-400 hover:text-slate-600 text-lg"><i class="fas fa-arrow-left"></i></a>
+        <div>
+            <h1 class="text-2xl font-bold text-slate-800"><i class="fas fa-user-plus text-sky-600 mr-2"></i>Admisión Rápida</h1>
+            <p class="text-sm text-slate-500 mt-1">Buscar paciente, definir tipo de atención y enviarlo a la cola de triaje.</p>
+        </div>
+    </div>
+
+    <form method="POST" class="bg-white rounded-xl border border-slate-200 shadow-sm p-6 space-y-6">
+        <!-- Búsqueda de paciente -->
+        <div>
+            <label class="block text-sm font-medium text-slate-700 mb-2"><i class="fas fa-search mr-1 text-slate-400"></i>Paciente</label>
+            <input id="buscarPaciente" type="text" autocomplete="off" class="w-full rounded-lg border border-slate-300 px-4 py-2.5 focus:ring-2 focus:ring-sky-300 focus:border-sky-400"
+                   placeholder="Escriba DNI, nombre o apellido...">
+            <div id="resultadosBusqueda" class="mt-2 divide-y divide-slate-100 border border-slate-200 rounded-lg max-h-72 overflow-y-auto"></div>
+            <input type="hidden" name="paciente_id" id="paciente_id">
+            <p id="avisoBusqueda" class="text-xs text-slate-400 mt-1"></p>
+        </div>
+
+        <!-- Datos de atención -->
+        <div class="grid sm:grid-cols-2 gap-4">
+            <div>
+                <label class="block text-sm font-medium text-slate-700 mb-2">Tipo de atención</label>
+                <select name="tipo_atencion" class="w-full rounded-lg border border-slate-300 px-4 py-2.5">
+                    <option value="Consulta">Consulta</option>
+                    <option value="Emergencia">Emergencia</option>
+                    <option value="Ambulatorio">Ambulatorio</option>
+                </select>
+            </div>
+            <div>
+                <label class="block text-sm font-medium text-slate-700 mb-2">Remitente</label>
+                <select name="remitente" class="w-full rounded-lg border border-slate-300 px-4 py-2.5">
+                    <option value="Particular">Particular</option>
+                    <option value="Seguro">Seguro</option>
+                    <option value="Empresa">Empresa</option>
+                </select>
+            </div>
+            <div class="sm:col-span-2">
+                <label class="block text-sm font-medium text-slate-700 mb-2">Motivo de consulta</label>
+                <textarea name="motivo_consulta" rows="3" class="w-full rounded-lg border border-slate-300 px-4 py-2.5"></textarea>
+            </div>
+            <div>
+                <label class="block text-sm font-medium text-slate-700 mb-2">Nombre del acompañante</label>
+                <input name="acompanante_nombre" class="w-full rounded-lg border border-slate-300 px-4 py-2.5">
+            </div>
+            <div>
+                <label class="block text-sm font-medium text-slate-700 mb-2">Teléfono del acompañante</label>
+                <input name="acompanante_telefono" class="w-full rounded-lg border border-slate-300 px-4 py-2.5">
+            </div>
+        </div>
+
+        <div class="flex justify-end gap-3 pt-2 border-t border-slate-100">
+            <a href="{{ url_for('clinico.triaje') }}" class="px-4 py-2.5 rounded-lg border border-slate-300 text-sm text-slate-600 hover:bg-slate-50">Cancelar</a>
+            <button type="submit" class="px-5 py-2.5 rounded-lg bg-sky-600 hover:bg-sky-700 text-white text-sm font-medium">
+                <i class="fas fa-paper-plane mr-1"></i>Enviar a la Cola de Triaje
+            </button>
+        </div>
+    </form>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+const URL_BUSQUEDA = "{{ url_for('clinico.api_buscar_pacientes') }}";
+const input = document.getElementById('buscarPaciente');
+const cajaResultados = document.getElementById('resultadosBusqueda');
+const campoId = document.getElementById('paciente_id');
+const aviso = document.getElementById('avisoBusqueda');
+const esc = (v) => String(v == null ? '' : v).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+
+function seleccionar(p) {
+    campoId.value = p.id;
+    input.value = `${p.nombre} ${p.apellido}${p.dni ? ' (' + p.dni + ')' : ''}`;
+    cajaResultados.innerHTML = '';
+    aviso.innerHTML = `<i class="fas fa-circle-check text-emerald-500 mr-1"></i>Paciente seleccionado: <strong>${esc(p.nombre)} ${esc(p.apellido)}</strong>`
+        + (p.grupo_sanguineo ? ` · Grupo ${esc(p.grupo_sanguineo)}` : '')
+        + (p.alergias ? ` · <span class="text-rose-600 font-medium">Alergias: ${esc(p.alergias)}</span>` : '');
+}
+
+function renderResultados(lista) {
+    if (!lista.length) {
+        cajaResultados.innerHTML = '<div class="px-4 py-3 text-sm text-slate-400">Sin resultados</div>';
+        return;
+    }
+    cajaResultados.innerHTML = lista.map(p => `
+        <button type="button" class="w-full text-left px-4 py-3 hover:bg-sky-50 transition-colors"
+                onclick='seleccionar(${JSON.stringify(p)})'>
+            <div class="text-sm font-medium text-slate-800">
+                ${p.grupo_sanguineo ? `<span class="mr-2 px-1.5 py-0.5 rounded bg-rose-100 text-rose-700 text-[11px] font-bold">${esc(p.grupo_sanguineo)}</span>` : ''}
+                ${esc(p.nombre)} ${esc(p.apellido)}
+            </div>
+            <div class="text-xs text-slate-500">
+                DNI ${esc(p.dni)}${p.edad != null ? ' · ' + p.edad + ' años' : ''}
+                ${p.seguro ? ' · Seguro: ' + esc(p.seguro) : ''}
+                ${p.empresa && !p.seguro ? ' · Empresa: ' + esc(p.empresa) : ''}
+                ${p.alergias ? ` · <span class="text-rose-500">Alergias: ${esc(p.alergias)}</span>` : ''}
+            </div>
+        </button>`).join('');
+}
+
+async function buscar(termino, ultimoTerminoActual) {
+    try {
+        const resp = await fetch(`${URL_BUSQUEDA}?q=${encodeURIComponent(termino)}`);
+        const data = await resp.json();
+        if (data.ok && input.value === ultimoTerminoActual) renderResultados(data.resultados);
+    } catch (e) { /* silencioso */ }
+}
+
+let temporizador = null;
+input.addEventListener('input', () => {
+    campoId.value = '';
+    aviso.textContent = '';
+    const termino = input.value.trim();
+    clearTimeout(temporizador);
+    if (termino.length < 2) { cajaResultados.innerHTML = ''; return; }
+    temporizador = setTimeout(() => buscar(termino, input.value), 300);
+});
+</script>
+{% endblock %}

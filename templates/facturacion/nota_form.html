@@ -1,0 +1,121 @@
+{% extends 'base.html' %}
+{% block title %}Nueva {{ meta.nombre }} — Medisoft{% endblock %}
+
+{% block content %}
+<div class="container-fluid px-4 py-3">
+
+  <div class="d-flex justify-content-between align-items-center mb-4">
+    <div>
+      <nav aria-label="breadcrumb">
+        <ol class="breadcrumb mb-1">
+          <li class="breadcrumb-item"><a href="{{ url_for('facturacion') }}" style="color:#667eea;">Facturación</a></li>
+          <li class="breadcrumb-item"><a href="{{ url_for('notas_ajuste', tipo=tipo) }}" style="color:#667eea;">{{ meta.plural }}</a></li>
+          <li class="breadcrumb-item active">Nueva</li>
+        </ol>
+      </nav>
+      <h1 class="h3 fw-bold mb-0" style="color:#667eea;">
+        <i class="fas {{ meta.icono }} me-2"></i>Nueva {{ meta.nombre }}
+      </h1>
+      <p class="text-muted mb-0 small">Esta nota {{ meta.efecto }}.</p>
+    </div>
+  </div>
+
+  <form method="POST" action="{{ url_for('nueva_nota', tipo=tipo) }}">
+    <div class="row g-4">
+      <div class="col-lg-8">
+        <div class="card border-0 shadow-sm" style="border-radius:12px;">
+          <div class="card-header" style="background:linear-gradient(135deg,#667eea,#764ba2);color:white;border-radius:12px 12px 0 0;">
+            <h6 class="mb-0"><i class="fas fa-file-invoice me-2"></i>Datos de la Nota</h6>
+          </div>
+          <div class="card-body">
+            <div class="row g-3">
+              <div class="col-12">
+                <label class="form-label fw-semibold">Factura afectada *</label>
+                <select name="factura_id" id="selectFactura" class="form-select" required>
+                  <option value="">— Seleccionar factura —</option>
+                  {% for f in facturas %}
+                  <option value="{{ f.id }}" data-numero="{{ f.numero_factura }}"
+                          data-paciente="{{ f.paciente.apellido }}, {{ f.paciente.nombre }}"
+                          data-total="{{ f.total_ajustado }}">
+                    {{ f.numero_factura }} — {{ f.paciente.apellido }}, {{ f.paciente.nombre }}
+                    (Total: {{ '{:,.2f}'.format(f.total_ajustado) }})
+                  </option>
+                  {% endfor %}
+                </select>
+              </div>
+              <div class="col-12">
+                <label class="form-label fw-semibold">Motivo *</label>
+                <input type="text" name="motivo" class="form-control" required
+                       placeholder="Ej: Devolución de servicio, corrección de monto, ajuste...">
+              </div>
+              <div class="col-md-6">
+                <label class="form-label fw-semibold">Monto base *</label>
+                <div class="input-group">
+                  <span class="input-group-text">Bs</span>
+                  <input type="number" name="monto" id="monto" class="form-control"
+                         value="0" min="0.01" step="0.01" required oninput="calcularTotal()">
+                </div>
+              </div>
+              <div class="col-md-6">
+                <label class="form-label fw-semibold">IVA (%)</label>
+                <div class="input-group">
+                  <input type="number" name="impuesto" id="impuesto" class="form-control"
+                         value="0" min="0" max="100" step="0.01" oninput="calcularTotal()">
+                  <span class="input-group-text">%</span>
+                </div>
+              </div>
+              <div class="col-12">
+                <label class="form-label fw-semibold">Observaciones</label>
+                <textarea name="observaciones" class="form-control" rows="2" placeholder="Notas adicionales..."></textarea>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="col-lg-4">
+        <div class="card border-0 shadow-sm" style="border-radius:12px; position:sticky; top:20px;">
+          <div class="card-header" style="background:linear-gradient(135deg,#667eea,#764ba2);color:white;border-radius:12px 12px 0 0;">
+            <h6 class="mb-0"><i class="fas fa-calculator me-2"></i>Resumen</h6>
+          </div>
+          <div class="card-body">
+            <div class="d-flex justify-content-between mb-2">
+              <span class="text-muted">Monto base:</span>
+              <span id="resumen-base" class="fw-semibold">0.00</span>
+            </div>
+            <div class="d-flex justify-content-between mb-2">
+              <span class="text-muted">IVA:</span>
+              <span id="resumen-iva">0.00</span>
+            </div>
+            <div class="d-flex justify-content-between mb-3 fs-5 border-top pt-2">
+              <span class="fw-bold" style="color:#667eea;">TOTAL NOTA:</span>
+              <span id="resumen-total" class="fw-bold" style="color:#667eea;">0.00</span>
+            </div>
+            <button type="submit" class="btn btn-{{ meta.color }} w-100 py-2">
+              <i class="fas fa-save me-2"></i>Guardar {{ meta.nombre }}
+            </button>
+            <a href="{{ url_for('notas_ajuste', tipo=tipo) }}" class="btn btn-outline-secondary w-100 mt-2">
+              Cancelar
+            </a>
+          </div>
+        </div>
+      </div>
+    </div>
+  </form>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+function calcularTotal() {
+  const base = parseFloat(document.getElementById('monto').value) || 0;
+  const pct = parseFloat(document.getElementById('impuesto').value) || 0;
+  const iva = base * (pct / 100);
+  const total = base + iva;
+  document.getElementById('resumen-base').textContent = base.toFixed(2);
+  document.getElementById('resumen-iva').textContent = iva.toFixed(2);
+  document.getElementById('resumen-total').textContent = total.toFixed(2);
+}
+calcularTotal();
+</script>
+{% endblock %}

@@ -1,0 +1,167 @@
+{% extends 'base.html' %}
+{% block title %}Plan de Cuentas{% endblock %}
+{% block content %}
+<div class="mb-4 d-flex justify-content-between align-items-center">
+    <div>
+        <h1 class="text-2xl font-bold text-gray-800"><i class="fas fa-sitemap text-primary mr-2"></i>Plan de Cuentas</h1>
+        <p class="text-muted small">Estructura contable de la clínica</p>
+    </div>
+    <button class="btn btn-primary" data-bs-toggle="modal" data-bs-target="#modalNuevaCuenta">
+        <i class="fas fa-plus mr-2"></i>Nueva Cuenta
+    </button>
+</div>
+
+<div class="card shadow-sm">
+    <div class="card-body p-0">
+        <div class="table-responsive">
+            <table class="table table-hover table-sm mb-0">
+                <thead class="table-dark">
+                    <tr><th>Código</th><th>Nombre</th><th>Tipo</th><th>Categoría</th><th>Nivel</th><th>Estado</th><th>Acciones</th></tr>
+                </thead>
+                <tbody>
+                    {% for c in cuentas %}
+                    <tr class="{{ 'table-warning' if c.nivel == 1 else ('table-light' if c.nivel == 2 else '') }}">
+                        <td>
+                            <strong>{{ '&nbsp;'*(c.nivel-1)*4|safe }}{{ c.codigo }}</strong>
+                        </td>
+                        <td>
+                            <span style="padding-left: {{ (c.nivel-1)*20 }}px">
+                                {% if c.nivel == 1 %}<strong>{% endif %}{{ c.nombre }}{% if c.nivel == 1 %}</strong>{% endif %}
+                            </span>
+                        </td>
+                        <td>
+                            {% set tc = {'activo':'primary','pasivo':'danger','patrimonio':'success','ingreso':'info','egreso':'warning'} %}
+                            <span class="badge bg-{{ tc.get(c.tipo,'secondary') }}">{{ c.tipo|title }}</span>
+                        </td>
+                        <td>{{ c.categoria or '-' }}</td>
+                        <td><span class="badge bg-outline-secondary border">{{ c.nivel }}</span></td>
+                        <td><span class="badge {{ 'bg-success' if c.activa else 'bg-secondary' }}">{{ 'Activa' if c.activa else 'Inactiva' }}</span></td>
+                        <td><a href="{{ url_for('editar_cuenta_contable', id=c.id) }}" class="btn btn-sm btn-outline-secondary"><i class="fas fa-edit"></i></a></td>
+                    </tr>
+                    {% else %}
+                    <tr><td colspan="7" class="text-center text-muted py-4">No hay cuentas contables. Cree la primera.</td></tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div>
+
+<!-- Modal Nueva Cuenta -->
+<div class="modal fade" id="modalNuevaCuenta" tabindex="-1">
+    <div class="modal-dialog modal-lg">
+        <div class="modal-content">
+            <div class="modal-header bg-primary text-white">
+                <h5 class="modal-title"><i class="fas fa-sitemap mr-2"></i>Nueva Cuenta Contable</h5>
+                <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+            </div>
+            <form method="POST">
+                <div class="modal-body">
+                    <div class="row g-3">
+                        <div class="col-md-4">
+                            <label class="form-label fw-semibold">Código *</label>
+                            <input type="text" name="codigo" class="form-control" required placeholder="Ej: 1.1.01">
+                        </div>
+                        <div class="col-md-4">
+                            <label class="form-label fw-semibold">Tipo *</label>
+                            <select name="tipo" class="form-select" required>
+                                <option value="activo">Activo</option>
+                                <option value="pasivo">Pasivo</option>
+                                <option value="patrimonio">Patrimonio</option>
+                                <option value="ingreso">Ingreso</option>
+                                <option value="egreso">Egreso</option>
+                            </select>
+                        </div>
+                        <div class="col-md-4">
+                            <label class="form-label fw-semibold">Nivel</label>
+                            <select name="nivel" class="form-select">
+                                <option value="1">1 - Grupo Principal</option>
+                                <option value="2" selected>2 - Subgrupo</option>
+                                <option value="3">3 - Cuenta</option>
+                                <option value="4">4 - Subcuenta</option>
+                            </select>
+                        </div>
+                        <div class="col-md-8">
+                            <label class="form-label fw-semibold">Nombre *</label>
+                            <input type="text" name="nombre" class="form-control" required placeholder="Nombre de la cuenta">
+                        </div>
+                        <div class="col-md-4">
+                            <label class="form-label fw-semibold">Categoría</label>
+                            <input type="text" name="categoria" class="form-control" placeholder="Ej: Caja y Bancos">
+                        </div>
+                        <div class="col-md-6">
+                            <label class="form-label fw-semibold">Cuenta Padre</label>
+                            <select name="cuenta_padre_id" class="form-select">
+                                <option value="">-- Sin cuenta padre --</option>
+                                {% for c in cuentas if c.activa %}<option value="{{ c.id }}">{{ c.codigo }} - {{ c.nombre }}</option>{% endfor %}
+                            </select>
+                        </div>
+                        <div class="col-12">
+                            <label class="form-label fw-semibold">Descripción</label>
+                            <textarea name="descripcion" class="form-control" rows="2"></textarea>
+                        </div>
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancelar</button>
+                    <button type="submit" class="btn btn-primary"><i class="fas fa-save mr-2"></i>Crear Cuenta</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+{% if cuenta_editar %}
+<div class="modal fade show" id="modalEditar" tabindex="-1" style="display:block;" aria-modal="true">
+    <div class="modal-dialog modal-lg">
+        <div class="modal-content">
+            <div class="modal-header bg-warning">
+                <h5 class="modal-title">Editar: {{ cuenta_editar.codigo }} - {{ cuenta_editar.nombre }}</h5>
+                <a href="{{ url_for('plan_cuentas') }}" class="btn-close"></a>
+            </div>
+            <form method="POST" action="{{ url_for('editar_cuenta_contable', id=cuenta_editar.id) }}">
+                <div class="modal-body">
+                    <div class="row g-3">
+                        <div class="col-md-4">
+                            <label class="form-label fw-semibold">Código *</label>
+                            <input type="text" name="codigo" class="form-control" required value="{{ cuenta_editar.codigo }}">
+                        </div>
+                        <div class="col-md-4">
+                            <label class="form-label fw-semibold">Tipo *</label>
+                            <select name="tipo" class="form-select" required>
+                                {% for t in ['activo','pasivo','patrimonio','ingreso','egreso'] %}
+                                <option value="{{ t }}" {{ 'selected' if cuenta_editar.tipo == t }}>{{ t|title }}</option>
+                                {% endfor %}
+                            </select>
+                        </div>
+                        <div class="col-md-4">
+                            <label class="form-label fw-semibold">Categoría</label>
+                            <input type="text" name="categoria" class="form-control" value="{{ cuenta_editar.categoria or '' }}">
+                        </div>
+                        <div class="col-12">
+                            <label class="form-label fw-semibold">Nombre *</label>
+                            <input type="text" name="nombre" class="form-control" required value="{{ cuenta_editar.nombre }}">
+                        </div>
+                        <div class="col-12">
+                            <label class="form-label fw-semibold">Descripción</label>
+                            <textarea name="descripcion" class="form-control" rows="2">{{ cuenta_editar.descripcion or '' }}</textarea>
+                        </div>
+                        <div class="col-auto">
+                            <div class="form-check">
+                                <input type="checkbox" name="activa" class="form-check-input" id="chkActiva" {{ 'checked' if cuenta_editar.activa }}>
+                                <label class="form-check-label" for="chkActiva">Cuenta activa</label>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <a href="{{ url_for('plan_cuentas') }}" class="btn btn-secondary">Cancelar</a>
+                    <button type="submit" class="btn btn-warning"><i class="fas fa-save mr-2"></i>Actualizar</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+<div class="modal-backdrop fade show"></div>
+{% endif %}
+{% endblock %}

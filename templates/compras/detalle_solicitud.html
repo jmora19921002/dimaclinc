@@ -1,0 +1,149 @@
+{% extends 'base.html' %}
+{% block title %}Solicitud {{ solicitud.numero }}{% endblock %}
+{% block content %}
+<div class="mb-4 d-flex justify-content-between align-items-center">
+    <div>
+        <h1 class="text-2xl font-bold text-gray-800"><i class="fas fa-clipboard-list text-danger mr-2"></i>{{ solicitud.numero }}</h1>
+        <p class="text-muted small">{{ solicitud.tipo|replace('_',' ')|title }} — {{ solicitud.fecha_solicitud.strftime('%d/%m/%Y %H:%M') }}</p>
+    </div>
+    <div class="d-flex gap-2">
+        <a href="{{ url_for('solicitudes_internas') }}" class="btn btn-outline-secondary"><i class="fas fa-arrow-left mr-2"></i>Volver</a>
+        {% if solicitud.estado == 'pendiente' %}
+        <button class="btn btn-success" data-bs-toggle="modal" data-bs-target="#modalAprobar"><i class="fas fa-check mr-2"></i>Aprobar/Rechazar</button>
+        {% elif solicitud.estado == 'aprobada' %}
+        <button class="btn btn-primary" data-bs-toggle="modal" data-bs-target="#modalDespachar"><i class="fas fa-truck mr-2"></i>Despachar</button>
+        {% endif %}
+    </div>
+</div>
+
+<div class="row g-4">
+    <div class="col-md-4">
+        <div class="card shadow-sm">
+            <div class="card-header bg-white"><h6 class="fw-bold mb-0"><i class="fas fa-info-circle text-primary mr-2"></i>Detalles</h6></div>
+            <div class="card-body">
+                <table class="table table-sm table-borderless mb-0">
+                    <tr><td class="text-muted">Tipo</td><td><span class="badge bg-info text-dark">{{ solicitud.tipo|replace('_',' ')|title }}</span></td></tr>
+                    <tr><td class="text-muted">Solicitante</td><td>{{ solicitud.solicitante.username }}</td></tr>
+                    <tr><td class="text-muted">Departamento</td><td>{{ solicitud.departamento or '-' }}</td></tr>
+                    <tr><td class="text-muted">Almacén</td><td>{{ solicitud.almacen.nombre if solicitud.almacen else '-' }}</td></tr>
+                    <tr><td class="text-muted">Fecha requerida</td><td>{{ solicitud.fecha_requerida.strftime('%d/%m/%Y') if solicitud.fecha_requerida else '-' }}</td></tr>
+                    <tr><td class="text-muted">Estado</td>
+                        <td>{% set ec = {'borrador':'secondary','pendiente':'warning','aprobada':'primary','rechazada':'danger','despachada':'success'} %}
+                        <span class="badge bg-{{ ec.get(solicitud.estado,'secondary') }} fs-6">{{ solicitud.estado|title }}</span></td></tr>
+                    {% if solicitud.aprobado_por %}
+                    <tr><td class="text-muted">Aprobado/Rechazado por</td><td>{{ solicitud.aprobado_por.username }}</td></tr>
+                    {% endif %}
+                    <tr><td class="text-muted">Observaciones</td><td>{{ solicitud.observaciones or '-' }}</td></tr>
+                </table>
+            </div>
+        </div>
+    </div>
+    <div class="col-md-8">
+        <div class="card shadow-sm">
+            <div class="card-header bg-white"><h6 class="fw-bold mb-0"><i class="fas fa-boxes text-success mr-2"></i>Ítems Solicitados</h6></div>
+            <div class="card-body p-0">
+                <table class="table table-hover mb-0">
+                    <thead class="table-light">
+                        <tr><th>#</th><th>Descripción / Producto</th><th>Solicitado</th><th>Aprobado</th><th>Despachado</th></tr>
+                    </thead>
+                    <tbody>
+                        {% for item in solicitud.items %}
+                        <tr>
+                            <td>{{ loop.index }}</td>
+                            <td>
+                                {{ item.descripcion or '' }}
+                                {% if item.medicamento %}<br><small class="text-muted">💊 {{ item.medicamento.nombre }}</small>{% endif %}
+                                {% if item.insumo %}<br><small class="text-muted">📦 {{ item.insumo.nombre }}</small>{% endif %}
+                            </td>
+                            <td>{{ item.cantidad_solicitada }}</td>
+                            <td>
+                                {% if item.cantidad_aprobada > 0 %}
+                                    <span class="badge bg-primary">{{ item.cantidad_aprobada }}</span>
+                                {% else %}-{% endif %}
+                            </td>
+                            <td>
+                                {% if item.cantidad_despachada > 0 %}
+                                    <span class="badge bg-success">{{ item.cantidad_despachada }}</span>
+                                {% else %}-{% endif %}
+                            </td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Modal Aprobar/Rechazar -->
+{% if solicitud.estado == 'pendiente' %}
+<div class="modal fade" id="modalAprobar" tabindex="-1">
+    <div class="modal-dialog modal-lg">
+        <div class="modal-content">
+            <div class="modal-header bg-success text-white">
+                <h5 class="modal-title">Aprobar / Rechazar Solicitud</h5>
+                <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+            </div>
+            <form method="POST" action="{{ url_for('aprobar_solicitud', id=solicitud.id) }}">
+                <div class="modal-body">
+                    <table class="table table-bordered">
+                        <thead class="table-light"><tr><th>Ítem</th><th>Solicitado</th><th>Cantidad Aprobada</th></tr></thead>
+                        <tbody>
+                            {% for item in solicitud.items %}
+                            <tr>
+                                <td>{{ item.descripcion or (item.medicamento.nombre if item.medicamento else (item.insumo.nombre if item.insumo else '-')) }}</td>
+                                <td>{{ item.cantidad_solicitada }}</td>
+                                <td><input type="number" name="aprobado_{{ item.id }}" class="form-control form-control-sm" value="{{ item.cantidad_solicitada }}" min="0" step="0.01"></td>
+                            </tr>
+                            {% endfor %}
+                        </tbody>
+                    </table>
+                    <input type="hidden" name="accion" id="accionInput" value="aprobar">
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-danger" onclick="document.getElementById('accionInput').value='rechazar';this.form.submit()">
+                        <i class="fas fa-times mr-2"></i>Rechazar
+                    </button>
+                    <button type="submit" class="btn btn-success"><i class="fas fa-check mr-2"></i>Aprobar</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+{% endif %}
+
+<!-- Modal Despachar -->
+{% if solicitud.estado == 'aprobada' %}
+<div class="modal fade" id="modalDespachar" tabindex="-1">
+    <div class="modal-dialog modal-lg">
+        <div class="modal-content">
+            <div class="modal-header bg-primary text-white">
+                <h5 class="modal-title"><i class="fas fa-truck mr-2"></i>Registrar Despacho</h5>
+                <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+            </div>
+            <form method="POST" action="{{ url_for('despachar_solicitud', id=solicitud.id) }}">
+                <div class="modal-body">
+                    <div class="alert alert-warning"><i class="fas fa-exclamation-triangle mr-2"></i>El despacho reducirá el stock de los productos.</div>
+                    <table class="table table-bordered">
+                        <thead class="table-light"><tr><th>Ítem</th><th>Aprobado</th><th>Cantidad a Despachar</th></tr></thead>
+                        <tbody>
+                            {% for item in solicitud.items %}
+                            <tr>
+                                <td>{{ item.descripcion or (item.medicamento.nombre if item.medicamento else (item.insumo.nombre if item.insumo else '-')) }}</td>
+                                <td>{{ item.cantidad_aprobada }}</td>
+                                <td><input type="number" name="despachado_{{ item.id }}" class="form-control form-control-sm" value="{{ item.cantidad_aprobada }}" min="0" step="0.01"></td>
+                            </tr>
+                            {% endfor %}
+                        </tbody>
+                    </table>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancelar</button>
+                    <button type="submit" class="btn btn-primary"><i class="fas fa-truck mr-2"></i>Confirmar Despacho</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+{% endif %}
+{% endblock %}

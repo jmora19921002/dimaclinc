@@ -1,0 +1,348 @@
+{% extends 'base.html' %}
+
+{% block title %}Cola de Triaje - Dima Clinic{% endblock %}
+
+{% block content %}
+<div id="flash-data" class="hidden"
+     data-mensaje="{{ get_flashed_messages(with_categories=true) | tojson }}"></div>
+
+<!-- Encabezado -->
+<div class="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4 mb-6">
+    <div>
+        <h1 class="text-2xl font-bold text-slate-800"><i class="fas fa-clipboard-list text-sky-600 mr-2"></i>Cola de Triaje</h1>
+        <p class="text-sm text-slate-500 mt-1">Clasificación de urgencias (Manchester) y control de admisiones en tiempo real.</p>
+    </div>
+    <div class="flex items-center gap-3">
+        <button id="btnRefrescar" class="px-4 py-2 bg-white border border-slate-300 rounded-lg text-sm text-slate-700 hover:bg-slate-50 transition-colors">
+            <i class="fas fa-sync-alt mr-1"></i>Actualizar
+        </button>
+        <a href="{{ url_for('clinico.admision_rapida') }}" class="px-4 py-2 bg-sky-600 hover:bg-sky-700 text-white rounded-lg text-sm font-medium transition-colors">
+            <i class="fas fa-user-plus mr-1"></i>Nueva Admisión
+        </a>
+    </div>
+</div>
+
+<!-- KPIs -->
+<div class="grid grid-cols-2 md:grid-cols-3 xl:grid-cols-6 gap-3 mb-6">
+    <div class="bg-white rounded-xl border border-slate-200 p-4">
+        <p class="text-xs text-slate-500 uppercase tracking-wide">En espera</p>
+        <p id="kpiEspera" class="text-2xl font-bold text-slate-800 mt-1">0</p>
+    </div>
+    <div class="bg-white rounded-xl border border-slate-200 p-4">
+        <p class="text-xs text-slate-500 uppercase tracking-wide">En triaje</p>
+        <p id="kpiTriaje" class="text-2xl font-bold text-slate-800 mt-1">0</p>
+    </div>
+    <div class="bg-white rounded-xl border border-red-200 p-4">
+        <p class="text-xs text-red-600 uppercase tracking-wide">Críticos</p>
+        <p id="kpiCriticos" class="text-2xl font-bold text-red-600 mt-1">0</p>
+    </div>
+    <div class="bg-white rounded-xl border border-emerald-200 p-4">
+        <p class="text-xs text-emerald-600 uppercase tracking-wide">Atendidos hoy</p>
+        <p id="kpiAtendidos" class="text-2xl font-bold text-emerald-600 mt-1">0</p>
+    </div>
+    <div class="bg-white rounded-xl border border-indigo-200 p-4">
+        <p class="text-xs text-indigo-600 uppercase tracking-wide">Hospitalizados</p>
+        <p id="kpiHosp" class="text-2xl font-bold text-indigo-600 mt-1">0</p>
+    </div>
+    <div class="bg-white rounded-xl border border-slate-200 p-4 flex items-center justify-center">
+        <label class="flex items-center gap-2 text-sm text-slate-600 cursor-pointer">
+            <input id="chkAuto" type="checkbox" checked class="rounded text-sky-600">
+            Auto (15s)
+        </label>
+    </div>
+</div>
+
+<!-- Tabla de cola -->
+<div class="bg-white rounded-xl border border-slate-200 shadow-sm overflow-hidden">
+    <div class="px-6 py-4 border-b border-slate-200 flex items-center justify-between">
+        <h2 class="font-semibold text-slate-700">Pacientes en la cola</h2>
+        <span id="lbActualizado" class="text-xs text-slate-400"></span>
+    </div>
+    <div class="overflow-x-auto">
+        <table class="min-w-full text-sm">
+            <thead class="bg-slate-50 text-slate-500 text-xs uppercase tracking-wide">
+                <tr>
+                    <th class="px-4 py-3 text-left">Paciente</th>
+                    <th class="px-4 py-3 text-left">Tipo / Remitente</th>
+                    <th class="px-4 py-3 text-left">Nivel</th>
+                    <th class="px-4 py-3 text-center">Espera</th>
+                    <th class="px-4 py-3 text-left">Motivo</th>
+                    <th class="px-4 py-3 text-center">Acciones</th>
+                </tr>
+            </thead>
+            <tbody id="tbodyCola">
+                <tr><td colspan="6" class="px-4 py-10 text-center text-slate-400"><i class="fas fa-spinner fa-spin mr-2"></i>Cargando cola...</td></tr>
+            </tbody>
+        </table>
+    </div>
+</div>
+
+<!-- Modal de triaje -->
+<div id="modalTriaje" class="hidden fixed inset-0 z-50">
+    <div class="absolute inset-0 bg-black/40" data-cerrar-triaje></div>
+    <div class="relative mx-auto mt-10 w-[min(760px,92vw)] bg-white rounded-2xl shadow-2xl">
+        <div class="flex items-center justify-between px-6 py-4 border-b border-slate-200">
+            <h3 class="font-semibold text-slate-800"><i class="fas fa-heartbeat text-rose-500 mr-2"></i>Registrar Triaje</h3>
+            <button class="text-slate-400 hover:text-slate-600" data-cerrar-triaje><i class="fas fa-times fa-lg"></i></button>
+        </div>
+        <div class="px-6 py-4">
+            <div id="infoPacienteTriaje" class="mb-4"></div>
+            <div class="grid sm:grid-cols-2 gap-4">
+                <div>
+                    <label class="block text-xs font-medium text-slate-600 mb-1">Presión arterial (mmHg)</label>
+                    <input id="tri_pa" class="w-full rounded-lg border border-slate-300 px-3 py-2" placeholder="120/80">
+                </div>
+                <div>
+                    <label class="block text-xs font-medium text-slate-600 mb-1">Frecuencia cardíaca (lpm)</label>
+                    <input id="tri_fc" type="number" class="w-full rounded-lg border border-slate-300 px-3 py-2" placeholder="75">
+                </div>
+                <div>
+                    <label class="block text-xs font-medium text-slate-600 mb-1">Temperatura (°C)</label>
+                    <input id="tri_temp" class="w-full rounded-lg border border-slate-300 px-3 py-2" placeholder="36.5">
+                </div>
+                <div>
+                    <label class="block text-xs font-medium text-slate-600 mb-1">Saturación O₂ (%)</label>
+                    <input id="tri_spo2" class="w-full rounded-lg border border-slate-300 px-3 py-2" placeholder="98">
+                </div>
+                <div>
+                    <label class="block text-xs font-medium text-slate-600 mb-1">Glucemia (mg/dL)</label>
+                    <input id="tri_glucemia" class="w-full rounded-lg border border-slate-300 px-3 py-2" placeholder="95">
+                </div>
+                <div>
+                    <label class="block text-xs font-medium text-slate-600 mb-1">Escala de dolor (0-10)</label>
+                    <input id="tri_dolor" type="number" min="0" max="10" class="w-full rounded-lg border border-slate-300 px-3 py-2" placeholder="0">
+                </div>
+                <div class="sm:col-span-2">
+                    <label class="block text-xs font-medium text-slate-600 mb-1">Observaciones</label>
+                    <textarea id="tri_obs" rows="2" class="w-full rounded-lg border border-slate-300 px-3 py-2"></textarea>
+                </div>
+            </div>
+            <div class="mt-4 flex flex-col sm:flex-row sm:items-center gap-3 rounded-xl border border-slate-200 bg-slate-50 p-4">
+                <div class="flex-1">
+                    <p class="text-xs uppercase tracking-wide text-slate-500">Clasificación sugerida</p>
+                    <p id="sugerenciaNivel" class="text-lg font-bold">Ingrese signos vitales</p>
+                </div>
+                <div class="flex items-center gap-2">
+                    <label class="text-xs font-medium text-slate-600">Ajuste manual:</label>
+                    <select id="tri_nivel_manual" class="rounded-lg border border-slate-300 px-2 py-1.5 text-sm">
+                        <option value="">Automático</option>
+                        <option value="Rojo">Rojo</option>
+                        <option value="Naranja">Naranja</option>
+                        <option value="Amarillo">Amarillo</option>
+                        <option value="Verde">Verde</option>
+                        <option value="Azul">Azul</option>
+                    </select>
+                </div>
+            </div>
+        </div>
+        <div class="px-6 py-4 border-t border-slate-200 flex justify-end gap-3">
+            <button class="px-4 py-2 rounded-lg border border-slate-300 text-sm text-slate-600 hover:bg-slate-50" data-cerrar-triaje>Cancelar</button>
+            <button id="btnGuardarTriaje" class="px-5 py-2 rounded-lg bg-rose-600 hover:bg-rose-700 text-white text-sm font-medium">
+                <i class="fas fa-save mr-1"></i>Guardar Triaje
+            </button>
+        </div>
+    </div>
+</div>
+
+<!-- Toast -->
+<div id="toastAviso" class="hidden fixed bottom-6 right-6 z-[60] max-w-sm"></div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+const URL_API_COLA = "{{ url_for('clinico.api_cola_triaje') }}";
+const URL_API_TRIAJE = "{{ url_for('clinico.api_registrar_triaje') }}";
+const URL_API_ESTADO = "{{ url_for('clinico.api_cambiar_estado_admision', admision_id=0) }}";
+
+const NIVEL_TEXTO = { Rojo: 'Atención inmediata', Naranja: 'Muy urgente', Amarillo: 'Urgente', Verde: 'Estándar', Azul: 'No urgente' };
+const NIVEL_COLOR = { Rojo: '#ef4444', Naranja: '#f97316', Amarillo: '#eab308', Verde: '#22c55e', Azul: '#3b82f6' };
+
+let datosCola = null;
+let admisionSeleccionada = null;
+const $ = (sel) => document.querySelector(sel);
+const esc = (v) => String(v == null ? '' : v).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+
+function toast(texto, tipo) {
+    const colores = { success: 'bg-emerald-600', error: 'bg-rose-600', warning: 'bg-amber-500', info: 'bg-sky-600' };
+    $('#toastAviso').innerHTML =
+        `<div class="${colores[tipo] || colores.info} text-white text-sm rounded-lg shadow-lg px-4 py-3">${esc(texto)}</div>`;
+    setTimeout(() => $('#toastAviso').classList.add('hidden'), 5000);
+    $('#toastAviso').classList.remove('hidden');
+}
+
+function cargarFlashes() {
+    const caja = $('#flash-data');
+    try {
+        const msgs = JSON.parse(caja.dataset.mensaje || '[]');
+        msgs.forEach(([tipo, texto]) => toast(texto, tipo));
+    } catch (e) { /* sin flashes */ }
+}
+
+function calcularSugerenciaLocal() {
+    const num = (id) => { const v = parseFloat($(id).value); return isNaN(v) ? null : v; };
+    let puntos = 0;
+    const fc = num('#tri_fc'), temp = num('#tri_temp'), sat = num('#tri_spo2'), glu = num('#tri_glucemia');
+    const pa = ($('#tri_pa').value || '').trim();
+    if (pa.includes('/')) puntos += parseInt(pa.split('/')[0], 10) < 90 ? 3 : 0;
+    if (fc !== null) puntos += (fc < 50 || fc > 110) ? 3 : (fc > 90 ? 1 : 0);
+    if (temp !== null) puntos += temp >= 39 ? 2 : (temp < 35 ? 2 : 0);
+    if (sat !== null) puntos += sat < 90 ? 3 : (sat < 94 ? 2 : (sat < 96 ? 1 : 0));
+    if (glu !== null) puntos += (glu < 60 || glu > 250) ? 2 : 0;
+    const dolor = parseInt($('#tri_dolor').value, 10);
+    if (!isNaN(dolor)) puntos += (dolor <= 3 ? 0 : dolor <= 6 ? 1 : 2);
+    const niveles = ['Rojo', 'Naranja', 'Amarillo', 'Verde'];
+    const nivel = puntos >= 6 ? 'Rojo' : puntos >= 4 ? 'Naranja' : puntos >= 2 ? 'Amarillo' : 'Verde';
+    const el = $('#sugerenciaNivel');
+    el.textContent = `${niveles.includes(nivel) ? nivel : 'Verde'} - ${NIVEL_TEXTO[nivel]} (puntaje ${puntos})`;
+    el.style.color = NIVEL_COLOR[nivel] || '#22c55e';
+}
+
+function abrirTriaje(item) {
+    admisionSeleccionada = item;
+    const p = item.paciente;
+    $('#infoPacienteTriaje').innerHTML = `
+        <div class="rounded-lg border border-slate-200 p-3 text-sm">
+            <span class="font-semibold text-slate-800">${esc(p.nombre)} ${esc(p.apellido)}</span>
+            <span class="text-slate-400 mx-1">·</span>DNI ${esc(p.dni)}
+            <span class="text-slate-400 mx-1">·</span>${p.edad != null ? p.edad + ' años' : ''}
+            ${p.grupo_sanguineo ? `<span class="ml-2 px-2 py-0.5 rounded bg-rose-100 text-rose-700 text-xs font-bold">${esc(p.grupo_sanguineo)}</span>` : ''}
+            <div class="text-xs text-slate-500 mt-1">Admisión #${item.id} · ${esc(item.tipo_atencion)} · ${esc(item.fecha_ingreso)}</div>
+        </div>`;
+    ['#tri_pa', '#tri_fc', '#tri_temp', '#tri_spo2', '#tri_glucemia', '#tri_dolor', '#tri_obs', '#tri_nivel_manual']
+        .forEach(id => { $(id).value = ''; });
+    $('#sugerenciaNivel').textContent = 'Ingrese signos vitales';
+    $('#sugerenciaNivel').style.color = '#0f172a';
+    $('#modalTriaje').classList.remove('hidden');
+}
+
+function cerrarTriaje() { $('#modalTriaje').classList.add('hidden'); }
+
+async function guardarTriaje() {
+    if (!admisionSeleccionada) return;
+    const cuerpo = {
+        admision_id: admisionSeleccionada.id,
+        presion_arterial: $('#tri_pa').value.trim(),
+        frecuencia_cardiaca: $('#tri_fc').value,
+        temperatura: $('#tri_temp').value,
+        saturacion_oxigeno: $('#tri_spo2').value,
+        glucemia: $('#tri_glucemia').value,
+        escala_dolor: $('#tri_dolor').value,
+        observaciones: $('#tri_obs').value.trim(),
+        nivel_urgencia: $('#tri_nivel_manual').value,
+    };
+    const btn = $('#btnGuardarTriaje');
+    btn.disabled = true;
+    try {
+        const resp = await fetch(URL_API_TRIAJE, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(cuerpo),
+        });
+        const data = await resp.json();
+        if (data.ok) { cerrarTriaje(); toast(data.mensaje, 'success'); await actualizar(); }
+        else toast(data.error || 'Error al guardar el triaje', 'error');
+    } catch (e) { toast('Error de red al guardar el triaje', 'error'); }
+    btn.disabled = false;
+}
+
+async function cambiarEstado(id, estado) {
+    try {
+        const resp = await fetch(URL_API_ESTADO.replace('/0/', '/' + id + '/'), {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ estado }),
+        });
+        const data = await resp.json();
+        if (data.ok) { toast(data.mensaje, 'success'); await actualizar(); }
+        else toast(data.error || 'Error al cambiar el estado', 'error');
+    } catch (e) { toast('Error de red', 'error'); }
+}
+
+function fila(item) {
+    const p = item.paciente;
+    const t = item.triaje;
+    const pendiente = ['En Espera', 'En Triaje'].includes(item.estado);
+    const nivel = t ? t.nivel : null;
+    const color = t ? t.color : '#94a3b8';
+
+    let acciones;
+    if (pendiente) {
+        const btnTriaje = item.estado === 'En Espera'
+            ? `<button class="px-3 py-1.5 rounded-md bg-rose-600 hover:bg-rose-700 text-white text-xs font-medium" onclick='abrirTriaje(${JSON.stringify(item)})'><i class="fas fa-heartbeat mr-1"></i>Triar</button>`
+            : `<button class="px-3 py-1.5 rounded-md bg-rose-600 hover:bg-rose-700 text-white text-xs font-medium" onclick='abrirTriaje(${JSON.stringify(item)})'><i class="fas fa-heartbeat mr-1"></i>Re-triar</button>`;
+        acciones = `
+            <div class="flex items-center justify-center gap-2 flex-wrap">
+                ${btnTriaje}
+                <button class="px-3 py-1.5 rounded-md border border-emerald-400 text-emerald-600 text-xs hover:bg-emerald-50" onclick="cambiarEstado(${item.id}, 'Atendido')" title="Marcar atendido"><i class="fas fa-check"></i></button>
+                <button class="px-3 py-1.5 rounded-md border border-indigo-400 text-indigo-600 text-xs hover:bg-indigo-50" onclick="cambiarEstado(${item.id}, 'Hospitalizado')" title="Hospitalizar"><i class="fas fa-bed"></i></button>
+            </div>`;
+    } else {
+        acciones = `<span class="text-xs px-2 py-1 rounded-full ${item.estado === 'Atendido' ? 'bg-emerald-100 text-emerald-700' : 'bg-indigo-100 text-indigo-700'}">${esc(item.estado)}</span>`;
+    }
+
+    return `
+    <tr class="border-t border-slate-100" style="border-left:4px solid ${color}">
+        <td class="px-4 py-3">
+            <div class="font-medium text-slate-800">${esc(p.nombre)} ${esc(p.apellido)}</div>
+            <div class="text-xs text-slate-400">DNI ${esc(p.dni)} · #${item.id} · ${esc(item.fecha_ingreso)}</div>
+        </td>
+        <td class="px-4 py-3 text-slate-600">
+            <div>${esc(item.tipo_atencion)}</div>
+            <div class="text-xs text-slate-400">${esc(item.remitente)}</div>
+        </td>
+        <td class="px-4 py-3">
+            ${t ? `<span class="px-2.5 py-1 rounded-full text-white text-xs font-semibold" style="background:${color}">${esc(nivel)}</span>
+                   <div class="text-[11px] text-slate-400 mt-1">${esc(t.texto)}</div>`
+               : `<span class="text-xs text-slate-400 italic">Sin triaje</span>`}
+        </td>
+        <td class="px-4 py-3 text-center">
+            ${pendiente ? `<span class="font-bold ${item.espera_minutos >= 30 ? 'text-rose-600' : 'text-slate-700'}">${item.espera_minutos} min</span>` : '—'}
+        </td>
+        <td class="px-4 py-3 text-slate-500 max-w-[260px] truncate" title="${esc(item.motivo_consulta)}">${esc(item.motivo_consulta) || '—'}</td>
+        <td class="px-4 py-3">${acciones}</td>
+    </tr>`;
+}
+
+function pintar(data) {
+    datosCola = data;
+    $('#kpiEspera').textContent = data.kpis.espera;
+    $('#kpiTriaje').textContent = data.kpis.en_triaje;
+    $('#kpiCriticos').textContent = data.kpis.criticas;
+    $('#kpiAtendidos').textContent = data.kpis.atendidas;
+    $('#kpiHosp').textContent = data.kpis.hospitalizadas;
+    $('#lbActualizado').textContent = 'Actualizado: ' + data.actualizado;
+    const tb = $('#tbodyCola');
+    if (!data.items.length) {
+        tb.innerHTML = '<tr><td colspan="6" class="px-4 py-10 text-center text-slate-400"><i class="fas fa-inbox fa-2x mb-2 block"></i>No hay admisiones en la cola</td></tr>';
+        return;
+    }
+    tb.innerHTML = data.items.map(fila).join('');
+}
+
+async function actualizar() {
+    try {
+        const resp = await fetch(URL_API_COLA);
+        const data = await resp.json();
+        if (data.ok) pintar(data);
+    } catch (e) {
+        $('#lbActualizado').textContent = 'Sin conexión...';
+    }
+}
+
+function iniciarAuto() {
+    setInterval(() => {
+        if ($('#chkAuto') && $('#chkAuto').checked) actualizar();
+    }, 15000);
+}
+
+$('#btnRefrescar').addEventListener('click', actualizar);
+$('#btnGuardarTriaje').addEventListener('click', guardarTriaje);
+['#tri_pa', '#tri_fc', '#tri_temp', '#tri_spo2', '#tri_glucemia', '#tri_dolor']
+    .forEach(id => $(id).addEventListener('input', calcularSugerenciaLocal));
+document.querySelectorAll('[data-cerrar-triaje]').forEach(el => el.addEventListener('click', cerrarTriaje));
+
+cargarFlashes();
+actualizar();
+iniciarAuto();
+</script>
+{% endblock %}

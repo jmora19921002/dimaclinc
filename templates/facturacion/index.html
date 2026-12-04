@@ -1,0 +1,191 @@
+{% extends 'base.html' %}
+{% block title %}Facturación — Medisoft{% endblock %}
+
+{% block content %}
+<div class="container-fluid px-4 py-3">
+
+  <!-- Encabezado -->
+  <div class="d-flex justify-content-between align-items-center mb-4">
+    <div>
+      <h1 class="h3 fw-bold mb-0" style="color:#667eea;">
+        <i class="fas fa-file-invoice-dollar me-2"></i>Facturación
+      </h1>
+      <p class="text-muted mb-0 small">Pacientes dados de alta pendientes de facturación</p>
+    </div>
+    <div class="btn-group">
+      <a href="{{ url_for('master_facturacion') }}" class="btn btn-primary">
+        <i class="fas fa-list-alt me-2"></i>Master de Facturación
+      </a>
+      <a href="{{ url_for('nueva_factura') }}" class="btn btn-success">
+        <i class="fas fa-plus me-2"></i>Nueva Factura Manual
+      </a>
+    </div>
+  </div>
+
+  <!-- KPI Cards -->
+  <div class="row g-3 mb-4">
+    <div class="col-6 col-md-3">
+      <div class="card border-0 shadow-sm h-100" style="border-left:4px solid #667eea !important; border-radius:12px;">
+        <div class="card-body">
+          <div class="d-flex align-items-center">
+            <div class="rounded-circle p-2 me-3" style="background:rgba(102,126,234,0.1);">
+              <i class="fas fa-user-injured" style="color:#667eea; font-size:1.4rem;"></i>
+            </div>
+            <div>
+              <div class="text-muted small">Pacientes Pendientes</div>
+              <div class="fw-bold fs-5">{{ pacientes_pendientes|length }}</div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+    <div class="col-6 col-md-3">
+      <div class="card border-0 shadow-sm h-100" style="border-left:4px solid #dc3545 !important; border-radius:12px;">
+        <div class="card-body">
+          <div class="d-flex align-items-center">
+            <div class="rounded-circle p-2 me-3" style="background:rgba(220,53,69,0.1);">
+              <i class="fas fa-dollar-sign" style="color:#dc3545; font-size:1.4rem;"></i>
+            </div>
+            <div>
+              <div class="text-muted small">Total Pendiente</div>
+              <div class="fw-bold fs-5 text-danger">{{ '{:,.2f}'.format(pacientes_pendientes|sum(attribute='total_pendiente')) }}</div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+    <div class="col-6 col-md-3">
+      <div class="card border-0 shadow-sm h-100" style="border-left:4px solid #ffc107 !important; border-radius:12px;">
+        <div class="card-body">
+          <div class="d-flex align-items-center">
+            <div class="rounded-circle p-2 me-3" style="background:rgba(255,193,7,0.1);">
+              <i class="fas fa-receipt" style="color:#ffc107; font-size:1.4rem;"></i>
+            </div>
+            <div>
+              <div class="text-muted small">Cargos Pendientes</div>
+              <div class="fw-bold fs-5">{{ pacientes_pendientes|sum(attribute='cargos_count') }}</div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+    <div class="col-6 col-md-3">
+      <div class="card border-0 shadow-sm h-100" style="border-left:4px solid #28a745 !important; border-radius:12px;">
+        <div class="card-body">
+          <div class="d-flex align-items-center">
+            <div class="rounded-circle p-2 me-3" style="background:rgba(40,167,69,0.1);">
+              <i class="fas fa-check-circle" style="color:#28a745; font-size:1.4rem;"></i>
+            </div>
+            <div>
+              <div class="text-muted small">Lista Master</div>
+              <div class="fw-bold fs-5 text-success">
+                <a href="{{ url_for('master_facturacion') }}" class="text-decoration-none text-success">Ver</a>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Tabla de Pacientes Pendientes -->
+  <div class="card border-0 shadow-sm" style="border-radius:12px;">
+    <div class="card-body p-0">
+      {% if pacientes_pendientes %}
+      <div class="table-responsive">
+        <table class="table table-hover align-middle mb-0">
+          <thead style="background:linear-gradient(135deg,#667eea,#764ba2); color:white;">
+            <tr>
+              <th class="px-3 py-3 rounded-top-start">Paciente</th>
+              <th>Cédula/RIF</th>
+              <th>Fecha de Alta</th>
+              <th class="text-end">Cargos Pendientes</th>
+              <th class="text-end">Total a Pagar</th>
+              <th class="text-center rounded-top-end">Acciones</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for item in pacientes_pendientes %}
+            <tr>
+              <td class="px-3">
+                <span class="fw-semibold">{{ item.paciente.apellido }}, {{ item.paciente.nombre }}</span>
+              </td>
+              <td>{{ item.paciente.dni }}</td>
+              <td>
+                <span class="small">{{ item.fecha_alta.strftime('%d/%m/%Y %H:%M') if item.fecha_alta }}</span>
+              </td>
+              <td class="text-end">
+                <span class="badge bg-warning">{{ item.cargos_count }}</span>
+              </td>
+              <td class="text-end fw-bold text-danger">{{ '{:,.2f}'.format(item.total_pendiente) }}</td>
+              <td class="text-center">
+                <div class="btn-group btn-group-sm">
+                  <a href="{{ url_for('pre_facturar_emergencia', id=item.emergencia_id) }}" class="btn btn-success" title="Emitir factura">
+                    <i class="fas fa-file-invoice-dollar"></i> Facturar
+                  </a>
+                  <button type="button" class="btn btn-outline-info" onclick="verDetalleCargos({{ item.emergencia_id }})" title="Ver detalle de cargos">
+                    <i class="fas fa-list"></i> Detalle
+                  </button>
+                </div>
+              </td>
+            </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+      {% else %}
+      <div class="text-center py-5">
+        <i class="fas fa-check-circle fa-3x text-success mb-3"></i>
+        <h5 class="text-muted">No hay pacientes pendientes de facturación</h5>
+        <p class="text-muted">Todos los pacientes dados de alta han sido facturados.</p>
+      </div>
+      {% endif %}
+    </div>
+  </div>
+
+</div>
+
+<!-- Modal de Detalle de Cargos -->
+<div class="modal fade" id="modalDetalleCargos" tabindex="-1">
+  <div class="modal-dialog modal-lg">
+    <div class="modal-content">
+      <div class="modal-header bg-info text-white">
+        <h5 class="modal-title"><i class="fas fa-list me-2"></i>Detalle de Cargos</h5>
+        <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+      </div>
+      <div class="modal-body" id="modalDetalleCargosBody">
+        <!-- Se llenará dinámicamente -->
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cerrar</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+{% endblock %}
+
+{% block scripts %}
+<script>
+function verDetalleCargos(emergenciaId) {
+  fetch('/emergencias/' + emergenciaId + '/cargos')
+    .then(r => r.json())
+    .then(data => {
+      let html = '<h6 class="mb-3">Cargos del caso #' + data.emergencia_id + '</h6>';
+      if (data.cargos.length) {
+        html += '<table class="table table-sm table-bordered"><thead><tr><th>Concepto</th><th>Monto</th><th>Pendiente</th><th>Estado</th></tr></thead><tbody>';
+        data.cargos.forEach(c => {
+          html += '<tr><td>' + c.concepto + '</td><td>$' + c.monto_total.toFixed(2) + '</td><td>$' + c.monto_pendiente.toFixed(2) + '</td><td>' + c.estado + '</td></tr>';
+        });
+        html += '</tbody></table>';
+        html += '<div class="alert alert-info mt-3"><strong>Total Pendiente:</strong> $' + data.cargos.reduce((sum, c) => sum + c.monto_pendiente, 0).toFixed(2) + '</div>';
+      } else {
+        html += '<div class="alert alert-warning">No hay cargos registrados.</div>';
+      }
+      document.getElementById('modalDetalleCargosBody').innerHTML = html;
+      new bootstrap.Modal(document.getElementById('modalDetalleCargos')).show();
+    })
+    .catch(err => alert('Error cargando detalle: ' + err));
+}
+</script>
+{% endblock %}

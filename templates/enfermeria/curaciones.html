@@ -1,0 +1,232 @@
+{% extends "base.html" %}
+
+{% block content %}
+<div class="container-fluid">
+    <div class="d-flex justify-content-between flex-wrap flex-md-nowrap align-items-center pt-3 pb-2 mb-3 border-bottom">
+        <h1 class="h2"><i class="fas fa-band-aid me-2"></i>Registro de Curaciones</h1>
+        <div class="btn-toolbar mb-2 mb-md-0">
+            <button class="btn btn-success" data-bs-toggle="modal" data-bs-target="#modalNuevaCuracion">
+                <i class="fas fa-plus me-2"></i>Nueva Curación
+            </button>
+        </div>
+    </div>
+
+    <!-- Filtros -->
+    <div class="card shadow mb-4">
+        <div class="card-body">
+            <form method="GET" class="row g-3">
+                <div class="col-md-3">
+                    <label class="form-label">Paciente</label>
+                    <select name="paciente_id" class="form-select">
+                        <option value="">Todos</option>
+                        {% for paciente in pacientes %}
+                        <option value="{{ paciente.id }}" {% if request.args.get('paciente_id')|int == paciente.id %}selected{% endif %}>
+                            {{ paciente.nombre }} {{ paciente.apellido }}
+                        </option>
+                        {% endfor %}
+                    </select>
+                </div>
+                <div class="col-md-3">
+                    <label class="form-label">Fecha Desde</label>
+                    <input type="date" name="fecha_desde" class="form-control" value="{{ request.args.get('fecha_desde', '') }}">
+                </div>
+                <div class="col-md-3">
+                    <label class="form-label">Fecha Hasta</label>
+                    <input type="date" name="fecha_hasta" class="form-control" value="{{ request.args.get('fecha_hasta', '') }}">
+                </div>
+                <div class="col-md-3 d-flex align-items-end">
+                    <button type="submit" class="btn btn-primary me-2">
+                        <i class="fas fa-search"></i> Filtrar
+                    </button>
+                    <a href="{{ url_for('enfermeria_curaciones') }}" class="btn btn-secondary">
+                        <i class="fas fa-times"></i> Limpiar
+                    </a>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- Tabla de Curaciones -->
+    <div class="card shadow">
+        <div class="card-body">
+            <div class="table-responsive">
+                <table class="table table-striped table-hover">
+                    <thead class="table-dark">
+                        <tr>
+                            <th>Fecha</th>
+                            <th>Paciente</th>
+                            <th>Enfermera</th>
+                            <th>Localización</th>
+                            <th>Tipo Herida</th>
+                            <th>Estado</th>
+                            <th>Acciones</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for curacion in curaciones %}
+                        <tr>
+                            <td>{{ curacion.fecha_curacion.strftime('%d/%m/%Y %H:%M') }}</td>
+                            <td>
+                                <strong>{{ curacion.paciente.nombre }} {{ curacion.paciente.apellido }}</strong><br>
+                                <small class="text-muted">Cédula: {{ curacion.paciente.dni }}</small>
+                            </td>
+                            <td>{{ curacion.enfermera.nombre }} {{ curacion.enfermera.apellido }}</td>
+                            <td>{{ curacion.localizacion_herida or '-' }}</td>
+                            <td>{{ curacion.tipo_herida or '-' }}</td>
+                            <td>{{ curacion.estado_herida or '-' }}</td>
+                            <td>
+                                <button class="btn btn-sm btn-info" onclick="verDetalle({{ curacion.id }})">
+                                    <i class="fas fa-eye"></i> Ver
+                                </button>
+                            </td>
+                        </tr>
+                        {% else %}
+                        <tr>
+                            <td colspan="7" class="text-center">No hay curaciones registradas</td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Modal Nueva Curación -->
+<div class="modal fade" id="modalNuevaCuracion" tabindex="-1">
+    <div class="modal-dialog modal-lg">
+        <div class="modal-content">
+            <div class="modal-header bg-success text-white">
+                <h5 class="modal-title"><i class="fas fa-band-aid me-2"></i>Nueva Curación</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <form method="POST">
+                <div class="modal-body">
+                    <div class="row">
+                        <div class="col-md-6 mb-3">
+                            <label class="form-label">Paciente</label>
+                            <select name="paciente_id" class="form-select" required>
+                                <option value="">Seleccionar paciente...</option>
+                                {% for paciente in pacientes %}
+                                <option value="{{ paciente.id }}">{{ paciente.nombre }} {{ paciente.apellido }}</option>
+                                {% endfor %}
+                            </select>
+                        </div>
+                        <div class="col-md-6 mb-3">
+                            <label class="form-label">Hospitalización (opcional)</label>
+                            <select name="hospitalizacion_id" class="form-select">
+                                <option value="">Sin hospitalización activa</option>
+                                {% for hosp in hospitalizaciones %}
+                                <option value="{{ hosp.id }}">Hosp. #{{ hosp.id }} - {{ hosp.paciente.nombre }}</option>
+                                {% endfor %}
+                            </select>
+                        </div>
+                    </div>
+                    <div class="row">
+                        <div class="col-md-6 mb-3">
+                            <label class="form-label">Localización de la Herida</label>
+                            <input type="text" name="localizacion_herida" class="form-control" placeholder="Ej: Brazo derecho, abdomen...">
+                        </div>
+                        <div class="col-md-6 mb-3">
+                            <label class="form-label">Tipo de Herida</label>
+                            <select name="tipo_herida" class="form-select">
+                                <option value="">Seleccionar...</option>
+                                <option value="quirurgica">Quirúrgica</option>
+                                <option value="traumatica">Traumática</option>
+                                <option value="ulcera">Úlcera</option>
+                                <option value="quemadura">Quemadura</option>
+                                <option value="otra">Otra</option>
+                            </select>
+                        </div>
+                    </div>
+                    <div class="row">
+                        <div class="col-md-4 mb-3">
+                            <label class="form-label">Estado de la Herida</label>
+                            <select name="estado_herida" class="form-select">
+                                <option value="">Seleccionar...</option>
+                                <option value="limpia">Limpia</option>
+                                <option value="infectada">Infectada</option>
+                                <option value="granulando">Granulando</option>
+                                <option value="epitelizando">Epitelizando</option>
+                            </select>
+                        </div>
+                        <div class="col-md-4 mb-3">
+                            <label class="form-label">Tamaño</label>
+                            <input type="text" name="tamano_herida" class="form-control" placeholder="Ej: 5x3 cm">
+                        </div>
+                        <div class="col-md-4 mb-3">
+                            <label class="form-label">Tipo de Curación</label>
+                            <select name="tipo_curacion" class="form-select">
+                                <option value="">Seleccionar...</option>
+                                <option value="limpieza">Limpieza</option>
+                                <option value="aposito">Apósito</option>
+                                <option value="sutura">Sutura</option>
+                                <option value="drenaje">Drenaje</option>
+                            </select>
+                        </div>
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label">Materiales Usados</label>
+                        <textarea name="materiales_usados" class="form-control" rows="2" placeholder="Gasas, antisépticos, apósitos..."></textarea>
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label">Dolor durante el procedimiento (0-10)</label>
+                        <input type="number" name="dolor_procedimiento" class="form-control" min="0" max="10" placeholder="0">
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label">Observaciones</label>
+                        <textarea name="observaciones" class="form-control" rows="2"></textarea>
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancelar</button>
+                    <button type="submit" class="btn btn-success">Guardar</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+<!-- Modal Ver Detalle -->
+<div class="modal fade" id="modalDetalle" tabindex="-1">
+    <div class="modal-dialog">
+        <div class="modal-content">
+            <div class="modal-header bg-info text-white">
+                <h5 class="modal-title"><i class="fas fa-eye me-2"></i>Detalle de Curación</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body" id="detalleContent">
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cerrar</button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script>
+function verDetalle(id) {
+    fetch(`/enfermeria/curaciones/${id}/detalle`)
+        .then(response => response.json())
+        .then(data => {
+            const html = `
+                <table class="table table-bordered">
+                    <tr><th>Paciente</th><td>${data.paciente}</td></tr>
+                    <tr><th>Enfermera</th><td>${data.enfermera}</td></tr>
+                    <tr><th>Fecha</th><td>${data.fecha}</td></tr>
+                    <tr><th>Localización</th><td>${data.localizacion || '-'}</td></tr>
+                    <tr><th>Tipo Herida</th><td>${data.tipo_herida || '-'}</td></tr>
+                    <tr><th>Estado</th><td>${data.estado_herida || '-'}</td></tr>
+                    <tr><th>Tamaño</th><td>${data.tamano || '-'}</td></tr>
+                    <tr><th>Tipo Curación</th><td>${data.tipo_curacion || '-'}</td></tr>
+                    <tr><th>Materiales</th><td>${data.materiales || '-'}</td></tr>
+                    <tr><th>Dolor</th><td>${data.dolor || '-'}/10</td></tr>
+                    <tr><th>Observaciones</th><td>${data.observaciones || '-'}</td></tr>
+                </table>
+            `;
+            document.getElementById('detalleContent').innerHTML = html;
+            new bootstrap.Modal(document.getElementById('modalDetalle')).show();
+        });
+}
+</script>
+{% endblock %}

@@ -1,0 +1,101 @@
+{% extends "base.html" %}
+
+{% block title %}Servicios Clínicos{% endblock %}
+
+{% block content %}
+<div class="container-fluid mt-4">
+    <div class="row mb-3">
+        <div class="col-md-6">
+            <h2><i class="fas fa-stethoscope"></i> Servicios Clínicos</h2>
+        </div>
+        <div class="col-md-6 text-right">
+            <a href="{{ url_for('nuevo_servicio') }}" class="btn btn-primary">
+                <i class="fas fa-plus"></i> Nuevo Servicio
+            </a>
+        </div>
+    </div>
+
+    {% with messages = get_flashed_messages() %}
+        {% if messages %}
+            {% for message in messages %}
+                <div class="alert alert-info alert-dismissible fade show" role="alert">
+                    {{ message }}
+                    <button type="button" class="close" data-dismiss="alert" aria-label="Close">
+                        <span aria-hidden="true">&times;</span>
+                    </button>
+                </div>
+            {% endfor %}
+        {% endif %}
+    {% endwith %}
+
+    <div class="card">
+        <div class="card-body">
+            {% if servicios %}
+                <div class="table-responsive">
+                    <table class="table table-hover table-striped" id="tablaServicios">
+                        <thead class="thead-dark">
+                            <tr>
+                                <th>Código</th>
+                                <th>Nombre</th>
+                                <th>Categoría</th>
+                                <th>Precio</th>
+                                <th>Acciones</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            {% for servicio in servicios %}
+                            <tr>
+                                <td>{{ servicio.codigo }}</td>
+                                <td>
+                                    <strong>{{ servicio.nombre }}</strong>
+                                    {% if servicio.descripcion %}
+                                    <br><small class="text-muted">{{ servicio.descripcion }}</small>
+                                    {% endif %}
+                                </td>
+                                <td>
+                                    <span class="badge badge-secondary">{{ servicio.categoria }}</span>
+                                </td>
+                                <td>${{ "%.2f"|format(servicio.precio) }}</td>
+                                <td>
+                                    <a href="{{ url_for('editar_servicio', id=servicio.id) }}" class="btn btn-sm btn-warning" title="Editar">
+                                        <i class="fas fa-edit"></i>
+                                    </a>
+                                    <form action="{{ url_for('eliminar_servicio', id=servicio.id) }}" method="POST" class="d-inline" onsubmit="return confirm('¿Está seguro de eliminar este servicio?');">
+                                        <button type="submit" class="btn btn-sm btn-danger" title="Eliminar">
+                                            <i class="fas fa-trash"></i>
+                                        </button>
+                                    </form>
+                                </td>
+                            </tr>
+                            {% endfor %}
+                        </tbody>
+                    </table>
+                </div>
+            {% else %}
+                <div class="alert alert-info">
+                    <i class="fas fa-info-circle"></i> No hay servicios clínicos registrados.
+                </div>
+            {% endif %}
+        </div>
+    </div>
+</div>
+
+<script>
+$(document).ready(function() {
+    $('#tablaServicios').DataTable({
+        language: {
+            sProcessing: 'Procesando...',
+            sLengthMenu: 'Mostrar _MENU_ registros',
+            sZeroRecords: 'No se encontraron resultados',
+            sEmptyTable: 'Ningún dato disponible en esta tabla',
+            sInfo: 'Mostrando registros del _START_ al _END_ de _TOTAL_ registros',
+            sInfoEmpty: 'Mostrando registros del 0 al 0 de 0 registros',
+            sInfoFiltered: '(filtrado de _MAX_ registros totales)',
+            sSearch: 'Buscar:',
+            oPaginate: { sFirst: 'Primero', sLast: 'Último', sNext: 'Siguiente', sPrevious: 'Anterior' }
+        },
+        responsive: true
+    });
+});
+</script>
+{% endblock %}

@@ -1,0 +1,198 @@
+{% extends "base.html" %}
+
+{% block title %}Cargar Resultados - Laboratorio{% endblock %}
+
+{% block content %}
+<div class="container-fluid">
+    <div class="d-flex justify-content-between align-items-center mb-4">
+        <h2><i class="fas fa-flask text-info me-2"></i>Cargar Resultados de Laboratorio</h2>
+        <a href="{{ url_for('laboratorio') }}" class="btn btn-secondary">
+            <i class="fas fa-arrow-left me-2"></i>Volver
+        </a>
+    </div>
+
+    <div class="row">
+        <div class="col-md-4">
+            <div class="card mb-4">
+                <div class="card-header">
+                    <h5 class="mb-0"><i class="fas fa-info-circle me-2"></i>Información de la Orden</h5>
+                </div>
+                <div class="card-body">
+                    <div class="mb-3">
+                        <strong>Paciente:</strong><br>
+                        {{ orden.paciente.apellido }}, {{ orden.paciente.nombre }}<br>
+                        <small class="text-muted">Cédula/RIF: {{ orden.paciente.dni }}</small>
+                    </div>
+                    <div class="mb-3">
+                        <strong>Tipo de Examen:</strong><br>
+                        {{ tipo_examen.nombre }}
+                    </div>
+                    <div class="mb-3">
+                        <strong>Médico Solicitante:</strong><br>
+                        Dr. {{ orden.medico_solicitante.apellido }}
+                    </div>
+                    <div class="mb-3">
+                        <strong>Fecha Solicitud:</strong><br>
+                        {{ orden.fecha_solicitud.strftime('%d/%m/%Y %H:%M') }}
+                    </div>
+                    <div class="mb-3">
+                        <strong>Motivo:</strong><br>
+                        {{ orden.motivo }}
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div class="col-md-8">
+            <div class="card">
+                <div class="card-header">
+                    <h5 class="mb-0"><i class="fas fa-edit me-2"></i>Resultados del Examen</h5>
+                </div>
+                <div class="card-body">
+                    <form method="POST" id="formResultados">
+                        <div class="row mb-3">
+                            <div class="col-md-6">
+                                <label for="bioanalista_id" class="form-label">Bioanalista Responsable *</label>
+                                <select class="form-select" id="bioanalista_id" name="bioanalista_id" required>
+                                    <option value="">Seleccionar bioanalista</option>
+                                    {% for bioanalista in bioanalistas %}
+                                    <option value="{{ bioanalista.id }}">
+                                        {{ bioanalista.apellido }}, {{ bioanalista.nombre }} - {{ bioanalista.tipo }}
+                                    </option>
+                                    {% endfor %}
+                                </select>
+                            </div>
+                            <div class="col-md-6">
+                                <label for="fecha_toma_muestra" class="form-label">Fecha de Toma de Muestra</label>
+                                <input type="datetime-local" class="form-control" id="fecha_toma_muestra" name="fecha_toma_muestra" 
+                                       value="{{ orden.fecha_toma_muestra.strftime('%Y-%m-%dT%H:%M') if orden.fecha_toma_muestra else '' }}">
+                            </div>
+                        </div>
+
+                        <hr>
+
+                        <h6 class="mb-3">Parámetros del Examen</h6>
+                        
+                        {% if parametros %}
+                            {% for parametro in parametros %}
+                            <div class="row mb-3 align-items-center">
+                                <div class="col-md-3">
+                                    <label class="form-label">{{ parametro }}</label>
+                                </div>
+                                <div class="col-md-2">
+                                    <input type="text" class="form-control" 
+                                           name="parametro[]" value="{{ parametro }}" readonly>
+                                </div>
+                                <div class="col-md-2">
+                                    <input type="text" class="form-control" 
+                                           name="valor[]" placeholder="Valor" required
+                                           value="{{ resultados_existentes[loop.index0].valor if resultados_existentes and loop.index0 < resultados_existentes|length else '' }}">
+                                </div>
+                                <div class="col-md-2">
+                                    <input type="text" class="form-control" 
+                                           name="unidad[]" placeholder="Unidad"
+                                           value="{{ rangos_referencia[parametro].unidad if rangos_referencia and parametro in rangos_referencia else '' }}">
+                                </div>
+                                <div class="col-md-3">
+                                    <small class="text-muted">
+                                        {% if rangos_referencia and parametro in rangos_referencia %}
+                                            Rango: {{ rangos_referencia[parametro].min }} - {{ rangos_referencia[parametro].max }}
+                                        {% endif %}
+                                    </small>
+                                </div>
+                            </div>
+                            {% endfor %}
+                        {% else %}
+                            <div class="alert alert-warning">
+                                <i class="fas fa-exclamation-triangle me-2"></i>
+                                No hay parámetros definidos para este tipo de examen.
+                                Puede agregar parámetros manualmente:
+                            </div>
+                            
+                            <div id="parametrosManuales">
+                                <div class="row mb-3">
+                                    <div class="col-md-3">
+                                        <input type="text" class="form-control" name="parametro[]" placeholder="Parámetro">
+                                    </div>
+                                    <div class="col-md-2">
+                                        <input type="text" class="form-control" name="valor[]" placeholder="Valor">
+                                    </div>
+                                    <div class="col-md-2">
+                                        <input type="text" class="form-control" name="unidad[]" placeholder="Unidad">
+                                    </div>
+                                    <div class="col-md-2">
+                                        <button type="button" class="btn btn-outline-success" onclick="agregarParametro()">
+                                            <i class="fas fa-plus"></i>
+                                        </button>
+                                    </div>
+                                </div>
+                            </div>
+                        {% endif %}
+
+                        <hr>
+
+                        <div class="mb-3">
+                            <label for="observaciones_generales" class="form-label">Observaciones Generales</label>
+                            <textarea class="form-control" id="observaciones_generales" name="observaciones_generales" 
+                                      rows="3" placeholder="Observaciones generales sobre los resultados..."></textarea>
+                        </div>
+
+                        <div class="row">
+                            <div class="col-md-12">
+                                <button type="submit" class="btn btn-success">
+                                    <i class="fas fa-save me-2"></i>Guardar Resultados
+                                </button>
+                                <button type="button" class="btn btn-warning" onclick="marcarCompletado()">
+                                    <i class="fas fa-check me-2"></i>Marcar como Completado
+                                </button>
+                                <a href="{{ url_for('laboratorio') }}" class="btn btn-secondary">
+                                    <i class="fas fa-times me-2"></i>Cancelar
+                                </a>
+                            </div>
+                        </div>
+                    </form>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script>
+function agregarParametro() {
+    const container = document.getElementById('parametrosManuales');
+    const newRow = document.createElement('div');
+    newRow.className = 'row mb-3';
+    newRow.innerHTML = `
+        <div class="col-md-3">
+            <input type="text" class="form-control" name="parametro[]" placeholder="Parámetro">
+        </div>
+        <div class="col-md-2">
+            <input type="text" class="form-control" name="valor[]" placeholder="Valor">
+        </div>
+        <div class="col-md-2">
+            <input type="text" class="form-control" name="unidad[]" placeholder="Unidad">
+        </div>
+        <div class="col-md-2">
+            <button type="button" class="btn btn-outline-danger" onclick="this.closest('.row').remove()">
+                <i class="fas fa-minus"></i>
+            </button>
+        </div>
+    `;
+    container.appendChild(newRow);
+}
+
+function marcarCompletado() {
+    const form = document.getElementById('formResultados');
+    const action = '{{ url_for("laboratorio") }}';
+    
+    // Agregar campo oculto para marcar como completado
+    const input = document.createElement('input');
+    input.type = 'hidden';
+    input.name = 'marcar_completado';
+    input.value = 'true';
+    form.appendChild(input);
+    
+    form.submit();
+}
+</script>
+{% endblock %}

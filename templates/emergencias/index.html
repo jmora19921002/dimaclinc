@@ -1,0 +1,233 @@
+{% extends "base.html" %}
+
+{% block content %}
+<link rel="stylesheet" href="{{ url_for('static', filename='css/clinc-modern.css') }}">
+
+<div class="main">
+    <div class="topbar">
+        <div class="topbar__search">
+            <i class="fas fa-search"></i>
+            <input type="text" id="searchInput" placeholder="Buscar emergencia por paciente, médico o motivo...">
+        </div>
+        <div class="flex items-center gap-4">
+            <select id="filterEstado" class="form-select" style="width: 150px;">
+                <option value="">Todas</option>
+                <option value="pendiente">Pendiente</option>
+                <option value="hospitalizado">Hospitalizado</option>
+                <option value="en_quirofano">En Quirófano</option>
+                <option value="en_cuarto">En Cuarto</option>
+                <option value="dado_de_alta">Alta</option>
+            </select>
+            <a href="{{ url_for('nueva_emergencia') }}" class="button button--danger">
+                <i class="fas fa-plus"></i>
+                Nueva Emergencia
+            </a>
+        </div>
+    </div>
+
+    <div style="padding: 2rem;">
+        <!-- Page Head -->
+        <div class="page-head">
+            <span class="eyebrow">Atención de Urgencias</span>
+            <h1>Emergencias Médicas</h1>
+            <p>Gestión de casos de emergencia y atención urgente</p>
+            <div class="page-head__meta">
+                <span class="badge badge--danger">{{ emergencias|length }} total</span>
+                <span class="badge badge--warning">Atención inmediata</span>
+            </div>
+        </div>
+
+        <!-- KPI Cards para Emergencias -->
+        <div class="grid grid--4" style="margin-bottom: 2rem;">
+            <div class="kpi-card" style="--kpi-color: var(--color-red); --kpi-tint: var(--color-red-soft);">
+                <div class="kpi-card__icon">
+                    <i class="fas fa-ambulance"></i>
+                </div>
+                <div class="kpi-card__value">{{ emergencias|selectattr('estado', 'equalto', 'pendiente')|list|length }}</div>
+                <div class="kpi-card__label">Pendientes</div>
+                <div class="kpi-card__trend">
+                    <span>Requieren atención</span>
+                </div>
+            </div>
+            
+            <div class="kpi-card" style="--kpi-color: var(--color-primary); --kpi-tint: var(--color-blue-soft);">
+                <div class="kpi-card__icon">
+                    <i class="fas fa-procedures"></i>
+                </div>
+                <div class="kpi-card__value">{{ emergencias|selectattr('estado', 'equalto', 'hospitalizado')|list|length }}</div>
+                <div class="kpi-card__label">Hospitalizados</div>
+                <div class="kpi-card__trend">
+                    <span>En observación</span>
+                </div>
+            </div>
+            
+            <div class="kpi-card" style="--kpi-color: var(--color-amber); --kpi-tint: var(--color-amber-soft);">
+                <div class="kpi-card__icon">
+                    <i class="fas fa-syringe"></i>
+                </div>
+                <div class="kpi-card__value">{{ emergencias|selectattr('estado', 'equalto', 'en_quirofano')|list|length }}</div>
+                <div class="kpi-card__label">En Quirófano</div>
+                <div class="kpi-card__trend">
+                    <span>Procedimiento activo</span>
+                </div>
+            </div>
+            
+            <div class="kpi-card" style="--kpi-color: var(--color-green); --kpi-tint: var(--color-green-soft);">
+                <div class="kpi-card__icon">
+                    <i class="fas fa-check-circle"></i>
+                </div>
+                <div class="kpi-card__value">{{ emergencias|selectattr('estado', 'equalto', 'dado_de_alta')|list|length }}</div>
+                <div class="kpi-card__label">Dadas de Alta</div>
+                <div class="kpi-card__trend kpi-card__trend--up">
+                    <i class="fas fa-arrow-up"></i>
+                    <span>Resueltas</span>
+                </div>
+            </div>
+        </div>
+
+        <!-- Emergencias List -->
+        {% if emergencias %}
+        <div class="card">
+            <div class="card__head">
+                <div>
+                    <h2>Casos de Emergencia</h2>
+                    <p>Listado de emergencias registradas en el sistema</p>
+                </div>
+                <div class="flex gap-2">
+                    <button class="button button--ghost button--sm" onclick="clearSearch()">
+                        <i class="fas fa-times"></i>
+                        Limpiar filtros
+                    </button>
+                </div>
+            </div>
+            <div class="card__body" style="padding: 0;">
+                <div style="max-height: 600px; overflow-y: auto;">
+                    {% for emergencia in emergencias %}
+                    <div class="patient-card" style="margin: 0; border-bottom: 1px solid var(--color-gray-200); border-radius: 0; padding: 1.5rem;">
+                        <div class="patient-card__avatar" style="background: var(--color-red);">
+                            {{ emergencia.paciente.nombre[0] }}{{ emergencia.paciente.apellido[0] }}
+                        </div>
+                        <div class="patient-card__info" style="flex: 1;">
+                            <div class="flex justify-between items-center">
+                                <div>
+                                    <strong>{{ emergencia.paciente.nombre }} {{ emergencia.paciente.apellido }}</strong>
+                                    <span class="text-muted" style="margin-left: 1rem;">{{ emergencia.paciente.dni }}</span>
+                                </div>
+                                <div class="flex gap-2">
+                                    {% set estado = emergencia.estado or 'pendiente' %}
+                                    {% if estado == 'pendiente' %}
+                                    <span class="badge badge--danger">Pendiente</span>
+                                    {% elif estado == 'hospitalizado' %}
+                                    <span class="badge badge--primary">Hospitalizado</span>
+                                    {% elif estado == 'en_quirofano' %}
+                                    <span class="badge badge--warning">En Quirófano</span>
+                                    {% elif estado == 'en_cuarto' %}
+                                    <span class="badge badge--info">En Cuarto</span>
+                                    {% elif estado == 'dado_de_alta' %}
+                                    <span class="badge badge--success">Alta</span>
+                                    {% else %}
+                                    <span class="badge badge--gray">{{ estado }}</span>
+                                    {% endif %}
+                                </div>
+                            </div>
+                            <div class="flex justify-between items-center mt-16" style="margin-top: 0.5rem;">
+                                <div>
+                                    <span class="text-muted" style="margin-right: 1rem;">
+                                        <i class="fas fa-user-md"></i> Dr. {{ emergencia.medico.nombre }} {{ emergencia.medico.apellido }}
+                                    </span>
+                                    <span class="text-muted">
+                                        <i class="fas fa-calendar"></i> {{ emergencia.fecha_emergencia.strftime('%d/%m/%Y %H:%M') }}
+                                    </span>
+                                </div>
+                                <div class="flex gap-2">
+                                    {% if emergencia.cirugia_id %}
+                                    <span class="text-muted" style="font-size: 0.75rem;">Cirugía #{{ emergencia.cirugia_id }}</span>
+                                    {% endif %}
+                                    {% if emergencia.hospitalizacion_id %}
+                                    <span class="text-muted" style="font-size: 0.75rem;">Hosp. #{{ emergencia.hospitalizacion_id }}</span>
+                                    {% endif %}
+                                </div>
+                            </div>
+                            <div style="margin-top: 0.75rem; padding: 0.75rem; background: var(--color-gray-100); border-radius: var(--radius-lg);">
+                                <small class="text-muted"><strong>Motivo:</strong> {{ emergencia.motivo }}</small>
+                            </div>
+                            <div class="flex gap-2 mt-16" style="margin-top: 1rem;">
+                                <a href="{{ url_for('ver_emergencia', id=emergencia.id) }}" class="button button--ghost button--sm">
+                                    <i class="fas fa-eye"></i> Ver
+                                </a>
+                                <a href="{{ url_for('editar_emergencia', id=emergencia.id) }}" class="button button--ghost button--sm">
+                                    <i class="fas fa-edit"></i> Editar
+                                </a>
+                                {% if estado == 'pendiente' %}
+                                <a href="{{ url_for('hospitalizar_emergencia', id=emergencia.id) }}" class="button button--primary button--sm">
+                                    <i class="fas fa-procedures"></i> Hospitalizar
+                                </a>
+                                {% endif %}
+                                {% if estado not in ['dado_de_alta'] %}
+                                <a href="{{ url_for('pre_facturar_emergencia', id=emergencia.id) }}" class="button button--success button--sm">
+                                    <i class="fas fa-file-invoice-dollar"></i> Facturar
+                                </a>
+                                {% endif %}
+                            </div>
+                        </div>
+                    </div>
+                    {% endfor %}
+                </div>
+            </div>
+        </div>
+        {% else %}
+        <div class="empty">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6">
+                <path d="M3 20v-1a6 6 0 0 1 6-6h4a6 6 0 0 1 6 6v1M12 2a5 5 0 0 1 5 5v5a5 5 0 0 1-10 0V7a5 5 0 0 1 5-5Z"/>
+            </svg>
+            <strong>No hay emergencias registradas</strong>
+            <p>No hay casos de emergencia en el sistema</p>
+            <a href="{{ url_for('nueva_emergencia') }}" class="button button--danger" style="margin-top: 1rem;">
+                <i class="fas fa-plus"></i>
+                Registrar Emergencia
+            </a>
+        </div>
+        {% endif %}
+    </div>
+</div>
+
+<script>
+// Búsqueda en tiempo real
+document.getElementById('searchInput').addEventListener('keyup', function() {
+    const searchTerm = this.value.toLowerCase();
+    const cards = document.querySelectorAll('.patient-card');
+    
+    cards.forEach(card => {
+        const text = card.textContent.toLowerCase();
+        card.style.display = text.includes(searchTerm) ? 'flex' : 'none';
+    });
+});
+
+// Filtro por estado
+document.getElementById('filterEstado').addEventListener('change', function() {
+    const estado = this.value;
+    const cards = document.querySelectorAll('.patient-card');
+    
+    cards.forEach(card => {
+        if (!estado) {
+            card.style.display = 'flex';
+            return;
+        }
+        
+        const badge = card.querySelector('.badge');
+        if (badge) {
+            const badgeText = badge.textContent.toLowerCase();
+            card.style.display = badgeText.includes(estado.replace('_', ' ')) ? 'flex' : 'none';
+        }
+    });
+});
+
+function clearSearch() {
+    document.getElementById('searchInput').value = '';
+    document.getElementById('filterEstado').value = '';
+    
+    const cards = document.querySelectorAll('.patient-card');
+    cards.forEach(card => card.style.display = 'flex');
+}
+</script>
+{% endblock %}

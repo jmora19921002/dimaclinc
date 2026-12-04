@@ -1,0 +1,145 @@
+{% extends "base.html" %}
+
+{% block title %}Citas{% endblock %}
+
+{% block content %}
+<div class="container-fluid mt-4">
+    <div class="d-flex justify-content-between align-items-center mb-3">
+        <h2><i class="fas fa-clock"></i> Gestión de Citas</h2>
+        <a href="{{ url_for('nueva_cita') }}" class="btn btn-primary">
+            <i class="fas fa-plus"></i> Nueva Cita
+        </a>
+    </div>
+
+    <div class="card shadow-sm">
+        <div class="card-header">
+            <div class="row g-2">
+                <div class="col-md-4">
+                    <input type="text" id="buscarCita" class="form-control" placeholder="Buscar por paciente o médico...">
+                </div>
+                <div class="col-md-3">
+                    <select id="filtroEstado" class="form-select">
+                        <option value="">Todos los estados</option>
+                        <option value="programada">Programada</option>
+                        <option value="confirmada">Confirmada</option>
+                        <option value="completada">Completada</option>
+                        <option value="cancelada">Cancelada</option>
+                    </select>
+                </div>
+                <div class="col-md-2">
+                    <a href="{{ url_for('agenda_calendario') }}" class="btn btn-outline-primary w-100">
+                        <i class="fas fa-calendar"></i> Calendario
+                    </a>
+                </div>
+            </div>
+        </div>
+        <div class="card-body">
+            {% if citas %}
+            <div class="table-responsive">
+                <table class="table table-hover" id="tablaCitas">
+                    <thead>
+                        <tr>
+                            <th>Fecha y Hora</th>
+                            <th>Paciente</th>
+                            <th>Médico</th>
+                            <th>Motivo</th>
+                            <th>Tipo</th>
+                            <th>Estado</th>
+                            <th>Acciones</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for c in citas %}
+                        <tr>
+                            <td>{{ c.fecha_hora.strftime('%d/%m/%Y %H:%M') }}</td>
+                            <td>{{ c.paciente.nombre }} {{ c.paciente.apellido }}</td>
+                            <td>{{ c.medico.nombre }} {{ c.medico.apellido }}</td>
+                            <td>{{ c.motivo or '-' }}</td>
+                            <td><span class="badge bg-info">{{ c.tipo }}</span></td>
+                            <td>
+                                <span class="badge {% if c.estado == 'programada' %}bg-warning{% elif c.estado == 'confirmada' %}bg-success{% elif c.estado == 'completada' %}bg-primary{% else %}bg-secondary{% endif %}">
+                                    {{ c.estado }}
+                                </span>
+                            </td>
+                            <td>
+                                <button class="btn btn-sm btn-warning" onclick="abrirReagendar({{ c.id }}, '{{ c.fecha_hora.strftime("%Y-%m-%dT%H:%M") }}')" title="Reagendar">
+                                    <i class="fas fa-calendar-plus"></i>
+                                </button>
+                                {% if c.estado != 'cancelada' %}
+                                <form method="POST" action="{{ url_for('cancelar_cita', id=c.id) }}" class="d-inline" onsubmit="return confirm('¿Cancelar esta cita?')">
+                                    <button type="submit" class="btn btn-sm btn-danger" title="Cancelar cita">
+                                        <i class="fas fa-times"></i>
+                                    </button>
+                                </form>
+                                {% endif %}
+                            </td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+            {% else %}
+            <div class="alert alert-info mb-0">
+                <i class="fas fa-info-circle"></i> No hay citas registradas. 
+                <a href="{{ url_for('nueva_cita') }}">Agendar la primera</a>
+            </div>
+            {% endif %}
+        </div>
+    </div>
+</div>
+
+<!-- Modal Reagendar -->
+<div class="modal fade" id="modalReagendar" tabindex="-1">
+    <div class="modal-dialog">
+        <div class="modal-content">
+            <div class="modal-header bg-warning">
+                <h5 class="modal-title"><i class="fas fa-calendar-plus me-2"></i>Reagendar Cita</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <form method="POST" id="formReagendar">
+                <div class="modal-body">
+                    <label class="form-label">Nueva fecha y hora</label>
+                    <input type="datetime-local" name="nueva_fecha_hora" id="inputNuevaFecha" class="form-control" required>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancelar</button>
+                    <button type="submit" class="btn btn-warning">Guardar</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+{% endblock %}
+
+{% block scripts %}
+<script>
+let modalReagendar = null;
+function abrirReagendar(id, fechaActual) {
+    document.getElementById('formReagendar').action = '/agenda/citas/' + id + '/reagendar';
+    document.getElementById('inputNuevaFecha').value = fechaActual;
+    if (!modalReagendar) {
+        modalReagendar = new bootstrap.Modal(document.getElementById('modalReagendar'));
+    }
+    modalReagendar.show();
+}
+
+document.addEventListener('DOMContentLoaded', function() {
+    const busca = document.getElementById('buscarCita');
+    const filtro = document.getElementById('filtroEstado');
+    const filas = document.querySelectorAll('#tablaCitas tbody tr');
+
+    function filtrar() {
+        const texto = busca.value.toLowerCase();
+        const estado = filtro.value;
+        filas.forEach(function(fila) {
+            const coincideTexto = fila.textContent.toLowerCase().indexOf(texto) !== -1;
+            const coincideEstado = !estado || fila.querySelector('td:nth-child(6)').textContent.trim() === estado;
+            fila.style.display = (coincideTexto && coincideEstado) ? '' : 'none';
+        });
+    }
+    busca.addEventListener('input', filtrar);
+    filtro.addEventListener('change', filtrar);
+});
+</script>
+{% endblock %}

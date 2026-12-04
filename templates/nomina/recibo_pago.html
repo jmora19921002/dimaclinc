@@ -1,0 +1,109 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Recibo de Pago de Honorarios</title>
+    <link href="{{ url_for('static', filename='vendor/bootstrap/bootstrap.min.css') }}" rel="stylesheet">
+    <link href="{{ url_for('static', filename='vendor/fontawesome/css/all.min.css') }}" rel="stylesheet">
+    <style>
+        @media print {
+            .no-print {
+                display: none !important;
+            }
+            body {
+                padding: 20px;
+            }
+        }
+        .recibo-container {
+            max-width: 800px;
+            margin: 0 auto;
+            padding: 30px;
+            border: 2px solid #000;
+        }
+        .header-recibo {
+            text-align: center;
+            border-bottom: 2px solid #000;
+            padding-bottom: 20px;
+            margin-bottom: 20px;
+        }
+        .firma-area {
+            margin-top: 50px;
+        }
+        .firma-linea {
+            border-top: 1px solid #000;
+            width: 250px;
+            margin: 0 auto;
+        }
+    </style>
+</head>
+<body>
+    <div class="container mt-4">
+        <div class="no-print mb-3">
+            <button onclick="window.print()" class="btn btn-primary">
+                <i class="fas fa-print me-2"></i>Imprimir
+            </button>
+            <button onclick="window.close()" class="btn btn-secondary">
+                <i class="fas fa-times me-2"></i>Cerrar
+            </button>
+        </div>
+
+        <div class="recibo-container">
+            <div class="header-recibo">
+                <h3>RECIBO DE PAGO DE HONORARIOS</h3>
+                <p class="mb-0">N°: {{ pago.id }}</p>
+                <p class="mb-0">Fecha: {{ pago.fecha_pago.strftime('%d/%m/%Y %H:%M') }}</p>
+            </div>
+
+            <div class="row mb-4">
+                <div class="col-6">
+                    <p><strong>Médico:</strong></p>
+                    <p>{{ pago.medico.nombre }} {{ pago.medico.apellido }}</p>
+                    <p>Especialidad: {{ pago.medico.especialidad }}</p>
+                    <p>Cédula: {{ pago.medico.cedula }}</p>
+                </div>
+                <div class="col-6">
+                    <p><strong>Factura:</strong></p>
+                    <p>N°: {{ pago.factura.numero_factura }}</p>
+                    <p>Paciente: {{ pago.factura.paciente.nombre }} {{ pago.factura.paciente.apellido }}</p>
+                    <p>Total Factura: ${{ pago.factura.total|round(2) }}</p>
+                </div>
+            </div>
+
+            <div class="card bg-light mb-4">
+                <div class="card-body">
+                    <div class="row">
+                        <div class="col-6">
+                            <p class="mb-1"><strong>Método de Pago:</strong> {{ pago.metodo_pago|capitalize }}</p>
+                        </div>
+                        <div class="col-6 text-end">
+                            <p class="mb-1"><strong>Monto Pagado:</strong> <span class="fs-4 text-success">${{ pago.monto_pago|round(2) }}</span></p>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            {% if pago.observaciones %}
+            <div class="alert alert-info">
+                <strong>Observaciones:</strong> {{ pago.observaciones }}
+            </div>
+            {% endif %}
+
+            <div class="row firma-area">
+                <div class="col-6 text-center">
+                    <p class="mb-0"><strong>Firma del Médico</strong></p>
+                    <div class="firma-linea mt-4"></div>
+                </div>
+                <div class="col-6 text-center">
+                    <p class="mb-0"><strong>Firma del Administrador</strong></p>
+                    <div class="firma-linea mt-4"></div>
+                </div>
+            </div>
+
+            <div class="text-center mt-5">
+                <p class="small text-muted mb-0">Este recibo es un documento válido de pago de honorarios profesionales.</p>
+            </div>
+        </div>
+    </div>
+</body>
+</html>

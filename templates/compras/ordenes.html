@@ -1,0 +1,158 @@
+{% extends 'base.html' %}
+{% block title %}Órdenes de Compra{% endblock %}
+{% block content %}
+<div class="mb-4 d-flex justify-content-between align-items-center">
+    <div>
+        <h1 class="text-2xl font-bold text-gray-800"><i class="fas fa-file-alt text-primary mr-2"></i>Órdenes de Compra</h1>
+        <p class="text-muted small">Gestión de órdenes a proveedores</p>
+    </div>
+    <button class="btn btn-primary" data-bs-toggle="modal" data-bs-target="#modalNuevaOrden">
+        <i class="fas fa-plus mr-2"></i>Nueva Orden
+    </button>
+</div>
+
+<!-- Filtros -->
+<div class="card shadow-sm mb-4">
+    <div class="card-body py-2">
+        <form method="GET" class="d-flex gap-2 align-items-center flex-wrap">
+            <label class="fw-semibold text-sm">Estado:</label>
+            {% for est in ['','borrador','aprobada','recibida','cancelada'] %}
+            <a href="?estado={{ est }}" class="btn btn-sm {{ 'btn-primary' if estado_filtro == est else 'btn-outline-secondary' }}">
+                {{ est|title if est else 'Todos' }}
+            </a>
+            {% endfor %}
+        </form>
+    </div>
+</div>
+
+<!-- Tabla -->
+<div class="card shadow-sm">
+    <div class="card-body p-0">
+        <div class="table-responsive">
+            <table class="table table-hover table-striped mb-0">
+                <thead class="table-dark">
+                    <tr><th>Número</th><th>Proveedor</th><th>Fecha Emisión</th><th>Entrega Esperada</th><th>Total</th><th>Estado</th><th>Acciones</th></tr>
+                </thead>
+                <tbody>
+                    {% for o in ordenes %}
+                    <tr>
+                        <td><span class="badge bg-secondary">{{ o.numero }}</span></td>
+                        <td>{{ o.proveedor.razon_social }}</td>
+                        <td>{{ o.fecha_emision.strftime('%d/%m/%Y') }}</td>
+                        <td>{{ o.fecha_entrega_esperada.strftime('%d/%m/%Y') if o.fecha_entrega_esperada else '-' }}</td>
+                        <td>{{ '%.2f'|format(o.total) }}</td>
+                        <td>
+                            {% set colores = {'borrador':'secondary','aprobada':'primary','recibida':'success','cancelada':'danger'} %}
+                            <span class="badge bg-{{ colores.get(o.estado,'secondary') }}">{{ o.estado|title }}</span>
+                        </td>
+                        <td>
+                            <a href="{{ url_for('detalle_orden_compra', id=o.id) }}" class="btn btn-sm btn-outline-info"><i class="fas fa-eye"></i></a>
+                            {% if o.estado == 'borrador' %}
+                            <form method="POST" action="{{ url_for('aprobar_orden_compra', id=o.id) }}" class="d-inline">
+                                <button class="btn btn-sm btn-success" onclick="return confirm('¿Aprobar esta orden?')"><i class="fas fa-check"></i></button>
+                            </form>
+                            <form method="POST" action="{{ url_for('cancelar_orden_compra', id=o.id) }}" class="d-inline">
+                                <button class="btn btn-sm btn-danger" onclick="return confirm('¿Cancelar esta orden?')"><i class="fas fa-times"></i></button>
+                            </form>
+                            {% endif %}
+                        </td>
+                    </tr>
+                    {% else %}
+                    <tr><td colspan="7" class="text-center text-muted py-4">No hay órdenes de compra</td></tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div>
+
+<!-- Modal Nueva Orden -->
+<div class="modal fade" id="modalNuevaOrden" tabindex="-1">
+    <div class="modal-dialog modal-xl">
+        <div class="modal-content">
+            <div class="modal-header bg-primary text-white">
+                <h5 class="modal-title"><i class="fas fa-plus mr-2"></i>Nueva Orden de Compra</h5>
+                <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+            </div>
+            <form method="POST">
+                <div class="modal-body">
+                    <div class="row g-3 mb-3">
+                        <div class="col-md-6">
+                            <label class="form-label fw-semibold">Proveedor *</label>
+                            <select name="proveedor_id" class="form-select" required>
+                                <option value="">-- Seleccionar --</option>
+                                {% for p in proveedores %}<option value="{{ p.id }}">{{ p.razon_social }}</option>{% endfor %}
+                            </select>
+                        </div>
+                        <div class="col-md-4">
+                            <label class="form-label fw-semibold">Fecha Entrega Esperada</label>
+                            <input type="date" name="fecha_entrega_esperada" class="form-control">
+                        </div>
+                        <div class="col-12">
+                            <label class="form-label fw-semibold">Observaciones</label>
+                            <textarea name="observaciones" class="form-control" rows="2"></textarea>
+                        </div>
+                    </div>
+                    <h6 class="fw-bold text-primary mb-2">Ítems de la Orden</h6>
+                    <div class="table-responsive">
+                        <table class="table table-bordered" id="tablaItems">
+                            <thead class="table-light">
+                                <tr><th>Descripción</th><th>Medicamento</th><th>Insumo</th><th>Cantidad</th><th>Precio Unit.</th><th>Subtotal</th><th></th></tr>
+                            </thead>
+                            <tbody id="itemsBody">
+                                <tr class="item-row">
+                                    <td><input type="text" name="descripcion[]" class="form-control form-control-sm" placeholder="Descripción"></td>
+                                    <td><select name="medicamento_id[]" class="form-select form-select-sm"><option value="">-</option>{% for m in medicamentos %}<option value="{{ m.id }}">{{ m.nombre }}</option>{% endfor %}</select></td>
+                                    <td><select name="insumo_id[]" class="form-select form-select-sm"><option value="">-</option>{% for i in insumos %}<option value="{{ i.id }}">{{ i.nombre }}</option>{% endfor %}</select></td>
+                                    <td><input type="number" name="cantidad[]" class="form-control form-control-sm calc-qty" min="0.01" step="0.01" value="1"></td>
+                                    <td><input type="number" name="precio_unitario[]" class="form-control form-control-sm calc-price" min="0" step="0.01" value="0"></td>
+                                    <td><input type="text" class="form-control form-control-sm subtotal-cell" readonly value="0.00"></td>
+                                    <td><button type="button" class="btn btn-sm btn-danger btn-remove"><i class="fas fa-trash"></i></button></td>
+                                </tr>
+                            </tbody>
+                        </table>
+                    </div>
+                    <button type="button" class="btn btn-sm btn-success" id="btnAddItem"><i class="fas fa-plus mr-1"></i>Añadir ítem</button>
+                    <div class="text-end mt-2"><strong>Total estimado: <span id="totalGeneral">0.00</span> + IVA 16%</strong></div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancelar</button>
+                    <button type="submit" class="btn btn-primary"><i class="fas fa-save mr-2"></i>Crear Orden</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+{% endblock %}
+{% block scripts %}
+<script>
+function calcularFila(row) {
+    const qty = parseFloat(row.querySelector('.calc-qty').value) || 0;
+    const price = parseFloat(row.querySelector('.calc-price').value) || 0;
+    const sub = (qty * price).toFixed(2);
+    row.querySelector('.subtotal-cell').value = sub;
+    recalcTotal();
+}
+function recalcTotal() {
+    let total = 0;
+    document.querySelectorAll('.subtotal-cell').forEach(c => total += parseFloat(c.value) || 0);
+    document.getElementById('totalGeneral').textContent = total.toFixed(2);
+}
+document.getElementById('itemsBody').addEventListener('input', e => {
+    const row = e.target.closest('.item-row');
+    if (row) calcularFila(row);
+});
+document.getElementById('itemsBody').addEventListener('click', e => {
+    if (e.target.closest('.btn-remove')) {
+        const rows = document.querySelectorAll('.item-row');
+        if (rows.length > 1) { e.target.closest('.item-row').remove(); recalcTotal(); }
+    }
+});
+document.getElementById('btnAddItem').addEventListener('click', () => {
+    const clone = document.querySelector('.item-row').cloneNode(true);
+    clone.querySelectorAll('input').forEach(i => { if (i.type !== 'button') i.value = i.name.includes('cantidad') ? '1' : (i.name.includes('precio') ? '0' : ''); });
+    clone.querySelectorAll('select').forEach(s => s.selectedIndex = 0);
+    document.getElementById('itemsBody').appendChild(clone);
+});
+</script>
+{% endblock %}

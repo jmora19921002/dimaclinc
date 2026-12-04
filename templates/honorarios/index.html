@@ -1,0 +1,144 @@
+{% extends "base.html" %}
+
+{% block title %}Honorarios Médicos - Sistema Médico{% endblock %}
+
+{% block content %}
+<div class="container-fluid">
+    <div class="d-flex justify-content-between flex-wrap flex-md-nowrap align-items-center pt-3 pb-2 mb-3 border-bottom">
+        <h1 class="h2">
+            <i class="fas fa-dollar-sign me-2"></i>Honorarios Médicos
+        </h1>
+        <div class="btn-toolbar mb-2 mb-md-0">
+            <a href="{{ url_for('nuevo_honorario', medico_id=medico_filtro.id if medico_filtro else None) }}" class="btn btn-primary">
+                <i class="fas fa-plus me-2"></i>Nuevo Honorario
+            </a>
+        </div>
+    </div>
+
+    <!-- Filtro por médico -->
+    <div class="card mb-4">
+        <div class="card-body">
+            <form method="GET" class="row align-items-end">
+                <div class="col-md-4">
+                    <label for="medico_id" class="form-label">Filtrar por Médico</label>
+                    <select class="form-select" id="medico_id" name="medico_id" onchange="this.form.submit()">
+                        <option value="">Todos los médicos</option>
+                        {% for medico in medicos %}
+                        <option value="{{ medico.id }}" {% if medico_filtro and medico_filtro.id == medico.id %}selected{% endif %}>
+                            {{ medico.nombre }} {{ medico.apellido }} - {{ medico.especialidad }}
+                        </option>
+                        {% endfor %}
+                    </select>
+                </div>
+                <div class="col-md-3">
+                    <a href="{{ url_for('honorarios') }}" class="btn btn-outline-secondary">
+                        <i class="fas fa-times me-2"></i>Limpiar Filtro
+                    </a>
+                </div>
+            </form>
+            {% if medico_filtro %}
+            <div class="alert alert-info mt-3 mb-0 py-2">
+                <i class="fas fa-user-md me-2"></i>
+                Mostrando honorarios de <strong>{{ medico_filtro.nombre }} {{ medico_filtro.apellido }}</strong>
+                ({{ medico_filtro.especialidad }})
+            </div>
+            {% endif %}
+        </div>
+    </div>
+
+    <!-- Tabla de honorarios -->
+    <div class="card">
+        <div class="card-header">
+            <h5 class="card-title mb-0">
+                <i class="fas fa-list me-2"></i>Lista de Honorarios
+            </h5>
+        </div>
+        <div class="card-body">
+            <div class="table-responsive">
+                <table class="table table-striped table-hover" id="honorariosTable">
+                    <thead class="table-dark">
+                        <tr>
+                            <th>Médico</th>
+                            <th>Tipo de Cálculo</th>
+                            <th>Valor Global</th>
+                            <th>Descripción</th>
+                            <th>Estado</th>
+                            <th>Acciones</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for honorario in honorarios %}
+                        <tr>
+                            <td>{{ honorario.medico.nombre }} {{ honorario.medico.apellido }}</td>
+                            <td>
+                                {% if honorario.tipo == 'porcentaje' %}
+                                <span class="badge bg-primary"><i class="fas fa-percent me-1"></i>Porcentaje Global</span>
+                                {% else %}
+                                <span class="badge bg-success"><i class="fas fa-money-bill me-1"></i>Monto Fijo Global</span>
+                                {% endif %}
+                            </td>
+                            <td>
+                                {% if honorario.tipo == 'porcentaje' %}
+                                <strong>{{ honorario.valor|round(2) }}%</strong>
+                                {% else %}
+                                <strong>${{ honorario.valor|round(2) }}</strong>
+                                {% endif %}
+                            </td>
+                            <td>{{ honorario.descripcion or 'N/A' }}</td>
+                            <td>
+                                <span class="badge bg-{{ 'success' if honorario.activo else 'secondary' }}">
+                                    {{ 'Activo' if honorario.activo else 'Inactivo' }}
+                                </span>
+                            </td>
+                            <td>
+                                <div class="btn-group" role="group">
+                                    <a href="{{ url_for('editar_honorario', id=honorario.id) }}" class="btn btn-sm btn-outline-warning" title="Editar">
+                                        <i class="fas fa-edit"></i>
+                                    </a>
+                                    <form method="POST" action="{{ url_for('eliminar_honorario', id=honorario.id) }}"
+                                          onsubmit="return confirm('¿Está seguro de que desea eliminar este esquema de honorarios?');">
+                                        <button type="submit" class="btn btn-sm btn-outline-danger" title="Eliminar">
+                                            <i class="fas fa-trash"></i>
+                                        </button>
+                                    </form>
+                                </div>
+                            </td>
+                        </tr>
+                        {% else %}
+                        <tr>
+                            <td colspan="6" class="text-center text-muted">
+                                <i class="fas fa-inbox fa-2x mb-2"></i><br>
+                                No hay esquemas de honorarios registrados{% if medico_filtro %} para este médico{% endif %}
+                            </td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script>
+// Búsqueda en tiempo real
+document.getElementById('searchInput')?.addEventListener('keyup', function() {
+    const searchTerm = this.value.toLowerCase();
+    const table = document.getElementById('honorariosTable');
+    const rows = table.getElementsByTagName('tbody')[0].getElementsByTagName('tr');
+    
+    for (let row of rows) {
+        const cells = row.getElementsByTagName('td');
+        let found = false;
+        
+        for (let cell of cells) {
+            if (cell.textContent.toLowerCase().includes(searchTerm)) {
+                found = true;
+                break;
+            }
+        }
+        
+        row.style.display = found ? '' : 'none';
+    }
+});
+</script>
+{% endblock %}

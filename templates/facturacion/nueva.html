@@ -1,0 +1,279 @@
+{% extends 'base.html' %}
+{% block title %}Nueva Factura — Medisoft{% endblock %}
+
+{% block content %}
+<div class="container-fluid px-4 py-3">
+
+  <div class="d-flex justify-content-between align-items-center mb-4">
+    <div>
+      <nav aria-label="breadcrumb">
+        <ol class="breadcrumb mb-1">
+          <li class="breadcrumb-item"><a href="{{ url_for('facturacion') }}" style="color:#667eea;">Facturación</a></li>
+          <li class="breadcrumb-item active">Nueva Factura</li>
+        </ol>
+      </nav>
+      <h1 class="h3 fw-bold mb-0" style="color:#667eea;">
+        <i class="fas fa-plus-circle me-2"></i>Nueva Factura
+      </h1>
+    </div>
+  </div>
+
+  <form method="POST" action="{{ url_for('nueva_factura') }}" id="facturaForm">
+    <div class="row g-4">
+
+      <!-- Columna izquierda: datos generales -->
+      <div class="col-lg-8">
+
+        <!-- Datos del encabezado -->
+        <div class="card border-0 shadow-sm mb-4" style="border-radius:12px;">
+          <div class="card-header" style="background:linear-gradient(135deg,#667eea,#764ba2);color:white;border-radius:12px 12px 0 0;">
+            <h6 class="mb-0"><i class="fas fa-user me-2"></i>Datos del Paciente</h6>
+          </div>
+          <div class="card-body">
+            <div class="row g-3">
+              <div class="col-md-6">
+                <label class="form-label fw-semibold">Paciente *</label>
+                <select name="paciente_id" class="form-select" required id="selectPaciente">
+                  <option value="">— Seleccionar paciente —</option>
+                  {% for p in pacientes %}
+                  <option value="{{ p.id }}">{{ p.apellido }}, {{ p.nombre }} ({{ p.dni }})</option>
+                  {% endfor %}
+                </select>
+              </div>
+              <div class="col-md-6">
+                <label class="form-label fw-semibold">Médico</label>
+                <select name="medico_id" class="form-select">
+                  <option value="">— Opcional —</option>
+                  {% for m in medicos %}
+                  <option value="{{ m.id }}">Dr. {{ m.apellido }}, {{ m.nombre }}</option>
+                  {% endfor %}
+                </select>
+              </div>
+              <div class="col-md-6">
+                <label class="form-label fw-semibold">Fecha Vencimiento</label>
+                <input type="date" name="fecha_vencimiento" class="form-control">
+              </div>
+              <div class="col-md-6">
+                <label class="form-label fw-semibold">Estado</label>
+                <select name="estado" class="form-select">
+                  <option value="emitida">Emitida</option>
+                  <option value="borrador">Borrador</option>
+                </select>
+              </div>
+              <div class="col-12">
+                <label class="form-label fw-semibold">Observaciones</label>
+                <textarea name="observaciones" class="form-control" rows="2" placeholder="Notas adicionales..."></textarea>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Tabla de ítems dinámica -->
+        <div class="card border-0 shadow-sm" style="border-radius:12px;">
+          <div class="card-header bg-light d-flex justify-content-between align-items-center" style="border-radius:12px 12px 0 0;">
+            <h6 class="mb-0 fw-bold"><i class="fas fa-list me-2"></i>Detalle de Servicios</h6>
+            <button type="button" class="btn btn-sm btn-primary" onclick="agregarFila()">
+              <i class="fas fa-plus me-1"></i>Agregar Fila
+            </button>
+          </div>
+          <div class="card-body p-0">
+            <div class="table-responsive">
+              <table class="table mb-0 align-middle" id="tablaItems">
+                <thead class="table-light">
+                  <tr>
+                    <th class="px-3" style="min-width:200px;">Descripción</th>
+                    <th style="width:120px;">Catálogo</th>
+                    <th style="width:80px;" class="text-center">Cant.</th>
+                    <th style="width:120px;" class="text-end">P. Unit.</th>
+                    <th style="width:120px;" class="text-end">Subtotal</th>
+                    <th style="width:50px;"></th>
+                  </tr>
+                </thead>
+                <tbody id="filasItems">
+                  <!-- Primera fila (obligatoria) -->
+                  <tr class="fila-item">
+                    <td class="px-3">
+                      <input type="text" name="descripcion[]" class="form-control form-control-sm"
+                             placeholder="Descripción del servicio" required>
+                    </td>
+                    <td>
+                      <select class="form-select form-select-sm select-servicio" name="servicio_id[]"
+                              onchange="cargarPrecioServicio(this)">
+                        <option value="">Seleccionar...</option>
+                        {% for s in servicios %}
+                        <option value="{{ s.id }}" data-precio="{{ s.precio }}">{{ s.nombre }}</option>
+                        {% endfor %}
+                      </select>
+                    </td>
+                    <td>
+                      <input type="number" name="cantidad[]" class="form-control form-control-sm text-center input-cant"
+                             value="1" min="0.01" step="0.01" onchange="calcularFila(this)">
+                    </td>
+                    <td>
+                      <input type="number" name="precio_unitario[]" class="form-control form-control-sm text-end input-precio"
+                             value="0" min="0" step="0.01" onchange="calcularFila(this)">
+                    </td>
+                    <td class="text-end pe-2">
+                      <span class="subtotal-fila fw-semibold">0.00</span>
+                    </td>
+                    <td class="text-center">
+                      <button type="button" class="btn btn-sm btn-outline-danger" onclick="eliminarFila(this)" disabled>
+                        <i class="fas fa-times"></i>
+                      </button>
+                    </td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Columna derecha: totales -->
+      <div class="col-lg-4">
+        <div class="card border-0 shadow-sm" style="border-radius:12px; position:sticky; top:20px;">
+          <div class="card-header" style="background:linear-gradient(135deg,#667eea,#764ba2);color:white;border-radius:12px 12px 0 0;">
+            <h6 class="mb-0"><i class="fas fa-calculator me-2"></i>Resumen</h6>
+          </div>
+          <div class="card-body">
+            <div class="mb-3">
+              <label class="form-label fw-semibold">Descuento (monto fijo)</label>
+              <div class="input-group">
+                <span class="input-group-text">Bs</span>
+                <input type="number" name="descuento" id="descuento" class="form-control"
+                       value="0" min="0" step="0.01" onchange="actualizarTotales()">
+              </div>
+            </div>
+            <div class="mb-3">
+              <label class="form-label fw-semibold">IVA (%)</label>
+              <div class="input-group">
+                <input type="number" name="impuesto" id="impuesto" class="form-control"
+                       value="16" min="0" max="100" step="0.01" onchange="actualizarTotales()">
+                <span class="input-group-text">%</span>
+              </div>
+            </div>
+            <hr>
+            <div class="d-flex justify-content-between mb-2">
+              <span class="text-muted">Subtotal:</span>
+              <span id="resumen-subtotal" class="fw-semibold">0.00</span>
+            </div>
+            <div class="d-flex justify-content-between mb-2" id="row-descuento" style="display:none!important;">
+              <span class="text-muted text-success">Descuento:</span>
+              <span id="resumen-descuento" class="fw-semibold text-success">- 0.00</span>
+            </div>
+            <div class="d-flex justify-content-between mb-2">
+              <span class="text-muted">IVA:</span>
+              <span id="resumen-iva">0.00</span>
+            </div>
+            <div class="d-flex justify-content-between mb-3 fs-5 border-top pt-2">
+              <span class="fw-bold" style="color:#667eea;">TOTAL:</span>
+              <span id="resumen-total" class="fw-bold" style="color:#667eea;">0.00</span>
+            </div>
+            {% if tasa_bcv %}
+            <div class="alert alert-light border py-2 px-3 mb-3 small">
+              <i class="fas fa-dollar-sign text-success me-1"></i>
+              Tasa BCV vigente: <strong>{{ '{:,.4f}'.format(tasa_bcv.tasa) }} Bs/USD</strong>
+              <div class="text-muted">Total del documento en Bs: <strong id="resumen-total-bs"></strong> Bs</div>
+            </div>
+            {% else %}
+            <div class="alert alert-warning py-2 px-3 small mb-3">
+              <i class="fas fa-exclamation-triangle me-1"></i>Sin tasa BCV registrada.
+              <a href="{{ url_for('fiscal.tasas_cambio') }}">Registrar tasa</a>
+            </div>
+            {% endif %}
+            {% if serie_info %}
+            <div class="small text-muted mb-3">
+              <i class="fas fa-barcode me-1"></i>Serie asignada: <strong>{{ serie_info.prefijo_serie }}</strong>
+              (próx. {{ serie_info.prefijo_serie }}-{{ '%05d' | format(serie_info.numero_actual) }})
+            </div>
+            {% endif %}
+            <button type="submit" class="btn btn-primary w-100 py-2">
+              <i class="fas fa-save me-2"></i>Guardar Factura
+            </button>
+            <a href="{{ url_for('facturacion') }}" class="btn btn-outline-secondary w-100 mt-2">
+              Cancelar
+            </a>
+          </div>
+        </div>
+      </div>
+
+    </div>
+  </form>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+// Template de fila
+const serviciosData = {
+  {% for s in servicios %}
+  {{ s.id }}: { nombre: '{{ s.nombre|e }}', precio: {{ s.precio }} }{% if not loop.last %},{% endif %}
+  {% endfor %}
+};
+
+function agregarFila() {
+  const tbody = document.getElementById('filasItems');
+  const template = tbody.querySelector('.fila-item');
+  const nueva = template.cloneNode(true);
+  // Limpiar valores de la nueva fila
+  nueva.querySelectorAll('input').forEach(inp => {
+    if (inp.classList.contains('input-cant')) inp.value = 1;
+    else if (inp.classList.contains('input-precio')) inp.value = 0;
+    else inp.value = '';
+  });
+  nueva.querySelector('.select-servicio').value = '';
+  nueva.querySelector('.subtotal-fila').textContent = '0.00';
+  nueva.querySelector('button').disabled = false;
+  nueva.querySelectorAll('input').forEach(inp => {
+    inp.required = false;
+  });
+  tbody.appendChild(nueva);
+}
+
+function eliminarFila(btn) {
+  const fila = btn.closest('.fila-item');
+  fila.remove();
+  actualizarTotales();
+}
+
+function cargarPrecioServicio(sel) {
+  const fila = sel.closest('.fila-item');
+  const id = parseInt(sel.value);
+  if (id && serviciosData[id]) {
+    fila.querySelector('.form-control:first-child, input[name="descripcion[]"]').value = serviciosData[id].nombre;
+    fila.querySelector('.input-precio').value = serviciosData[id].precio.toFixed(2);
+  }
+  calcularFila(sel);
+}
+
+function calcularFila(el) {
+  const fila = el.closest('.fila-item');
+  const cant = parseFloat(fila.querySelector('.input-cant').value) || 0;
+  const precio = parseFloat(fila.querySelector('.input-precio').value) || 0;
+  const sub = cant * precio;
+  fila.querySelector('.subtotal-fila').textContent = sub.toFixed(2);
+  actualizarTotales();
+}
+
+function actualizarTotales() {
+  let subtotal = 0;
+  document.querySelectorAll('.fila-item').forEach(fila => {
+    const cant = parseFloat(fila.querySelector('.input-cant').value) || 0;
+    const precio = parseFloat(fila.querySelector('.input-precio').value) || 0;
+    subtotal += cant * precio;
+  });
+  const descuento = parseFloat(document.getElementById('descuento').value) || 0;
+  const pct_iva = parseFloat(document.getElementById('impuesto').value) || 0;
+  const iva = (subtotal - descuento) * (pct_iva / 100);
+  const total = subtotal - descuento + iva;
+
+  document.getElementById('resumen-subtotal').textContent = subtotal.toFixed(2);
+  document.getElementById('resumen-descuento').textContent = '- ' + descuento.toFixed(2);
+  document.getElementById('resumen-iva').textContent = iva.toFixed(2);
+  document.getElementById('resumen-total').textContent = total.toFixed(2);
+  document.getElementById('row-descuento').style.display = descuento > 0 ? 'flex' : 'none';
+  var bsEl = document.getElementById('resumen-total-bs');
+  if (bsEl) bsEl.textContent = (total * {{ (tasa_bcv.tasa | float) if tasa_bcv else 0 }}).toFixed(2);
+}
+</script>
+{% endblock %}

@@ -1,0 +1,119 @@
+{% extends "base.html" %}
+
+{% block title %}Generar Pago de Honorario - Nómina{% endblock %}
+
+{% block content %}
+<div class="container-fluid">
+    <div class="d-flex justify-content-between flex-wrap flex-md-nowrap align-items-center pt-3 pb-2 mb-3 border-bottom">
+        <h1 class="h2">
+            <i class="fas fa-hand-holding-usd me-2"></i>Generar Pago de Honorario
+        </h1>
+        <div class="btn-toolbar mb-2 mb-md-0">
+            <a href="{{ url_for('pagos_honorarios') }}" class="btn btn-outline-secondary">
+                <i class="fas fa-arrow-left me-2"></i>Volver
+            </a>
+        </div>
+    </div>
+
+    <div class="row">
+        <div class="col-lg-8">
+            <div class="card mb-4">
+                <div class="card-header">
+                    <h5 class="card-title mb-0">
+                        <i class="fas fa-file-invoice me-2"></i>Detalles de la Factura
+                    </h5>
+                </div>
+                <div class="card-body">
+                    <div class="row">
+                        <div class="col-md-6">
+                            <p><strong>N° Factura:</strong> {{ factura.numero_factura }}</p>
+                            <p><strong>Fecha:</strong> {{ factura.fecha_emision.strftime('%d/%m/%Y') }}</p>
+                            <p><strong>Paciente:</strong> {{ factura.paciente.nombre }} {{ factura.paciente.apellido }}</p>
+                        </div>
+                        <div class="col-md-6">
+                            <p><strong>Médico:</strong> {{ medico.nombre }} {{ medico.apellido }}</p>
+                            <p><strong>Total Factura:</strong> <span class="text-primary fw-bold">${{ factura.total|round(2) }}</span></p>
+                            <p><strong>Estado:</strong> 
+                                <span class="badge bg-{{ 'success' if factura.estado == 'pagada' else 'warning' }}">
+                                    {{ factura.estado|capitalize }}
+                                </span>
+                            </p>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="card">
+                <div class="card-header">
+                    <h5 class="card-title mb-0">
+                        <i class="fas fa-money-check-alt me-2"></i>Generar Pago
+                    </h5>
+                </div>
+                <div class="card-body">
+                    <form method="POST">
+                        <div class="mb-3">
+                            <label for="monto_pago" class="form-label">Monto a Pagar ($) *</label>
+                            <div class="input-group">
+                                <span class="input-group-text">$</span>
+                                <input type="number" class="form-control" id="monto_pago" name="monto_pago" 
+                                       step="0.01" min="0.01" required placeholder="0.00">
+                            </div>
+                            <div class="form-text">
+                                Total de la factura: <strong>${{ factura.total|round(2) }}</strong>
+                            </div>
+                        </div>
+
+                        <div class="mb-3">
+                            <label for="metodo_pago" class="form-label">Método de Pago *</label>
+                            <select class="form-select" id="metodo_pago" name="metodo_pago" required>
+                                <option value="">Seleccione método...</option>
+                                <option value="efectivo">Efectivo</option>
+                                <option value="transferencia">Transferencia Bancaria</option>
+                                <option value="cheque">Cheque</option>
+                                <option value="deposito">Depósito</option>
+                            </select>
+                        </div>
+
+                        <div class="mb-3">
+                            <label for="observaciones" class="form-label">Observaciones</label>
+                            <textarea class="form-control" id="observaciones" name="observaciones" rows="3"
+                                      placeholder="Notas adicionales sobre el pago"></textarea>
+                        </div>
+
+                        <div class="d-flex justify-content-end gap-2">
+                            <a href="{{ url_for('pagos_honorarios') }}" class="btn btn-outline-danger">
+                                <i class="fas fa-times me-2"></i>Cancelar
+                            </a>
+                            <button type="submit" class="btn btn-success">
+                                <i class="fas fa-save me-2"></i>Registrar Pago
+                            </button>
+                        </div>
+                    </form>
+                </div>
+            </div>
+        </div>
+
+        <div class="col-lg-4">
+            <div class="card bg-info text-white">
+                <div class="card-header">
+                    <h5 class="card-title mb-0">
+                        <i class="fas fa-info-circle me-2"></i>Información
+                    </h5>
+                </div>
+                <div class="card-body">
+                    <p>Este pago se registrará en el sistema como:</p>
+                    <ul>
+                        <li>Pago de honorario médico</li>
+                        <li>Vinculado a la factura #{{ factura.numero_factura }}</li>
+                        <li>Asignado al médico {{ medico.nombre }} {{ medico.apellido }}</li>
+                    </ul>
+                    <hr>
+                    <p class="mb-0">
+                        <small>El pago se guardará con la fecha actual y estará disponible en los reportes de nómina.</small>
+                    </p>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}

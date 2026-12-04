@@ -1,0 +1,190 @@
+{% extends 'base.html' %}
+{% block title %}Inventario Farmacia — Medisoft{% endblock %}
+{% block content %}
+<div class="container-fluid px-4 py-3">
+
+  <div class="d-flex justify-content-between align-items-center mb-4">
+    <div>
+      <nav aria-label="breadcrumb"><ol class="breadcrumb mb-1">
+        <li class="breadcrumb-item"><a href="{{ url_for('farmacia') }}" style="color:#667eea;">Farmacia</a></li>
+        <li class="breadcrumb-item active">Inventario</li>
+      </ol></nav>
+      <h1 class="h3 fw-bold mb-0" style="color:#667eea;"><i class="fas fa-boxes me-2"></i>Inventario de Medicamentos</h1>
+    </div>
+    <a href="{{ url_for('farmacia_nuevo_medicamento') }}" class="btn btn-primary">
+      <i class="fas fa-plus me-2"></i>Nuevo Medicamento
+    </a>
+  </div>
+
+  <!-- Filtros -->
+  <div class="card border-0 shadow-sm mb-3" style="border-radius:12px;">
+    <div class="card-body py-3">
+      <form method="GET" class="row g-2 align-items-end">
+        <div class="col-md-4">
+          <div class="input-group input-group-sm">
+            <span class="input-group-text"><i class="fas fa-search"></i></span>
+            <input type="text" name="q" value="{{ q }}" class="form-control" placeholder="Nombre, código, principio activo...">
+          </div>
+        </div>
+        <div class="col-md-3">
+          <select name="categoria" class="form-select form-select-sm">
+            <option value="">— Todas las categorías —</option>
+            {% for cat in categorias %}
+            <option value="{{ cat }}" {% if categoria==cat %}selected{% endif %}>{{ cat }}</option>
+            {% endfor %}
+          </select>
+        </div>
+        <div class="col-md-2">
+          <select name="estado" class="form-select form-select-sm">
+            <option value="">— Todos los estados —</option>
+            <option value="sin_stock" {% if estado=='sin_stock' %}selected{% endif %}>Sin Stock</option>
+            <option value="critico" {% if estado=='critico' %}selected{% endif %}>Stock Crítico</option>
+            <option value="bajo" {% if estado=='bajo' %}selected{% endif %}>Stock Bajo</option>
+            <option value="vencido" {% if estado=='vencido' %}selected{% endif %}>Vencidos</option>
+          </select>
+        </div>
+        <div class="col-md-1"><button type="submit" class="btn btn-primary btn-sm w-100"><i class="fas fa-filter"></i></button></div>
+        <div class="col-md-1"><a href="{{ url_for('farmacia_inventario') }}" class="btn btn-outline-secondary btn-sm w-100"><i class="fas fa-times"></i></a></div>
+        <div class="col-md-1">
+          <a href="{{ url_for('farmacia_nuevo_despacho') }}" class="btn btn-success btn-sm w-100" title="Despacho">
+            <i class="fas fa-hand-holding-medical"></i>
+          </a>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Tabla -->
+  <div class="card border-0 shadow-sm" style="border-radius:12px;">
+    <div class="card-body p-0">
+      {% if medicamentos %}
+      <div class="table-responsive">
+        <table class="table table-hover align-middle mb-0">
+          <thead style="background:linear-gradient(135deg,#667eea,#764ba2); color:white;">
+            <tr>
+              <th class="px-3 py-3">Código</th>
+              <th>Nombre / P. Activo</th>
+              <th>Categoría</th>
+              <th>Presentación</th>
+              <th class="text-center">Stock</th>
+              <th class="text-center">Mín.</th>
+              <th class="text-end">Precio</th>
+              <th class="text-center">Vencimiento</th>
+              <th class="text-center">Acciones</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for m in medicamentos %}
+            {% set dias = m.dias_para_vencer %}
+            <tr class="{% if m.stock <= 0 %}table-danger{% elif m.esta_bajo_stock %}table-warning{% elif dias is not none and dias < 0 %}table-danger{% endif %}">
+              <td class="px-3"><span class="badge bg-secondary">{{ m.codigo }}</span></td>
+              <td>
+                <span class="fw-semibold">{{ m.nombre }}</span>
+                {% if m.principio_activo %}<br><small class="text-muted">{{ m.principio_activo }}</small>{% endif %}
+              </td>
+              <td><small>{{ m.categoria or '—' }}</small></td>
+              <td><small>{{ m.presentacion or '—' }}</small></td>
+              <td class="text-center">
+                {% if m.stock <= 0 %}
+                  <span class="badge bg-danger">0</span>
+                {% elif m.stock <= m.stock_minimo %}
+                  <span class="badge bg-warning text-dark">{{ m.stock }}</span>
+                {% elif m.stock <= m.stock_minimo * 2 %}
+                  <span class="badge bg-info">{{ m.stock }}</span>
+                {% else %}
+                  <span class="badge bg-success">{{ m.stock }}</span>
+                {% endif %}
+              </td>
+              <td class="text-center text-muted">{{ m.stock_minimo }}</td>
+              <td class="text-end">{{ '{:,.2f}'.format(m.precio_unitario) }}</td>
+              <td class="text-center">
+                {% if m.fecha_vencimiento %}
+                  {% if dias < 0 %}
+                    <span class="badge bg-danger">Vencido</span>
+                  {% elif dias <= 30 %}
+                    <span class="badge bg-warning text-dark">{{ m.fecha_vencimiento.strftime('%d/%m/%Y') }}</span>
+                  {% else %}
+                    <span class="badge bg-success">{{ m.fecha_vencimiento.strftime('%d/%m/%Y') }}</span>
+                  {% endif %}
+                {% else %}
+                  <span class="text-muted small">—</span>
+                {% endif %}
+              </td>
+              <td class="text-center">
+                <div class="btn-group btn-group-sm">
+                  <a href="{{ url_for('farmacia_editar_medicamento', id=m.id) }}" class="btn btn-outline-primary" title="Editar"><i class="fas fa-edit"></i></a>
+                  <a href="{{ url_for('farmacia_movimientos', id=m.id) }}" class="btn btn-outline-info" title="Movimientos"><i class="fas fa-history"></i></a>
+                  <button class="btn btn-outline-success" title="Ajuste de Stock"
+                          onclick="abrirAjuste({{ m.id }}, '{{ m.nombre }}', {{ m.stock }})" data-bs-toggle="modal" data-bs-target="#modalAjuste">
+                    <i class="fas fa-sliders-h"></i>
+                  </button>
+                </div>
+              </td>
+            </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+      {% else %}
+      <div class="text-center py-5">
+        <i class="fas fa-boxes fa-3x text-muted mb-3"></i>
+        <h5 class="text-muted">No se encontraron medicamentos</h5>
+        <a href="{{ url_for('farmacia_nuevo_medicamento') }}" class="btn btn-primary mt-2">
+          <i class="fas fa-plus me-2"></i>Registrar Medicamento
+        </a>
+      </div>
+      {% endif %}
+    </div>
+  </div>
+</div>
+
+<!-- Modal Ajuste de Stock -->
+<div class="modal fade" id="modalAjuste" tabindex="-1">
+  <div class="modal-dialog">
+    <div class="modal-content" style="border-radius:14px; border:none;">
+      <div class="modal-header" style="background:linear-gradient(135deg,#667eea,#764ba2); color:white; border-radius:14px 14px 0 0;">
+        <h5 class="modal-title"><i class="fas fa-sliders-h me-2"></i>Ajuste de Stock</h5>
+        <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+      </div>
+      <form id="formAjuste" method="POST">
+        <div class="modal-body">
+          <p class="text-muted">Medicamento: <strong id="ajuste-nombre"></strong></p>
+          <div class="alert alert-info py-2 small mb-3">
+            Stock actual: <strong id="ajuste-stock"></strong> unidades
+          </div>
+          <div class="mb-3">
+            <label class="form-label fw-semibold">Tipo de Movimiento</label>
+            <select name="tipo" class="form-select" required>
+              <option value="entrada">Entrada (Compra / Devolución)</option>
+              <option value="salida">Salida (Baja / Pérdida)</option>
+              <option value="ajuste">Ajuste Manual</option>
+            </select>
+          </div>
+          <div class="mb-3">
+            <label class="form-label fw-semibold">Cantidad *</label>
+            <input type="number" name="cantidad" class="form-control" min="1" required placeholder="Ej: 50">
+          </div>
+          <div class="mb-2">
+            <label class="form-label fw-semibold">Motivo</label>
+            <input type="text" name="motivo" class="form-control" placeholder="Ej: Compra a proveedor, corrección de inventario...">
+          </div>
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Cancelar</button>
+          <button type="submit" class="btn btn-primary"><i class="fas fa-save me-2"></i>Registrar Movimiento</button>
+        </div>
+      </form>
+    </div>
+  </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+function abrirAjuste(id, nombre, stock) {
+  document.getElementById('ajuste-nombre').textContent = nombre;
+  document.getElementById('ajuste-stock').textContent = stock;
+  document.getElementById('formAjuste').action = `/farmacia/inventario/${id}/ajuste`;
+}
+</script>
+{% endblock %}

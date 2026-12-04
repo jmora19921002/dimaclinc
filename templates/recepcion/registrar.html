@@ -1,0 +1,59 @@
+{% extends "base.html" %}
+
+{% block title %}Registrar Llegada{% endblock %}
+
+{% block content %}
+<div class="container-fluid mt-4">
+    <h2 class="mb-4"><i class="fas fa-user-plus"></i> Registrar Llegada de Paciente</h2>
+
+    <div class="card shadow-sm">
+        <div class="card-body">
+            <form method="POST">
+                <div class="row">
+                    <div class="col-md-6 mb-3">
+                        <label class="form-label">Paciente *</label>
+                        <select name="paciente_id" class="form-select" required>
+                            <option value="">Seleccionar paciente...</option>
+                            {% for p in pacientes %}
+                            <option value="{{ p.id }}">{{ p.nombre }} {{ p.apellido }} ({{ p.dni }})</option>
+                            {% endfor %}
+                        </select>
+                    </div>
+                    <div class="col-md-6 mb-3">
+                        <label class="form-label">Médico Asignado</label>
+                        <select name="medico_id" class="form-select">
+                            <option value="">Sin asignar...</option>
+                            {% for m in medicos %}
+                            <option value="{{ m.id }}">{{ m.nombre }} {{ m.apellido }} - {{ m.especialidad }}</option>
+                            {% endfor %}
+                        </select>
+                    </div>
+                    <div class="col-md-6 mb-3">
+                        <label class="form-label">Prioridad</label>
+                        <select name="prioridad" class="form-select">
+                            <option value="normal">Normal</option>
+                            <option value="urgente">Urgente</option>
+                            <option value="alta">Alta</option>
+                            <option value="baja">Baja</option>
+                        </select>
+                    </div>
+                    <div class="col-md-12 mb-3">
+                        <label class="form-label">Motivo de la visita *</label>
+                        <textarea name="motivo" class="form-control" rows="3" required placeholder="Motivo por el cual acude al centro"></textarea>
+                    </div>
+                    <div class="col-md-12 mb-3">
+                        <label class="form-label">Observaciones</label>
+                        <textarea name="observaciones" class="form-control" rows="2"></textarea>
+                    </div>
+                </div>
+                <div class="d-flex gap-2">
+                    <button type="submit" class="btn btn-primary">
+                        <i class="fas fa-save"></i> Registrar
+                    </button>
+                    <a href="{{ url_for('recepcion') }}" class="btn btn-secondary">Cancelar</a>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+{% endblock %}

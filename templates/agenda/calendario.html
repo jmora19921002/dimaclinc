@@ -1,0 +1,68 @@
+{% extends "base.html" %}
+
+{% block title %}Calendario de Citas{% endblock %}
+
+{% block content %}
+<div class="container-fluid mt-4">
+    <div class="d-flex justify-content-between align-items-center mb-3">
+        <h2><i class="fas fa-calendar"></i> Calendario de Citas</h2>
+        <a href="{{ url_for('nueva_cita') }}" class="btn btn-primary">
+            <i class="fas fa-plus"></i> Nueva Cita
+        </a>
+    </div>
+
+    <div class="card shadow-sm">
+        <div class="card-body">
+            <div id="calendario"></div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<link href="{{ url_for('static', filename='vendor/fullcalendar/main.min.css') }}" rel="stylesheet">
+<script src="{{ url_for('static', filename='vendor/fullcalendar/main.min.js') }}"></script>
+<script src="{{ url_for('static', filename='vendor/fullcalendar/es.js') }}"></script>
+<script>
+document.addEventListener('DOMContentLoaded', function() {
+    var eventos = [
+        {% for c in citas %}
+        {
+            id: {{ c.id }},
+            title: '{{ (c.paciente.nombre ~ " " ~ c.paciente.apellido)|replace("'", "") }} - {{ c.motivo or ""|replace("'", "") }}',
+            start: '{{ c.fecha_hora.strftime("%Y-%m-%dT%H:%M:%S") }}',
+            duration: '{{ c.duracion_minutos or 30 }}:00',
+            backgroundColor: {% if c.estado == 'confirmada' %}'#28a745'{% elif c.estado == 'completada' %}'#007bff'{% elif c.estado == 'cancelada' %}'#dc3545'{% else %}'#ffc107'{% endif %},
+            url: '{{ url_for("agenda_citas") }}'
+        },
+        {% endfor %}
+    ];
+
+    var calendar = new FullCalendar.Calendar(document.getElementById('calendario'), {
+        locale: 'es',
+        initialView: 'dayGridMonth',
+        headerToolbar: {
+            left: 'prev,next today',
+            center: 'title',
+            right: 'dayGridMonth,timeGridWeek,timeGridDay'
+        },
+        buttonText: {
+            today: 'Hoy',
+            month: 'Mes',
+            week: 'Semana',
+            day: 'Día'
+        },
+        events: eventos,
+        eventClick: function(info) {
+            info.jsEvent.preventDefault();
+            if (info.event.url) {
+                window.location.href = info.event.url;
+            }
+        },
+        height: 'auto',
+        nowIndicator: true
+    });
+    calendar.render();
+});
+</script>
+{% endblock %}

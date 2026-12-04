@@ -1,0 +1,146 @@
+{% extends "base.html" %}
+
+{% block title %}Nueva Prescripción{% endblock %}
+
+{% block content %}
+<div class="container-fluid mt-4">
+    <h2 class="mb-4"><i class="fas fa-prescription-bottle-alt"></i> Nueva Prescripción</h2>
+
+    <div class="card shadow-sm">
+        <div class="card-body">
+            <form method="POST" id="formPrescripcion">
+                <div class="row">
+                    <div class="col-md-6 mb-3">
+                        <label class="form-label">Paciente *</label>
+                        <select name="paciente_id" class="form-select" required>
+                            <option value="">Seleccionar paciente...</option>
+                            {% for p in pacientes %}
+                            <option value="{{ p.id }}">{{ p.nombre }} {{ p.apellido }}</option>
+                            {% endfor %}
+                        </select>
+                    </div>
+                    <div class="col-md-6 mb-3">
+                        <label class="form-label">Médico *</label>
+                        <select name="medico_id" class="form-select" required>
+                            <option value="">Seleccionar médico...</option>
+                            {% for m in medicos %}
+                            <option value="{{ m.id }}">{{ m.nombre }} {{ m.apellido }}</option>
+                            {% endfor %}
+                        </select>
+                    </div>
+                    <div class="col-md-12 mb-3">
+                        <label class="form-label">Diagnóstico</label>
+                        <textarea name="diagnostico" class="form-control" rows="2" placeholder="Diagnóstico asociado a la prescripción"></textarea>
+                    </div>
+                    <div class="col-md-6 mb-3">
+                        <label class="form-label">Vigencia (días)</label>
+                        <input type="number" name="vigencia_dias" value="30" min="1" class="form-control">
+                    </div>
+                    <div class="col-md-6 mb-3">
+                        <label class="form-label">Plantilla (opcional)</label>
+                        <select class="form-select" id="selectPlantilla">
+                            <option value="">Sin plantilla...</option>
+                            {% for t in plantillas %}
+                            <option value="{{ t.id }}">{{ t.nombre }}</option>
+                            {% endfor %}
+                        </select>
+                    </div>
+                </div>
+
+                <h5 class="mt-3"><i class="fas fa-pills me-2"></i>Medicamentos</h5>
+                <div class="table-responsive">
+                    <table class="table table-bordered" id="tablaMedicamentos">
+                        <thead>
+                            <tr>
+                                <th style="width:35%">Medicamento</th>
+                                <th style="width:15%">Dosis</th>
+                                <th style="width:20%">Frecuencia</th>
+                                <th style="width:15%">Duración</th>
+                                <th style="width:5%"></th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            <tr>
+                                <td>
+                                    <select name="medicamento_id[]" class="form-select">
+                                        <option value="">Seleccionar...</option>
+                                        {% for m in medicamentos %}
+                                        <option value="{{ m.id }}">{{ m.nombre }}</option>
+                                        {% endfor %}
+                                    </select>
+                                </td>
+                                <td><input type="text" name="dosis[]" class="form-control" placeholder="Ej: 500mg"></td>
+                                <td><input type="text" name="frecuencia[]" class="form-control" placeholder="Ej: c/8h"></td>
+                                <td><input type="text" name="duracion[]" class="form-control" placeholder="Ej: 7 días"></td>
+                                <td><button type="button" class="btn btn-sm btn-danger" onclick="eliminarFila(this)"><i class="fas fa-trash"></i></button></td>
+                            </tr>
+                        </tbody>
+                    </table>
+                </div>
+                <button type="button" class="btn btn-outline-primary btn-sm mb-3" onclick="agregarFila()">
+                    <i class="fas fa-plus"></i> Agregar Medicamento
+                </button>
+
+                <div class="mb-3">
+                    <label class="form-label">Observaciones</label>
+                    <textarea name="observaciones" class="form-control" rows="2" placeholder="Indicaciones adicionales"></textarea>
+                </div>
+
+                <div class="d-flex gap-2">
+                    <button type="submit" class="btn btn-primary">
+                        <i class="fas fa-save"></i> Guardar Prescripción
+                    </button>
+                    <a href="{{ url_for('prescripciones') }}" class="btn btn-secondary">Cancelar</a>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+<!-- Plantillas cacheadas para autocompletado -->
+<script>
+var plantillasData = {
+    {% for t in plantillas %}
+    {{ t.id }}: { meds: {{ t.medicamentos_json or '[]' }} },
+    {% endfor %}
+};
+
+function agregarFila() {
+    var tbody = document.querySelector('#tablaMedicamentos tbody');
+    var fila = document.querySelector('#tablaMedicamentos tbody tr').cloneNode(true);
+    fila.querySelectorAll('input, select').forEach(function(el) { el.value = ''; });
+    tbody.appendChild(fila);
+}
+
+function eliminarFila(btn) {
+    var filas = document.querySelectorAll('#tablaMedicamentos tbody tr');
+    if (filas.length > 1) {
+        btn.closest('tr').remove();
+    }
+}
+
+document.addEventListener('DOMContentLoaded', function() {
+    var select = document.getElementById('selectPlantilla');
+    select.addEventListener('change', function() {
+        var data = plantillasData[this.value];
+        if (!data || !data.meds || !data.meds.length) return;
+        var tbody = document.querySelector('#tablaMedicamentos tbody');
+        tbody.innerHTML = '';
+        data.meds.forEach(function(med) {
+            var fila = document.querySelector('#tablaMedicamentos tbody tr') ? 
+                document.querySelector('#tablaMedicamentos tbody tr').cloneNode(true) : null;
+            if (!fila) { agregarFila(); fila = document.querySelector('#tablaMedicamentos tbody tr'); }
+            fila.querySelectorAll('input, select').forEach(function(el) { el.value = ''; });
+            var selects = fila.querySelectorAll('select[name="medicamento_id[]"] option');
+            selects.forEach(function(opt) {
+                if (opt.textContent === med.nombre || opt.value == med.id) opt.selected = true;
+            });
+            fila.querySelector('input[name="dosis[]"]').value = med.dosis || '';
+            fila.querySelector('input[name="frecuencia[]"]').value = med.frecuencia || '';
+            fila.querySelector('input[name="duracion[]"]').value = med.duracion || '';
+            tbody.appendChild(fila);
+        });
+    });
+});
+</script>
+{% endblock %}

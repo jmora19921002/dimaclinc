@@ -1,0 +1,66 @@
+{% extends 'base.html' %}
+{% block title %}Editar Tarifa{% endblock %}
+{% block content %}
+<div class="mb-4">
+    <h1 class="text-2xl font-bold text-gray-800"><i class="fas fa-edit text-warning mr-2"></i>Editar Tarifa</h1>
+    <p class="text-muted small">Modificar tarifa: {{ tarifa.nombre }}</p>
+</div>
+<div class="row justify-content-center">
+    <div class="col-md-8">
+        <div class="card shadow-sm">
+            <div class="card-header bg-warning"><h6 class="fw-bold mb-0">Datos de la Tarifa</h6></div>
+            <form method="POST">
+                <div class="card-body">
+                    <div class="row g-3">
+                        <div class="col-md-6">
+                            <label class="form-label fw-semibold">Categoría</label>
+                            <input type="text" class="form-control" value="{{ tarifa.categoria|replace('_',' ')|title }}" readonly disabled>
+                        </div>
+                        <div class="col-md-6">
+                            <label class="form-label fw-semibold">Unidad *</label>
+                            <select name="unidad" class="form-select" required>
+                                {% for u in ['procedimiento','dia','examen','consulta','hora'] %}
+                                <option value="{{ u }}" {{ 'selected' if tarifa.unidad == u }}>{{ u|title }}</option>
+                                {% endfor %}
+                            </select>
+                        </div>
+                        <div class="col-12">
+                            <label class="form-label fw-semibold">Nombre del Servicio *</label>
+                            <input type="text" name="nombre" class="form-control" required value="{{ tarifa.nombre }}">
+                        </div>
+                        <div class="col-12">
+                            <label class="form-label fw-semibold">Descripción</label>
+                            <textarea name="descripcion" class="form-control" rows="2">{{ tarifa.descripcion or '' }}</textarea>
+                        </div>
+                        <div class="col-md-4">
+                            <label class="form-label fw-semibold">Precio Base *</label>
+                            <div class="input-group">
+                                <span class="input-group-text">Bs.</span>
+                                <input type="number" name="precio_base" class="form-control" required min="0" step="0.01" value="{{ tarifa.precio_base }}">
+                            </div>
+                        </div>
+                        <div class="col-md-4">
+                            <label class="form-label fw-semibold">Precio Seguro</label>
+                            <div class="input-group">
+                                <span class="input-group-text">Bs.</span>
+                                <input type="number" name="precio_seguro" class="form-control" min="0" step="0.01" value="{{ tarifa.precio_seguro or '' }}">
+                            </div>
+                        </div>
+                        <div class="col-md-4">
+                            <label class="form-label fw-semibold">Precio Empresa</label>
+                            <div class="input-group">
+                                <span class="input-group-text">Bs.</span>
+                                <input type="number" name="precio_empresa" class="form-control" min="0" step="0.01" value="{{ tarifa.precio_empresa or '' }}">
+                            </div>
+                        </div>
+                    </div>
+                </div>
+                <div class="card-footer bg-transparent d-flex gap-2 justify-content-end">
+                    <a href="{{ url_for('tarifas_servicios') }}" class="btn btn-secondary">Cancelar</a>
+                    <button type="submit" class="btn btn-warning"><i class="fas fa-save mr-2"></i>Actualizar Tarifa</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+{% endblock %}

@@ -1,0 +1,17 @@
+services:
+  - type: web
+    name: dimaclinic
+    runtime: python
+    plan: free
+    buildCommand: pip install -r requirements.txt
+    startCommand: python app.py
+    envVars:
+      - key: FLASK_ENV
+        value: production
+      - key: MOTOR_BD
+        value: sqlite
+      - key: SECRET_KEY
+        generateValue: true
+      # Para usar PostgreSQL de Render, agregar en el dashboard:
+      # POSTGRES_HOST, POSTGRES_PORT, POSTGRES_USER, POSTGRES_PASSWORD, POSTGRES_DB
+      # (con la conexión interna de Render: HOST=postgresql-xxxx, sin sslmode)

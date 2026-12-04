@@ -1,0 +1,90 @@
+{% extends "base.html" %}
+
+{% block title %}Rondas Médicas{% endblock %}
+
+{% block content %}
+<div class="container-fluid mt-4">
+    <h2 class="mb-4"><i class="fas fa-user-nurse"></i> Rondas Médicas</h2>
+
+    <div class="card shadow-sm mb-4">
+        <div class="card-header bg-primary text-white">
+            <h5 class="mb-0"><i class="fas fa-plus me-2"></i>Registrar Ronda</h5>
+        </div>
+        <div class="card-body">
+            <form method="POST" action="{{ url_for('nueva_ronda_medica') }}">
+                <div class="row">
+                    <div class="col-md-6 mb-3">
+                        <label class="form-label">Hospitalización *</label>
+                        <select name="hospitalizacion_id" class="form-select" required>
+                            <option value="">Seleccionar hospitalización...</option>
+                            {% for h in hospitalizaciones %}
+                            <option value="{{ h.id }}">#{{ h.id }} - {{ h.paciente.nombre }} {{ h.paciente.apellido }} (Ingreso {{ h.fecha_ingreso.strftime('%d/%m/%Y') }})</option>
+                            {% endfor %}
+                        </select>
+                    </div>
+                    <div class="col-md-6 mb-3">
+                        <label class="form-label">Médico *</label>
+                        <select name="medico_id" class="form-select" required>
+                            <option value="">Seleccionar médico...</option>
+                            {% for m in medicos %}
+                            <option value="{{ m.id }}">{{ m.nombre }} {{ m.apellido }}</option>
+                            {% endfor %}
+                        </select>
+                    </div>
+                    <div class="col-md-12 mb-3">
+                        <label class="form-label">Evolución del paciente</label>
+                        <textarea name="evolucion" class="form-control" rows="2" placeholder="Descripción de la evolución"></textarea>
+                    </div>
+                    <div class="col-md-12 mb-3">
+                        <label class="form-label">Órdenes médicas</label>
+                        <textarea name="ordenes_medicas" class="form-control" rows="2" placeholder="Nuevas órdenes médicas"></textarea>
+                    </div>
+                    <div class="col-md-12 mb-3">
+                        <label class="form-label">Observaciones</label>
+                        <textarea name="observaciones" class="form-control" rows="2"></textarea>
+                    </div>
+                </div>
+                <button type="submit" class="btn btn-primary">
+                    <i class="fas fa-save"></i> Registrar Ronda
+                </button>
+            </form>
+        </div>
+    </div>
+
+    <div class="card shadow-sm">
+        <div class="card-header"><h5 class="mb-0"><i class="fas fa-list me-2"></i>Rondas Registradas</h5></div>
+        <div class="card-body">
+            {% if rondas %}
+            <div class="table-responsive">
+                <table class="table table-hover">
+                    <thead>
+                        <tr>
+                            <th>Fecha</th>
+                            <th>Hospitalización</th>
+                            <th>Médico</th>
+                            <th>Evolución</th>
+                            <th>Órdenes</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for r in rondas %}
+                        <tr>
+                            <td>{{ r.fecha_hora.strftime('%d/%m/%Y %H:%M') }}</td>
+                            <td>#{{ r.hospitalizacion.id }} - {{ r.hospitalizacion.paciente.nombre }} {{ r.hospitalizacion.paciente.apellido }}</td>
+                            <td>{{ r.medico.nombre }} {{ r.medico.apellido }}</td>
+                            <td>{{ r.evolucion or '-' }}</td>
+                            <td>{{ r.ordenes_medicas or '-' }}</td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+            {% else %}
+            <div class="alert alert-info mb-0">
+                <i class="fas fa-info-circle"></i> No hay rondas registradas.
+            </div>
+            {% endif %}
+        </div>
+    </div>
+</div>
+{% endblock %}

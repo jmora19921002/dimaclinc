@@ -1,0 +1,94 @@
+{% extends "base.html" %}
+
+{% block title %}Comunicación{% endblock %}
+
+{% block content %}
+<div class="container-fluid mt-4">
+    <h2 class="mb-4"><i class="fas fa-envelope"></i> Centro de Comunicación</h2>
+
+    <div class="row">
+        <div class="col-md-4 mb-3">
+            <a href="{{ url_for('comunicacion_mensajes') }}" class="card text-decoration-none shadow-sm h-100">
+                <div class="card-body text-center py-5">
+                    <i class="fas fa-comments fa-3x mb-3 text-primary"></i>
+                    <h5>Mensajes</h5>
+                    <p class="text-muted">Bandeja de entrada y salida</p>
+                    {% if no_leidos > 0 %}
+                    <span class="badge bg-danger">{{ no_leidos }} no leídos</span>
+                    {% endif %}
+                </div>
+            </a>
+        </div>
+        <div class="col-md-4 mb-3">
+            <a href="{{ url_for('comunicacion_alertas') }}" class="card text-decoration-none shadow-sm h-100">
+                <div class="card-body text-center py-5">
+                    <i class="fas fa-exclamation-triangle fa-3x mb-3 text-warning"></i>
+                    <h5>Alertas</h5>
+                    <p class="text-muted">Alertas activas del personal</p>
+                    {% if alertas_activas > 0 %}
+                    <span class="badge bg-danger">{{ alertas_activas }} activas</span>
+                    {% endif %}
+                </div>
+            </a>
+        </div>
+        <div class="col-md-4 mb-3">
+            <a href="{{ url_for('comunicacion_comunicados') }}" class="card text-decoration-none shadow-sm h-100">
+                <div class="card-body text-center py-5">
+                    <i class="fas fa-bullhorn fa-3x mb-3 text-success"></i>
+                    <h5>Comunicados</h5>
+                    <p class="text-muted">Comunicados oficiales del centro</p>
+                </div>
+            </a>
+        </div>
+    </div>
+
+    <div class="card shadow-sm">
+        <div class="card-header"><h5 class="mb-0"><i class="fas fa-sticky-note me-2"></i>Notas Compartidas</h5></div>
+        <div class="card-body">
+            <form method="POST" action="{{ url_for('nueva_nota_compartida') }}" class="mb-3">
+                <div class="row g-2">
+                    <div class="col-md-3">
+                        <input type="text" name="titulo" class="form-control" placeholder="Título de la nota" required>
+                    </div>
+                    <div class="col-md-3">
+                        <select name="tipo" class="form-select">
+                            <option value="clinica">Clínica</option>
+                            <option value="administrativa">Administrativa</option>
+                            <option value="alerta">Alerta</option>
+                        </select>
+                    </div>
+                    <div class="col-md-4">
+                        <input type="text" name="contenido" class="form-control" placeholder="Contenido de la nota" required>
+                    </div>
+                    <div class="col-md-2">
+                        <button type="submit" class="btn btn-primary w-100">
+                            <i class="fas fa-plus"></i> Crear Nota
+                        </button>
+                    </div>
+                </div>
+            </form>
+            {% if notas %}
+                {% for n in notas %}
+                <div class="border rounded p-3 mb-2">
+                    <div class="d-flex justify-content-between">
+                        <strong>{{ n.titulo }}</strong>
+                        <span class="badge {% if n.tipo == 'alerta' %}bg-danger{% elif n.tipo == 'clinica' %}bg-info{% else %}bg-secondary{% endif %}">
+                            {{ n.tipo }}
+                        </span>
+                    </div>
+                    <p class="mb-1">{{ n.contenido }}</p>
+                    <small class="text-muted">
+                        {{ n.autor.nombre_completo }} - {{ n.fecha.strftime('%d/%m/%Y %H:%M') }}
+                        {% if n.paciente %} - Paciente: {{ n.paciente.nombre }} {{ n.paciente.apellido }}{% endif %}
+                    </small>
+                </div>
+                {% endfor %}
+            {% else %}
+                <div class="alert alert-info mb-0">
+                    <i class="fas fa-info-circle"></i> No hay notas compartidas todavía.
+                </div>
+            {% endif %}
+        </div>
+    </div>
+</div>
+{% endblock %}

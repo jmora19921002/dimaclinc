@@ -1,0 +1,149 @@
+{% extends "base.html" %}
+
+{% block title %}Plantillas de Prescripción{% endblock %}
+
+{% block content %}
+<div class="container-fluid mt-4">
+    <h2 class="mb-4"><i class="fas fa-file-alt"></i> Plantillas de Prescripción</h2>
+
+    <div class="row">
+        <div class="col-lg-5 mb-4">
+            <div class="card shadow-sm">
+                <div class="card-header bg-primary text-white">
+                    <h5 class="mb-0"><i class="fas fa-plus me-2"></i>Nueva Plantilla</h5>
+                </div>
+                <div class="card-body">
+                    <form method="POST" action="{{ url_for('nueva_plantilla_prescripcion') }}">
+                        <div class="mb-3">
+                            <label class="form-label">Nombre *</label>
+                            <input type="text" name="nombre" class="form-control" required placeholder="Ej: Antibiótico común">
+                        </div>
+                        <div class="mb-3">
+                            <label class="form-label">Médico *</label>
+                            <select name="medico_id" class="form-select" required>
+                                <option value="">Seleccionar...</option>
+                                {% for m in medicos %}
+                                <option value="{{ m.id }}">{{ m.nombre }} {{ m.apellido }}</option>
+                                {% endfor %}
+                            </select>
+                        </div>
+                        <div class="mb-3">
+                            <label class="form-label">Descripción</label>
+                            <textarea name="descripcion" class="form-control" rows="2"></textarea>
+                        </div>
+                        <h6><i class="fas fa-pills me-2"></i>Medicamentos</h6>
+                        <div class="table-responsive">
+                            <table class="table table-bordered table-sm" id="tablaPlantilla">
+                                <thead>
+                                    <tr>
+                                        <th>Medicamento</th>
+                                        <th>Dosis</th>
+                                        <th>Frecuencia</th>
+                                        <th>Duración</th>
+                                        <th></th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    <tr>
+                                        <td>
+                                            <select name="medicamento_id[]" class="form-select form-select-sm">
+                                                <option value="">Seleccionar...</option>
+                                                {% for m in medicamentos %}
+                                                <option value="{{ m.id }}">{{ m.nombre }}</option>
+                                                {% endfor %}
+                                            </select>
+                                        </td>
+                                        <td><input type="text" name="dosis[]" class="form-control form-control-sm"></td>
+                                        <td><input type="text" name="frecuencia[]" class="form-control form-control-sm"></td>
+                                        <td><input type="text" name="duracion[]" class="form-control form-control-sm"></td>
+                                        <td><button type="button" class="btn btn-sm btn-danger" onclick="eliminarFila(this)"><i class="fas fa-trash"></i></button></td>
+                                    </tr>
+                                </tbody>
+                            </table>
+                        </div>
+                        <button type="button" class="btn btn-outline-primary btn-sm mb-3" onclick="agregarFila()">
+                            <i class="fas fa-plus"></i> Agregar
+                        </button>
+                        <div class="d-grid">
+                            <button type="submit" class="btn btn-primary">
+                                <i class="fas fa-save"></i> Guardar Plantilla
+                            </button>
+                        </div>
+                    </form>
+                </div>
+            </div>
+        </div>
+
+        <div class="col-lg-7">
+            <div class="card shadow-sm">
+                <div class="card-header"><h5 class="mb-0"><i class="fas fa-list me-2"></i>Plantillas Existentes</h5></div>
+                <div class="card-body">
+                    {% if plantillas %}
+                        {% for t in plantillas %}
+                        {% set meds = t.medicamentos_json|from_json if t.medicamentos_json else [] %}
+                        <div class="border rounded p-3 mb-3">
+                            <div class="d-flex justify-content-between align-items-center">
+                                <div>
+                                    <h6 class="mb-1">{{ t.nombre }}</h6>
+                                    <small class="text-muted">
+                                        {{ t.medico.nombre }} {{ t.medico.apellido }} - Creada {{ t.fecha_creacion.strftime('%d/%m/%Y') }}
+                                    </small>
+                                </div>
+                                <button type="button" class="btn btn-sm btn-outline-primary" onclick="toggleDetalle({{ t.id }})">
+                                    <i class="fas fa-eye"></i> Ver
+                                </button>
+                            </div>
+                            <div id="detalle{{ t.id }}" style="display:none;" class="mt-2">
+                                {% if t.descripcion %}<p class="mb-1">{{ t.descripcion }}</p>{% endif %}
+                                <table class="table table-sm table-bordered mb-0">
+                                    <thead>
+                                        <tr><th>Medicamento</th><th>Dosis</th><th>Frecuencia</th><th>Duración</th></tr>
+                                    </thead>
+                                    <tbody>
+                                        {% for m in meds %}
+                                        <tr>
+                                            <td>{{ m.nombre }}</td>
+                                            <td>{{ m.dosis }}</td>
+                                            <td>{{ m.frecuencia }}</td>
+                                            <td>{{ m.duracion }}</td>
+                                        </tr>
+                                        {% endfor %}
+                                    </tbody>
+                                </table>
+                            </div>
+                        </div>
+                        {% endfor %}
+                    {% else %}
+                    <div class="alert alert-info mb-0">
+                        <i class="fas fa-info-circle"></i> No hay plantillas creadas. Crea una en el formulario de la izquierda.
+                    </div>
+                    {% endif %}
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+function agregarFila() {
+    var tbody = document.querySelector('#tablaPlantilla tbody');
+    var fila = document.querySelector('#tablaPlantilla tbody tr').cloneNode(true);
+    fila.querySelectorAll('input, select').forEach(function(el) { el.value = ''; });
+    tbody.appendChild(fila);
+}
+
+function eliminarFila(btn) {
+    var filas = document.querySelectorAll('#tablaPlantilla tbody tr');
+    if (filas.length > 1) {
+        btn.closest('tr').remove();
+    }
+}
+
+function toggleDetalle(id) {
+    var el = document.getElementById('detalle' + id);
+    el.style.display = el.style.display === 'none' ? 'block' : 'none';
+}
+</script>
+{% endblock %}

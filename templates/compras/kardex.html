@@ -1,0 +1,141 @@
+{% extends 'base.html' %}
+{% block title %}Kárdex de Inventario{% endblock %}
+{% block content %}
+<div class="mb-4">
+    <h1 class="text-2xl font-bold text-gray-800"><i class="fas fa-list-alt text-info mr-2"></i>Kárdex de Inventario</h1>
+    <p class="text-muted small">Trazabilidad completa de movimientos por producto</p>
+</div>
+
+<!-- Filtros -->
+<div class="card shadow-sm mb-4">
+    <div class="card-header bg-white"><h6 class="mb-0 fw-bold"><i class="fas fa-filter text-info mr-2"></i>Filtros de Búsqueda</h6></div>
+    <div class="card-body">
+        <form method="GET" class="row g-3">
+            <div class="col-md-4">
+                <label class="form-label fw-semibold">Medicamento</label>
+                <select name="medicamento_id" class="form-select">
+                    <option value="">-- Seleccionar medicamento --</option>
+                    {% for m in medicamentos %}<option value="{{ m.id }}" {{ 'selected' if med_id and med_id|int == m.id }}>{{ m.nombre }}</option>{% endfor %}
+                </select>
+            </div>
+            <div class="col-md-4">
+                <label class="form-label fw-semibold">Insumo</label>
+                <select name="insumo_id" class="form-select">
+                    <option value="">-- Seleccionar insumo --</option>
+                    {% for i in insumos %}<option value="{{ i.id }}" {{ 'selected' if ins_id and ins_id|int == i.id }}>{{ i.nombre }}</option>{% endfor %}
+                </select>
+            </div>
+            <div class="col-md-2">
+                <label class="form-label fw-semibold">Desde</label>
+                <input type="date" name="fecha_desde" class="form-control" value="{{ fecha_desde or '' }}">
+            </div>
+            <div class="col-md-2">
+                <label class="form-label fw-semibold">Hasta</label>
+                <input type="date" name="fecha_hasta" class="form-control" value="{{ fecha_hasta or '' }}">
+            </div>
+            <div class="col-12">
+                <button type="submit" class="btn btn-info text-white"><i class="fas fa-search mr-2"></i>Consultar Kárdex</button>
+                <a href="{{ url_for('kardex_inventario') }}" class="btn btn-outline-secondary ms-2">Limpiar</a>
+            </div>
+        </form>
+    </div>
+</div>
+
+{% if producto %}
+<!-- Info del producto -->
+<div class="alert alert-info d-flex align-items-center gap-3 mb-4">
+    <i class="fas fa-box-open fa-2x"></i>
+    <div>
+        <strong class="fs-5">{{ producto.nombre }}</strong><br>
+        <span class="text-muted">Stock actual: <strong class="text-dark">{{ producto.stock }}</strong> unidades</span>
+        {% if producto.codigo %} | Código: {{ producto.codigo }}{% endif %}
+    </div>
+</div>
+
+<!-- Movimientos de Farmacia -->
+{% if movimientos %}
+<div class="card shadow-sm mb-4">
+    <div class="card-header bg-white"><h6 class="mb-0 fw-bold"><i class="fas fa-exchange-alt text-primary mr-2"></i>Movimientos de Inventario (Farmacia)</h6></div>
+    <div class="card-body p-0">
+        <div class="table-responsive">
+            <table class="table table-hover table-striped mb-0">
+                <thead class="table-dark">
+                    <tr><th>Fecha</th><th>Tipo</th><th>Cantidad</th><th>Stock Anterior</th><th>Stock Nuevo</th><th>Motivo</th><th>Referencia</th><th>Usuario</th></tr>
+                </thead>
+                <tbody>
+                    {% for m in movimientos %}
+                    <tr>
+                        <td>{{ m.fecha.strftime('%d/%m/%Y %H:%M') }}</td>
+                        <td>
+                            {% if m.tipo == 'entrada' or m.cantidad > 0 %}
+                                <span class="badge bg-success">{{ m.tipo|title }}</span>
+                            {% else %}
+                                <span class="badge bg-danger">{{ m.tipo|title }}</span>
+                            {% endif %}
+                        </td>
+                        <td class="{{ 'text-success fw-bold' if m.cantidad > 0 else 'text-danger fw-bold' }}">
+                            {{ '+' if m.cantidad > 0 else '' }}{{ m.cantidad }}
+                        </td>
+                        <td>{{ m.stock_anterior or 0 }}</td>
+                        <td><strong>{{ m.stock_nuevo or 0 }}</strong></td>
+                        <td>{{ m.motivo or '-' }}</td>
+                        <td>{{ m.referencia or '-' }}</td>
+                        <td>{{ m.usuario.username if m.usuario else '-' }}</td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div>
+{% endif %}
+
+<!-- Ajustes -->
+{% if ajustes %}
+<div class="card shadow-sm">
+    <div class="card-header bg-white"><h6 class="mb-0 fw-bold"><i class="fas fa-sliders-h text-warning mr-2"></i>Ajustes de Inventario</h6></div>
+    <div class="card-body p-0">
+        <div class="table-responsive">
+            <table class="table table-hover table-striped mb-0">
+                <thead class="table-dark">
+                    <tr><th>Número</th><th>Fecha</th><th>Tipo</th><th>Cant. Anterior</th><th>Ajuste</th><th>Cant. Nueva</th><th>Motivo</th><th>Costo Unit.</th></tr>
+                </thead>
+                <tbody>
+                    {% for aj in ajustes %}
+                    <tr>
+                        <td><span class="badge bg-secondary">{{ aj.numero }}</span></td>
+                        <td>{{ aj.fecha_ajuste.strftime('%d/%m/%Y %H:%M') }}</td>
+                        <td>
+                            {% if aj.tipo in ['entrada','ajuste_positivo','devolucion'] %}
+                                <span class="badge bg-success">{{ aj.tipo|replace('_',' ')|title }}</span>
+                            {% else %}
+                                <span class="badge bg-danger">{{ aj.tipo|replace('_',' ')|title }}</span>
+                            {% endif %}
+                        </td>
+                        <td>{{ aj.cantidad_anterior }}</td>
+                        <td class="{{ 'text-success fw-bold' if aj.tipo in ['entrada','ajuste_positivo','devolucion'] else 'text-danger fw-bold' }}">
+                            {{ '+' if aj.tipo in ['entrada','ajuste_positivo','devolucion'] else '-' }}{{ aj.cantidad }}
+                        </td>
+                        <td><strong>{{ aj.cantidad_nueva }}</strong></td>
+                        <td>{{ aj.motivo or '-' }}</td>
+                        <td>{{ '%.2f'|format(aj.costo_unitario) if aj.costo_unitario else '-' }}</td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div>
+{% endif %}
+
+{% if not movimientos and not ajustes %}
+<div class="alert alert-warning"><i class="fas fa-info-circle mr-2"></i>No hay movimientos para este producto en el rango seleccionado.</div>
+{% endif %}
+
+{% else %}
+<div class="text-center py-5 text-muted">
+    <i class="fas fa-search fa-4x mb-3 text-gray-300"></i>
+    <p class="fs-5">Seleccione un medicamento o insumo para ver su kárdex</p>
+</div>
+{% endif %}
+{% endblock %}

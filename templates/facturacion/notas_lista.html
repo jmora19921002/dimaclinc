@@ -1,0 +1,117 @@
+{% extends 'base.html' %}
+{% block title %}{{ meta.plural }} — Medisoft{% endblock %}
+
+{% block content %}
+<div class="container-fluid px-4 py-3">
+
+  <div class="d-flex justify-content-between align-items-center mb-4">
+    <div>
+      <nav aria-label="breadcrumb">
+        <ol class="breadcrumb mb-1">
+          <li class="breadcrumb-item"><a href="{{ url_for('facturacion') }}" style="color:#667eea;">Facturación</a></li>
+          <li class="breadcrumb-item active">{{ meta.plural }}</li>
+        </ol>
+      </nav>
+      <h1 class="h3 fw-bold mb-0" style="color:#667eea;">
+        <i class="fas {{ meta.icono }} me-2"></i>{{ meta.plural }}
+      </h1>
+      <p class="text-muted mb-0 small">Documentos que {{ meta.efecto }}.</p>
+    </div>
+    <a href="{{ url_for('nueva_nota', tipo=tipo) }}" class="btn btn-{{ meta.color }}">
+      <i class="fas fa-plus me-2"></i>Nueva {{ meta.nombre }}
+    </a>
+  </div>
+
+  {% set activas = notas | selectattr('estado', 'ne', 'anulada') | list %}
+  <div class="row g-3 mb-4">
+    <div class="col-6 col-md-3">
+      <div class="card border-0 shadow-sm h-100" style="border-left:4px solid #667eea !important; border-radius:12px;">
+        <div class="card-body">
+          <div class="text-muted small">Total de notas</div>
+          <div class="fw-bold fs-5">{{ notas|length }}</div>
+        </div>
+      </div>
+    </div>
+    <div class="col-6 col-md-3">
+      <div class="card border-0 shadow-sm h-100" style="border-left:4px solid #28a745 !important; border-radius:12px;">
+        <div class="card-body">
+          <div class="text-muted small">Activas</div>
+          <div class="fw-bold fs-5">{{ activas|length }}</div>
+        </div>
+      </div>
+    </div>
+    <div class="col-12 col-md-6">
+      <div class="card border-0 shadow-sm h-100" style="border-left:4px solid #dc3545 !important; border-radius:12px;">
+        <div class="card-body">
+          <div class="text-muted small">Monto total (activas)</div>
+          <div class="fw-bold fs-5">{{ '{:,.2f}'.format(activas | sum(attribute='total')) }}</div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="card border-0 shadow-sm" style="border-radius:12px;">
+    <div class="card-body p-0">
+      {% if notas %}
+      <div class="table-responsive">
+        <table class="table table-hover align-middle mb-0">
+          <thead style="background:linear-gradient(135deg,#667eea,#764ba2); color:white;">
+            <tr>
+              <th class="px-3 py-3">N°</th>
+              <th>Fecha</th>
+              <th>Factura</th>
+              <th>Paciente</th>
+              <th>Motivo</th>
+              <th class="text-end">Total</th>
+              <th class="text-center">Estado</th>
+              <th class="text-center">Acciones</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for n in notas %}
+            <tr>
+              <td class="px-3 fw-semibold">{{ n.numero }}</td>
+              <td class="small">{{ n.fecha.strftime('%d/%m/%Y %H:%M') if n.fecha }}</td>
+              <td>
+                <a href="{{ url_for('detalle_factura', id=n.factura_id) }}" style="color:#667eea;">
+                  {{ n.factura.numero_factura }}
+                </a>
+              </td>
+              <td>{{ n.factura.paciente.apellido }}, {{ n.factura.paciente.nombre }}</td>
+              <td class="small">{{ n.motivo }}</td>
+              <td class="text-end fw-bold">{{ '{:,.2f}'.format(n.total) }}</td>
+              <td class="text-center">
+                {% set bm = {'emitida': 'success', 'anulada': 'secondary'} %}
+                <span class="badge bg-{{ bm.get(n.estado, 'secondary') }}">{{ n.estado|capitalize }}</span>
+              </td>
+              <td class="text-center">
+                {% if n.estado != 'anulada' %}
+                <form method="POST" action="{{ url_for('anular_nota', id=n.id) }}" class="d-inline"
+                      onsubmit="return confirm('¿Anular la nota {{ n.numero }}? Esta acción no se puede deshacer.');">
+                  <button type="submit" class="btn btn-sm btn-outline-danger" title="Anular nota">
+                    <i class="fas fa-ban"></i>
+                  </button>
+                </form>
+                {% else %}
+                <span class="text-muted small">—</span>
+                {% endif %}
+              </td>
+            </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+      {% else %}
+      <div class="text-center py-5">
+        <i class="fas {{ meta.icono }} fa-3x text-muted mb-3"></i>
+        <h5 class="text-muted">No hay {{ meta.plural|lower }} registradas</h5>
+        <a href="{{ url_for('nueva_nota', tipo=tipo) }}" class="btn btn-{{ meta.color }} mt-2">
+          <i class="fas fa-plus me-1"></i>Crear la primera
+        </a>
+      </div>
+      {% endif %}
+    </div>
+  </div>
+
+</div>
+{% endblock %}

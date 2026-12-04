@@ -1,0 +1,97 @@
+{% extends "base.html" %}
+
+{% block title %}Prescripciones{% endblock %}
+
+{% block content %}
+<div class="container-fluid mt-4">
+    <div class="d-flex justify-content-between align-items-center mb-3">
+        <h2><i class="fas fa-prescription"></i> Prescripciones Médicas</h2>
+        <a href="{{ url_for('nueva_prescripcion') }}" class="btn btn-primary">
+            <i class="fas fa-plus"></i> Nueva Prescripción
+        </a>
+    </div>
+
+    <div class="row mb-3">
+        <div class="col-md-4">
+            <input type="text" id="buscarPrescripcion" class="form-control" placeholder="Buscar por paciente o diagnóstico...">
+        </div>
+    </div>
+
+    <div class="card shadow-sm">
+        <div class="card-header"><h5 class="mb-0"><i class="fas fa-list me-2"></i>Lista de Prescripciones</h5></div>
+        <div class="card-body">
+            {% if prescripciones %}
+            <div class="table-responsive">
+                <table class="table table-hover" id="tablaPrescripciones">
+                    <thead>
+                        <tr>
+                            <th>Fecha</th>
+                            <th>Paciente</th>
+                            <th>Médico</th>
+                            <th>Diagnóstico</th>
+                            <th>Medicamentos</th>
+                            <th>Vigencia</th>
+                            <th>Estado</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for p in prescripciones %}
+                        {% set meds = p.medicamentos_json|from_json if p.medicamentos_json else [] %}
+                        <tr>
+                            <td>{{ p.fecha.strftime('%d/%m/%Y') }}</td>
+                            <td>{{ p.paciente.nombre }} {{ p.paciente.apellido }}</td>
+                            <td>{{ p.medico.nombre }} {{ p.medico.apellido }}</td>
+                            <td>{{ p.diagnostico or '-' }}</td>
+                            <td>
+                                {% if meds %}
+                                    {% for m in meds[:3] %}
+                                        <span class="badge bg-info">{{ m.nombre }}</span>
+                                    {% endfor %}
+                                    {% if meds|length > 3 %}
+                                        <span class="badge bg-secondary">+{{ meds|length - 3 }} más</span>
+                                    {% endif %}
+                                {% else %}
+                                    -
+                                {% endif %}
+                            </td>
+                            <td>{{ p.vigencia_dias }} días</td>
+                            <td>
+                                {% set vence = p.fecha + timedelta(days=p.vigencia_dias) %}
+                                {% if vence >= now() %}
+                                    <span class="badge bg-success">Vigente</span>
+                                {% else %}
+                                    <span class="badge bg-danger">Vencida</span>
+                                {% endif %}
+                            </td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+            {% else %}
+            <div class="alert alert-info mb-0">
+                <i class="fas fa-info-circle"></i> No hay prescripciones registradas. 
+                <a href="{{ url_for('nueva_prescripcion') }}">Crear la primera</a>
+            </div>
+            {% endif %}
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+document.addEventListener('DOMContentLoaded', function() {
+    const busca = document.getElementById('buscarPrescripcion');
+    const filas = document.querySelectorAll('#tablaPrescripciones tbody tr');
+    if (busca) {
+        busca.addEventListener('input', function() {
+            const texto = this.value.toLowerCase();
+            filas.forEach(function(fila) {
+                fila.style.display = fila.textContent.toLowerCase().indexOf(texto) !== -1 ? '' : 'none';
+            });
+        });
+    }
+});
+</script>
+{% endblock %}

@@ -1,0 +1,152 @@
+{% extends "base.html" %}
+
+{% block title %}Editar Honorario - Sistema Médico{% endblock %}
+
+{% block content %}
+<div class="container-fluid">
+    <div class="d-flex justify-content-between flex-wrap flex-md-nowrap align-items-center pt-3 pb-2 mb-3 border-bottom">
+        <h1 class="h2">
+            <i class="fas fa-dollar-sign me-2"></i>Editar Honorario
+        </h1>
+        <div class="btn-toolbar mb-2 mb-md-0">
+            <a href="{{ url_for('honorarios') }}" class="btn btn-outline-secondary">
+                <i class="fas fa-arrow-left me-2"></i>Volver
+            </a>
+        </div>
+    </div>
+
+    <div class="row justify-content-center">
+        <div class="col-lg-8">
+            <div class="card">
+                <div class="card-header">
+                    <h5 class="card-title mb-0">
+                        <i class="fas fa-user-edit me-2"></i>Configuración del Honorario
+                    </h5>
+                </div>
+                <div class="card-body">
+                    <form method="POST" id="honorarioForm">
+                        <div class="mb-3">
+                            <label class="form-label">Médico</label>
+                            <input type="text" class="form-control" value="{{ honorario.medico.nombre }} {{ honorario.medico.apellido }} - {{ honorario.medico.especialidad }}" disabled>
+                        </div>
+
+                        <div class="alert alert-info">
+                            <i class="fas fa-info-circle me-2"></i>
+                            Este esquema de honorarios se aplica de forma <strong>global</strong> a todos los servicios del médico.
+                        </div>
+
+                        <div class="mb-3">
+                            <label class="form-label">Tipo de Cálculo Global *</label>
+                            <div class="d-flex gap-4">
+                                <div class="form-check">
+                                    <input class="form-check-input" type="radio" name="tipo" id="tipoPorcentaje"
+                                           value="porcentaje" {% if honorario.tipo == 'porcentaje' %}checked{% endif %}>
+                                    <label class="form-check-label" for="tipoPorcentaje">
+                                        <i class="fas fa-percent me-1"></i>Porcentaje del total facturado
+                                    </label>
+                                </div>
+                                <div class="form-check">
+                                    <input class="form-check-input" type="radio" name="tipo" id="tipoMonto"
+                                           value="monto_directo" {% if honorario.tipo == 'monto_directo' %}checked{% endif %}>
+                                    <label class="form-check-label" for="tipoMonto">
+                                        <i class="fas fa-money-bill me-1"></i>Monto Fijo por servicio
+                                    </label>
+                                </div>
+                            </div>
+                            <div class="form-text" id="tipoAyuda">
+                                {% if honorario.tipo == 'porcentaje' %}
+                                Porcentaje del total facturado que cobra el médico por todos sus servicios (1-100).
+                                {% else %}
+                                Monto fijo que cobra el médico por cada servicio realizado.
+                                {% endif %}
+                            </div>
+                        </div>
+
+                        <div class="mb-3">
+                            <label for="valor" class="form-label" id="valorLabel">
+                                {% if honorario.tipo == 'porcentaje' %}Porcentaje Global (%) *{% else %}Monto Fijo Global ($) *{% endif %}
+                            </label>
+                            <div class="input-group">
+                                <span class="input-group-text" id="valorPrefijo" {% if honorario.tipo == 'porcentaje' %}style="display: none;"{% endif %}>$</span>
+                                <input type="number" class="form-control" id="valor" name="valor" step="0.01"
+                                       min="0.01" required value="{{ honorario.valor }}">
+                                <span class="input-group-text" id="valorSufijo" {% if honorario.tipo == 'monto_directo' %}style="display: none;"{% endif %}>%</span>
+                            </div>
+                        </div>
+
+                        <div class="mb-3">
+                            <label for="descripcion" class="form-label">Descripción</label>
+                            <textarea class="form-control" id="descripcion" name="descripcion" rows="2"
+                                      placeholder="Detalles adicionales del esquema de honorarios">{{ honorario.descripcion or '' }}</textarea>
+                        </div>
+
+                        <div class="mb-3 form-check">
+                            <input type="checkbox" class="form-check-input" id="activo" name="activo"
+                                   {% if honorario.activo %}checked{% endif %}>
+                            <label class="form-check-label" for="activo">Esquema activo</label>
+                        </div>
+
+                        <div class="row mt-4">
+                            <div class="col-12">
+                                <hr>
+                                <div class="d-flex justify-content-end gap-2">
+                                    <a href="{{ url_for('honorarios') }}" class="btn btn-outline-danger">
+                                        <i class="fas fa-times me-2"></i>Cancelar
+                                    </a>
+                                    <button type="submit" class="btn btn-primary">
+                                        <i class="fas fa-save me-2"></i>Guardar Cambios
+                                    </button>
+                                </div>
+                            </div>
+                        </div>
+                    </form>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script>
+const radios = document.querySelectorAll('input[name="tipo"]');
+const valorInput = document.getElementById('valor');
+const valorLabel = document.getElementById('valorLabel');
+const valorPrefijo = document.getElementById('valorPrefijo');
+const valorSufijo = document.getElementById('valorSufijo');
+const tipoAyuda = document.getElementById('tipoAyuda');
+
+function actualizarTipo() {
+    const tipo = document.querySelector('input[name="tipo"]:checked').value;
+    if (tipo === 'porcentaje') {
+        valorLabel.textContent = 'Porcentaje (%) *';
+        valorPrefijo.style.display = 'none';
+        valorSufijo.style.display = '';
+        valorInput.max = 100;
+        tipoAyuda.textContent = 'Porcentaje del monto total del servicio que cobra el médico (1-100).';
+    } else {
+        valorLabel.textContent = 'Monto Directo ($) *';
+        valorPrefijo.style.display = '';
+        valorSufijo.style.display = 'none';
+        valorInput.removeAttribute('max');
+        tipoAyuda.textContent = 'Monto fijo que cobra el médico por el servicio.';
+    }
+}
+
+radios.forEach(r => r.addEventListener('change', actualizarTipo));
+
+// Validación del formulario
+document.getElementById('honorarioForm').addEventListener('submit', function(e) {
+    const tipo = document.querySelector('input[name="tipo"]:checked').value;
+    const valor = parseFloat(valorInput.value);
+    if (tipo === 'porcentaje' && (valor <= 0 || valor > 100)) {
+        alert('El porcentaje debe ser mayor que 0 y menor o igual a 100');
+        e.preventDefault();
+        return;
+    }
+    if (tipo === 'monto_directo' && valor <= 0) {
+        alert('El monto debe ser mayor que 0');
+        e.preventDefault();
+        return;
+    }
+});
+</script>
+{% endblock %}

@@ -1,0 +1,132 @@
+{% extends "base.html" %}
+
+{% block title %}Orden de Laboratorio - Hospitalización{% endblock %}
+
+{% block content %}
+<div class="container-fluid">
+    <div class="d-flex justify-content-between align-items-center mb-4">
+        <h2><i class="fas fa-flask text-info me-2"></i>Generar Orden de Laboratorio</h2>
+        <a href="{{ url_for('hospitalizaciones') }}" class="btn btn-secondary">
+            <i class="fas fa-arrow-left me-2"></i>Volver
+        </a>
+    </div>
+
+    <div class="row">
+        <div class="col-md-4">
+            <div class="card mb-4">
+                <div class="card-header">
+                    <h5 class="mb-0"><i class="fas fa-info-circle me-2"></i>Información del Paciente</h5>
+                </div>
+                <div class="card-body">
+                    <div class="mb-3">
+                        <strong>Paciente:</strong><br>
+                        {{ hospitalizacion.paciente.apellido }}, {{ hospitalizacion.paciente.nombre }}<br>
+                        <small class="text-muted">Cédula/RIF: {{ hospitalizacion.paciente.dni }}</small>
+                    </div>
+                    <div class="mb-3">
+                        <strong>Médico Tratante:</strong><br>
+                        Dr. {{ hospitalizacion.medico.apellido }}
+                    </div>
+                    <div class="mb-3">
+                        <strong>Fecha de Ingreso:</strong><br>
+                        {{ hospitalizacion.fecha_ingreso.strftime('%d/%m/%Y %H:%M') }}
+                    </div>
+                    <div class="mb-3">
+                        <strong>Días Hospitalizado:</strong><br>
+                        {{ hospitalizacion.dias_hospitalizado }}
+                    </div>
+                    <div class="mb-3">
+                        <strong>Estado:</strong><br>
+                        <span class="badge bg-{{ 'success' if hospitalizacion.estado == 'activa' else 'secondary' }}">
+                            {{ hospitalizacion.estado|capitalize }}
+                        </span>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div class="col-md-8">
+            <div class="card">
+                <div class="card-header">
+                    <h5 class="mb-0"><i class="fas fa-edit me-2"></i>Nueva Orden de Laboratorio</h5>
+                </div>
+                <div class="card-body">
+                    <form method="POST">
+                        <div class="row mb-3">
+                            <div class="col-md-6">
+                                <label for="tipo_examen_id" class="form-label">Tipo de Examen *</label>
+                                <select class="form-select" id="tipo_examen_id" name="tipo_examen_id" required onchange="mostrarDetallesExamen()">
+                                    <option value="">Seleccionar tipo de examen</option>
+                                    {% for tipo in tipos_examen %}
+                                    <option value="{{ tipo.id }}" 
+                                            data-preparacion="{{ tipo.preparacion_requerida or '' }}"
+                                            data-tiempo="{{ tipo.tiempo_estimado or '' }}">
+                                        {{ tipo.nombre }} - {{ tipo.codigo }}
+                                    </option>
+                                    {% endfor %}
+                                </select>
+                            </div>
+                            <div class="col-md-6">
+                                <label for="prioridad" class="form-label">Prioridad</label>
+                                <select class="form-select" id="prioridad" name="prioridad">
+                                    <option value="normal">Normal</option>
+                                    <option value="alta">Alta</option>
+                                    <option value="urgente">Urgente</option>
+                                    <option value="baja">Baja</option>
+                                </select>
+                            </div>
+                        </div>
+
+                        <div class="mb-3">
+                            <label for="motivo" class="form-label">Motivo del Examen *</label>
+                            <textarea class="form-control" id="motivo" name="motivo" 
+                                      rows="3" placeholder="Describa el motivo por el cual se solicita el examen..." required></textarea>
+                        </div>
+
+                        <div class="mb-3">
+                            <label for="observaciones" class="form-label">Observaciones Adicionales</label>
+                            <textarea class="form-control" id="observaciones" name="observaciones" 
+                                      rows="3" placeholder="Observaciones importantes, instrucciones especiales..."></textarea>
+                        </div>
+
+                        <div id="infoPreparacion" class="alert alert-warning d-none">
+                            <i class="fas fa-info-circle me-2"></i>
+                            <strong>Preparación requerida:</strong>
+                            <p id="preparacionRequerida" class="mb-0"></p>
+                        </div>
+
+                        <div class="row">
+                            <div class="col-md-12">
+                                <button type="submit" class="btn btn-success">
+                                    <i class="fas fa-save me-2"></i>Generar Orden
+                                </button>
+                                <a href="{{ url_for('hospitalizaciones') }}" class="btn btn-secondary">
+                                    <i class="fas fa-times me-2"></i>Cancelar
+                                </a>
+                            </div>
+                        </div>
+                    </form>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script>
+function mostrarDetallesExamen() {
+    const select = document.getElementById('tipo_examen_id');
+    const selectedOption = select.options[select.selectedIndex];
+    
+    const preparacion = selectedOption.getAttribute('data-preparacion');
+    
+    const infoPreparacion = document.getElementById('infoPreparacion');
+    
+    if (preparacion) {
+        document.getElementById('preparacionRequerida').textContent = preparacion;
+        infoPreparacion.classList.remove('d-none');
+    } else {
+        infoPreparacion.classList.add('d-none');
+    }
+}
+</script>
+{% endblock %}

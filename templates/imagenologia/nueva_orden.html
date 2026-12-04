@@ -1,0 +1,241 @@
+{% extends "base.html" %}
+
+{% block title %}Nueva Orden de Imagenología - Dima Clinic{% endblock %}
+
+{% block content %}
+<div class="container-fluid">
+    <div class="d-flex justify-content-between align-items-center mb-4">
+        <h2><i class="fas fa-x-ray text-info me-2"></i>Nueva Orden de Imagenología</h2>
+        <a href="{{ url_for('imagenologia') }}" class="btn btn-secondary">
+            <i class="fas fa-arrow-left me-2"></i>Volver
+        </a>
+    </div>
+
+    <div class="card">
+        <div class="card-body">
+            <form method="POST" id="formNuevaOrden">
+                <div class="row mb-3">
+                    <div class="col-md-12">
+                        <div class="form-check form-switch">
+                            <input class="form-check-input" type="checkbox" id="origenPacienteExterno" 
+                                   name="origen_paciente" value="externo" onchange="toggleOrigenPaciente()">
+                            <label class="form-check-label" for="origenPacienteExterno">
+                                <strong>Paciente Externo (Ambulatorio)</strong>
+                            </label>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Datos del Paciente -->
+                <div id="datosPacienteInterno">
+                    <div class="row mb-3">
+                        <div class="col-md-12">
+                            <label for="paciente_id" class="form-label">Paciente *</label>
+                            <select class="form-select" id="paciente_id" name="paciente_id" required>
+                                <option value="">Seleccionar paciente</option>
+                                {% for paciente in pacientes %}
+                                <option value="{{ paciente.id }}">
+                                    {{ paciente.apellido }}, {{ paciente.nombre }} - Cédula/RIF: {{ paciente.dni }}
+                                </option>
+                                {% endfor %}
+                            </select>
+                        </div>
+                    </div>
+                </div>
+
+                <div id="datosPacienteExterno" style="display: none;">
+                    <div class="row mb-3">
+                        <div class="col-md-4">
+                            <label for="dni" class="form-label">Cédula/RIF *</label>
+                            <input type="text" class="form-control" id="dni" name="dni" 
+                                   placeholder="Cédula de identidad" onblur="buscarPaciente()">
+                        </div>
+                        <div class="col-md-4">
+                            <label for="nombre" class="form-label">Nombre *</label>
+                            <input type="text" class="form-control" id="nombre" name="nombre" 
+                                   placeholder="Nombre del paciente">
+                        </div>
+                        <div class="col-md-4">
+                            <label for="apellido" class="form-label">Apellido *</label>
+                            <input type="text" class="form-control" id="apellido" name="apellido" 
+                                   placeholder="Apellido del paciente">
+                        </div>
+                    </div>
+                    <div class="row mb-3">
+                        <div class="col-md-4">
+                            <label for="fecha_nacimiento" class="form-label">Fecha de Nacimiento *</label>
+                            <input type="date" class="form-control" id="fecha_nacimiento" name="fecha_nacimiento" 
+                                   placeholder="Fecha de nacimiento">
+                        </div>
+                        <div class="col-md-4">
+                            <label for="genero" class="form-label">Género *</label>
+                            <select class="form-select" id="genero" name="genero">
+                                <option value="M">Masculino</option>
+                                <option value="F">Femenino</option>
+                            </select>
+                        </div>
+                        <div class="col-md-4">
+                            <label for="telefono" class="form-label">Teléfono</label>
+                            <input type="text" class="form-control" id="telefono" name="telefono" 
+                                   placeholder="Número de teléfono">
+                        </div>
+                    </div>
+                    <div class="row mb-3">
+                        <div class="col-md-6">
+                            <label for="email" class="form-label">Email</label>
+                            <input type="email" class="form-control" id="email" name="email" 
+                                   placeholder="Correo electrónico">
+                        </div>
+                        <div class="col-md-6">
+                            <label for="direccion" class="form-label">Dirección</label>
+                            <input type="text" class="form-control" id="direccion" name="direccion" 
+                                   placeholder="Dirección">
+                        </div>
+                    </div>
+                    <div class="row mb-3">
+                        <div class="col-md-12">
+                            <label for="orden_medica_externa" class="form-label">Orden Médica Externa</label>
+                            <input type="text" class="form-control" id="orden_medica_externa" name="orden_medica_externa" 
+                                   placeholder="Referencia a orden médica física externa">
+                        </div>
+                    </div>
+                </div>
+
+                <hr>
+
+                <!-- Datos de la Orden -->
+                <div class="row mb-3">
+                    <div class="col-md-6">
+                        <label for="medico_solicitante_id" class="form-label">Médico Solicitante *</label>
+                        <select class="form-select" id="medico_solicitante_id" name="medico_solicitante_id" required>
+                            <option value="">Seleccionar médico</option>
+                            {% for medico in medicos %}
+                            <option value="{{ medico.id }}">
+                                Dr. {{ medico.apellido }} - {{ medico.especialidad }}
+                            </option>
+                            {% endfor %}
+                        </select>
+                    </div>
+                    <div class="col-md-6">
+                        <label for="tipo_examen_id" class="form-label">Tipo de Estudio *</label>
+                        <select class="form-select" id="tipo_examen_id" name="tipo_examen_id" required onchange="mostrarDetallesExamen()">
+                            <option value="">Seleccionar tipo de estudio</option>
+                            {% for tipo in tipos_examen %}
+                            <option value="{{ tipo.id }}" 
+                                    data-preparacion="{{ tipo.preparacion_requerida or '' }}"
+                                    data-tiempo="{{ tipo.tiempo_estimado or '' }}">
+                                {{ tipo.nombre }} - {{ tipo.codigo }}
+                            </option>
+                            {% endfor %}
+                        </select>
+                    </div>
+                </div>
+
+                <div class="row mb-3">
+                    <div class="col-md-4">
+                        <label for="area_cuerpo" class="form-label">Área del Cuerpo</label>
+                        <select class="form-select" id="area_cuerpo" name="area_cuerpo">
+                            <option value="">Seleccionar área</option>
+                            <option value="craneo">Cráneo</option>
+                            <option value="torax">Tórax</option>
+                            <option value="abdomen">Abdomen</option>
+                            <option value="pelvis">Pelvis</option>
+                            <option value="extremidades">Extremidades</option>
+                            <option value="columna">Columna</option>
+                            <option value="cuello">Cuello</option>
+                            <option value="senos">Senos</option>
+                            <option value="cardio">Cardíaco</option>
+                            <option value="otro">Otro</option>
+                        </select>
+                    </div>
+                    <div class="col-md-4">
+                        <label for="prioridad" class="form-label">Prioridad</label>
+                        <select class="form-select" id="prioridad" name="prioridad">
+                            <option value="normal">Normal</option>
+                            <option value="alta">Alta</option>
+                            <option value="urgente">Urgente</option>
+                            <option value="baja">Baja</option>
+                        </select>
+                    </div>
+                    <div class="col-md-4">
+                        <div class="form-check mt-4">
+                            <input class="form-check-input" type="checkbox" id="contraste" name="contraste">
+                            <label class="form-check-label" for="contraste">
+                                Requiere Contraste
+                            </label>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="mb-3">
+                    <label for="motivo" class="form-label">Motivo del Estudio *</label>
+                    <textarea class="form-control" id="motivo" name="motivo" 
+                              rows="3" placeholder="Describa el motivo por el cual se solicita el estudio..." required></textarea>
+                </div>
+
+                <div class="mb-3">
+                    <label for="observaciones" class="form-label">Observaciones Adicionales</label>
+                    <textarea class="form-control" id="observaciones" name="observaciones" 
+                              rows="3" placeholder="Observaciones importantes, instrucciones especiales..."></textarea>
+                </div>
+
+                <div id="infoPreparacion" class="alert alert-warning d-none">
+                    <i class="fas fa-info-circle me-2"></i>
+                    <strong>Preparación requerida:</strong>
+                    <p id="preparacionRequerida" class="mb-0"></p>
+                </div>
+
+                <div class="row">
+                    <div class="col-md-12">
+                        <button type="submit" class="btn btn-success">
+                            <i class="fas fa-save me-2"></i>Crear Orden
+                        </button>
+                        <a href="{{ url_for('imagenologia') }}" class="btn btn-secondary">
+                            <i class="fas fa-times me-2"></i>Cancelar
+                        </a>
+                    </div>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+<script>
+function toggleOrigenPaciente() {
+    const isExterno = document.getElementById('origenPacienteExterno').checked;
+    document.getElementById('datosPacienteInterno').style.display = isExterno ? 'none' : 'block';
+    document.getElementById('datosPacienteExterno').style.display = isExterno ? 'block' : 'none';
+    
+    // Alternar required
+    document.getElementById('paciente_id').required = !isExterno;
+    document.getElementById('dni').required = isExterno;
+    document.getElementById('nombre').required = isExterno;
+    document.getElementById('apellido').required = isExterno;
+}
+
+function buscarPaciente() {
+    const dni = document.getElementById('dni').value;
+    if (dni.length >= 7) {
+        // Aquí se podría agregar una llamada AJAX para buscar el paciente
+        console.log('Buscando paciente con Cédula/RIF:', dni);
+    }
+}
+
+function mostrarDetallesExamen() {
+    const select = document.getElementById('tipo_examen_id');
+    const selectedOption = select.options[select.selectedIndex];
+    
+    const preparacion = selectedOption.getAttribute('data-preparacion');
+    const tiempo = selectedOption.getAttribute('data-tiempo');
+    
+    const infoPreparacion = document.getElementById('infoPreparacion');
+    
+    if (preparacion) {
+        document.getElementById('preparacionRequerida').textContent = preparacion;
+        infoPreparacion.classList.remove('d-none');
+    } else {
+        infoPreparacion.classList.add('d-none');
+    }
+}
+</script>
+{% endblock %}

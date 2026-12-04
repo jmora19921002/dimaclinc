@@ -1,0 +1,342 @@
+{% extends 'base.html' %}
+{% block content %}
+<div class="container mt-4">
+    <h2>Cirugías</h2>
+    <a href="{{ url_for('nueva_cirugia') }}" class="btn btn-primary mb-3">Nueva Cirugía</a>
+    <table class="table table-bordered table-hover">
+        <thead>
+            <tr>
+                <th>ID</th>
+                <th>Paciente</th>
+                <th>Médico</th>
+                <th>Enfermera</th>
+                <th>Fecha</th>
+                <th>Tipo</th>
+                <th>Duración (horas)</th>
+                <th>Observaciones</th>
+                <th>Acciones</th>
+            </tr>
+        </thead>
+        <tbody>
+            {% for cirugia in cirugias %}
+            {% set emg = emergencias_por_cirugia.get(cirugia.id) %}
+            <tr>
+                <td>{{ cirugia.id }}</td>
+                <td>{{ cirugia.paciente.nombre }} {{ cirugia.paciente.apellido }}</td>
+                <td>{{ cirugia.medico.nombre }} {{ cirugia.medico.apellido }}</td>
+                <td>{{ cirugia.enfermera.nombre }} {{ cirugia.enfermera.apellido }}</td>
+                <td>{{ cirugia.fecha_cirugia.strftime('%d/%m/%Y %H:%M') if cirugia.fecha_cirugia else '' }}</td>
+                <td>{{ cirugia.tipo_cirugia }}</td>
+                <td>{{ cirugia.duracion_horas }}</td>
+                <td>{{ cirugia.observaciones }}</td>
+                <td>
+                    {% if emg and emg.estado == 'en_quirofano' %}
+                    <span class="badge bg-warning text-dark mb-2">En quirófano (Emergencia #{{ emg.id }})</span>
+                    <div class="btn-group-vertical btn-group-sm w-100 mb-2">
+                        <div class="btn-group btn-group-sm">
+                            <button type="button" class="btn btn-outline-info" onclick="abrirModal('modalCuarto', {{ emg.id }})" title="Pasar a cuarto">
+                                <i class="fas fa-bed"></i> Mover a Cuarto
+                            </button>
+                            <button type="button" class="btn btn-outline-primary" onclick="abrirModal('modalHosp', {{ emg.id }})" title="Mover a hospitalización">
+                                <i class="fas fa-procedures"></i> Mover a Hospitalización
+                            </button>
+                        </div>
+                        <div class="btn-group btn-group-sm">
+                            <button type="button" class="btn btn-outline-secondary" onclick="verCargos({{ emg.id }})" title="Ver cargos y facturas">
+                                <i class="fas fa-dollar-sign"></i> Cargos
+                            </button>
+                            {% if cargos_pendientes.get(emg.paciente_id, 0) > 0 %}
+                            <a href="{{ url_for('pre_facturar_emergencia', id=emg.id) }}" class="btn btn-success" title="Emitir factura"><i class="fas fa-file-invoice-dollar"></i> Facturar</a>
+                            {% else %}
+                            <button type="button" class="btn btn-outline-success disabled" title="No hay cargos pendientes">Facturar</button>
+                            {% endif %}
+                        </div>
+                    </div>
+                    {% elif emg and emg.estado == 'en_cuarto' %}
+                    <span class="badge bg-info mb-2">En Cuarto (Emergencia #{{ emg.id }})</span>
+                    <div class="btn-group-vertical btn-group-sm w-100 mb-2">
+                        <div class="btn-group btn-group-sm">
+                            <button type="button" class="btn btn-outline-secondary" onclick="verCargos({{ emg.id }})" title="Ver cargos y facturas">
+                                <i class="fas fa-dollar-sign"></i> Cargos
+                            </button>
+                            {% if cargos_pendientes.get(emg.paciente_id, 0) > 0 %}
+                            <a href="{{ url_for('pre_facturar_emergencia', id=emg.id) }}" class="btn btn-success" title="Emitir factura"><i class="fas fa-file-invoice-dollar"></i> Facturar</a>
+                            {% else %}
+                            <button type="button" class="btn btn-outline-success disabled" title="No hay cargos pendientes">Facturar</button>
+                            {% endif %}
+                        </div>
+                    </div>
+                    {% endif %}
+                    <a href="{{ url_for('editar_cirugia', id=cirugia.id) }}" class="btn btn-sm btn-warning">Editar</a>
+                    <form action="{{ url_for('eliminar_cirugia', id=cirugia.id) }}" method="post" style="display:inline-block;" onsubmit="return confirm('¿Seguro que desea eliminar esta cirugía?');">
+                        <button type="submit" class="btn btn-sm btn-danger">Eliminar</button>
+                    </form>
+                    <button type="button" class="btn btn-sm btn-success" data-bs-toggle="modal" data-bs-target="#procesarModal{{ cirugia.id }}">
+                        Procesar
+                    </button>
+                    <button type="button" class="btn btn-sm btn-info" data-bs-toggle="modal" data-bs-target="#medicamentosModal{{ cirugia.id }}">
+                        Suministrar Medicamentos
+                    </button>
+                    <!-- Modal Procesar Cirugía -->
+                    <div class="modal fade" id="procesarModal{{ cirugia.id }}" tabindex="-1" aria-labelledby="procesarModalLabel{{ cirugia.id }}" aria-hidden="true">
+                      <div class="modal-dialog modal-lg">
+                        <div class="modal-content">
+                          <form method="post" action="{{ url_for('procesar_cirugia', id=cirugia.id) }}">
+                            <div class="modal-header">
+                              <h5 class="modal-title" id="procesarModalLabel{{ cirugia.id }}">Procesar Cirugía #{{ cirugia.id }}</h5>
+                              <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Cerrar"></button>
+                            </div>
+                            <div class="modal-body">
+                              <div class="mb-3">
+                                <label class="form-label">Medicamentos aplicados</label>
+                                <select class="form-select" name="medicamentos[]" multiple>
+                                  {% for medicamento in medicamentos %}
+                                    <option value="{{ medicamento.id }}">{{ medicamento.nombre }}</option>
+                                  {% endfor %}
+                                </select>
+                                <small class="form-text text-muted">Mantén Ctrl o Shift para seleccionar varios. (Puedes agregar dosis en la edición avanzada)</small>
+                              </div>
+                              <div class="mb-3">
+                                <label class="form-label">Insumos usados</label>
+                                <select class="form-select" name="insumos[]" multiple>
+                                  {% for insumo in insumos %}
+                                    <option value="{{ insumo.id }}">{{ insumo.nombre }}</option>
+                                  {% endfor %}
+                                </select>
+                                <small class="form-text text-muted">Mantén Ctrl o Shift para seleccionar varios. (Puedes agregar cantidad en la edición avanzada)</small>
+                              </div>
+                              <div class="mb-3">
+                                <label class="form-label">Médicos participantes (además del principal)</label>
+                                <select class="form-select" name="medicos_participantes[]" multiple>
+                                  {% for medico in medicos %}
+                                    <option value="{{ medico.id }}">Dr. {{ medico.apellido }}, {{ medico.nombre }}</option>
+                                  {% endfor %}
+                                </select>
+                                <small class="form-text text-muted">Selecciona los médicos que participaron.</small>
+                              </div>
+                              <div class="mb-3">
+                                <label class="form-label">¿Cómo salió el paciente de la operación?</label>
+                                <textarea class="form-control" name="resultado_operacion" rows="2" required></textarea>
+                              </div>
+                              <div class="form-check mb-2">
+                                <input class="form-check-input" type="checkbox" value="1" id="hospitalizarCheck{{ cirugia.id }}" name="hospitalizar">
+                                <label class="form-check-label" for="hospitalizarCheck{{ cirugia.id }}">
+                                  ¿Hospitalizar paciente después de la cirugía?
+                                </label>
+                              </div>
+                              <div class="mb-3" id="diasHospitalizarDiv{{ cirugia.id }}" style="display:none;">
+                                <label class="form-label">Días a hospitalizar</label>
+                                <input type="number" class="form-control" name="dias_hospitalizar" min="1" value="1">
+                              </div>
+                              <div class="mb-3" id="camaHospitalizarDiv{{ cirugia.id }}" style="display:none;">
+                                <label class="form-label">Cama para hospitalización</label>
+                                <select class="form-select" name="cama_id">
+                                  <option value="">Seleccionar cama disponible...</option>
+                                  {% for cama in camas %}
+                                  {% if not cama.ocupada %}
+                                  <option value="{{ cama.id }}">{{ cama.numero }} - {{ cama.piso or 'Piso N/D' }} ({{ cama.tipo or 'General' }})</option>
+                                  {% endif %}
+                                  {% endfor %}
+                                </select>
+                              </div>
+                              <script>
+                                document.addEventListener('DOMContentLoaded', function() {
+                                  var check = document.getElementById('hospitalizarCheck{{ cirugia.id }}');
+                                  var divDias = document.getElementById('diasHospitalizarDiv{{ cirugia.id }}');
+                                  var divCama = document.getElementById('camaHospitalizarDiv{{ cirugia.id }}');
+                                  if(check && divDias && divCama) {
+                                    check.addEventListener('change', function() {
+                                      divDias.style.display = this.checked ? 'block' : 'none';
+                                      divCama.style.display = this.checked ? 'block' : 'none';
+                                    });
+                                  }
+                                });
+                              </script>
+                              <script>
+                                document.addEventListener('DOMContentLoaded', function() {
+                                  var check = document.getElementById('hospitalizarCheck{{ cirugia.id }}');
+                                  var div = document.getElementById('diasHospitalizarDiv{{ cirugia.id }}');
+                                  if(check && div) {
+                                    check.addEventListener('change', function() {
+                                      div.style.display = this.checked ? 'block' : 'none';
+                                    });
+                                  }
+                                });
+                              </script>
+                            </div>
+                            <div class="modal-footer">
+                              <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancelar</button>
+                              <button type="submit" class="btn btn-success">Guardar</button>
+                            </div>
+                          </form>
+                        </div>
+                      </div>
+                    </div>
+                    
+                    <!-- Modal Suministrar Medicamentos Adicionales -->
+                    <div class="modal fade" id="medicamentosModal{{ cirugia.id }}" tabindex="-1" aria-labelledby="medicamentosModalLabel{{ cirugia.id }}" aria-hidden="true">
+                      <div class="modal-dialog">
+                        <div class="modal-content">
+                          <div class="modal-header bg-info text-white">
+                            <h5 class="modal-title" id="medicamentosModalLabel{{ cirugia.id }}">Suministrar Medicamentos Adicionales - Cirugía #{{ cirugia.id }}</h5>
+                            <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Cerrar"></button>
+                          </div>
+                          <form method="POST" action="{{ url_for('suministrar_medicamentos_cirugia', id=cirugia.id) }}">
+                            <div class="modal-body">
+                              <p class="text-muted">Seleccione medicamentos adicionales para suministrar durante la cirugía.</p>
+                              <div class="mb-3">
+                                <label class="form-label">Medicamentos adicionales</label>
+                                <select class="form-select" name="medicamentos[]" multiple>
+                                  {% for medicamento in medicamentos %}
+                                  <option value="{{ medicamento.id }}">{{ medicamento.nombre }} ({{ medicamento.presentacion or 'N/D' }})</option>
+                                  {% endfor %}
+                                </select>
+                                <small class="form-text text-muted">Mantén Ctrl o Shift para seleccionar varios medicamentos</small>
+                              </div>
+                            </div>
+                            <div class="modal-footer">
+                              <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancelar</button>
+                              <button type="submit" class="btn btn-info text-white">Suministrar y Registrar</button>
+                            </div>
+                          </form>
+                        </div>
+                      </div>
+                    </div>
+                </td>
+            </tr>
+            {% endfor %}
+        </tbody>
+    </table>
+</div>
+
+<!-- Modal Hospitalización (desde quirófano) -->
+<div class="modal fade" id="modalHosp" tabindex="-1">
+    <div class="modal-dialog">
+        <div class="modal-content">
+            <div class="modal-header bg-primary text-white">
+                <h5 class="modal-title"><i class="fas fa-procedures me-2"></i>Mover a Hospitalización</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <form method="POST" id="formHosp">
+                <div class="modal-body">
+                    <p class="text-muted">Crea la hospitalización (y asigna cama y cargo). Si el paciente ya estaba hospitalizado, solo se reactiva.</p>
+                    <div class="mb-3">
+                        <label class="form-label">Cama *</label>
+                        <select name="cama_id" class="form-select" required>
+                            <option value="">Seleccionar cama disponible...</option>
+                            {% for cama in camas %}
+                            {% if not cama.ocupada %}
+                            <option value="{{ cama.id }}">{{ cama.numero }} - {{ cama.piso or 'Piso N/D' }} ({{ cama.tipo or 'General' }})</option>
+                            {% endif %}
+                            {% endfor %}
+                        </select>
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label">Días de hospitalización</label>
+                        <input type="number" name="dias_hospitalizado" value="1" min="1" class="form-control">
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label">Enfermera asignada</label>
+                        <select name="enfermera_id" class="form-select">
+                            <option value="">Seleccionar enfermera...</option>
+                            {% for e in enfermeras %}
+                            <option value="{{ e.id }}">{{ e.nombre }} {{ e.apellido }}</option>
+                            {% endfor %}
+                        </select>
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancelar</button>
+                    <button type="submit" class="btn btn-primary">Mover a Hospitalización</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+<!-- Modal Cuarto -->
+<div class="modal fade" id="modalCuarto" tabindex="-1">
+    <div class="modal-dialog">
+        <div class="modal-content">
+            <div class="modal-header bg-info text-white">
+                <h5 class="modal-title"><i class="fas fa-bed me-2"></i>Pasar a Cuarto</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <form method="POST" id="formCuarto">
+                <div class="modal-body">
+                    <p class="text-muted">Paciente en recuperación. Se registrará el cargo correspondiente.</p>
+                    <div class="mb-3">
+                        <label class="form-label">Días de recuperación</label>
+                        <input type="number" name="dias_recuperacion" value="1" min="1" class="form-control">
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancelar</button>
+                    <button type="submit" class="btn btn-info text-white">Pasar a Cuarto</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+<!-- Modal Cargos -->
+<div class="modal fade" id="modalCargos" tabindex="-1">
+    <div class="modal-dialog modal-lg">
+        <div class="modal-content">
+            <div class="modal-header bg-secondary text-white">
+                <h5 class="modal-title"><i class="fas fa-dollar-sign me-2"></i>Cargos y Facturas del Paciente</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body" id="modalCargosBody">
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cerrar</button>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+function abrirModal(modalId, idEmergencia) {
+    const acciones = {
+        'modalHosp': '/emergencias/' + idEmergencia + '/hospitalizar',
+        'modalCuarto': '/emergencias/' + idEmergencia + '/cuarto'
+    };
+    document.getElementById('form' + modalId.replace('modal', '')).action = acciones[modalId];
+    const modal = new bootstrap.Modal(document.getElementById(modalId));
+    modal.show();
+}
+
+function verCargos(idEmergencia) {
+    fetch('/emergencias/' + idEmergencia + '/cargos')
+        .then(r => r.json())
+        .then(data => {
+            let html = '<h6 class="mb-3">Cargos acumulados del caso #' + data.emergencia_id + ' (estado: ' + data.estado + ')</h6>';
+            if (data.cargos.length) {
+                html += '<table class="table table-sm table-bordered"><thead><tr><th>Concepto</th><th>Monto</th><th>Pendiente</th><th>Estado</th><th>Factura</th></tr></thead><tbody>';
+                data.cargos.forEach(c => {
+                    html += '<tr><td>' + c.concepto + '</td><td>$' + c.monto_total.toFixed(2) + '</td><td>$' + c.monto_pendiente.toFixed(2) + '</td><td>' + c.estado + '</td><td>' + (c.factura_id ? '<a href="/facturacion/' + c.factura_id + '">#' + c.factura_id + '</a>' : '-') + '</td></tr>';
+                });
+                html += '</tbody></table>';
+            } else {
+                html += '<div class="alert alert-info">No hay cargos registrados.</div>';
+            }
+            html += '<h6 class="mt-4 mb-2">Facturas emitidas</h6>';
+            if (data.facturas.length) {
+                html += '<table class="table table-sm table-bordered"><thead><tr><th>Número</th><th>Fecha</th><th>Total</th><th>Estado</th><th></th></tr></thead><tbody>';
+                data.facturas.forEach(f => {
+                    html += '<tr><td>' + f.numero + '</td><td>' + f.fecha + '</td><td>$' + f.total.toFixed(2) + '</td><td>' + f.estado + '</td><td><a href="/facturacion/' + f.id + '">Ver</a></td></tr>';
+                });
+                html += '</tbody></table>';
+            } else {
+                html += '<div class="alert alert-warning">Aún no se ha emitido factura para este caso.</div>';
+            }
+            document.getElementById('modalCargosBody').innerHTML = html;
+            new bootstrap.Modal(document.getElementById('modalCargos')).show();
+        })
+        .catch(err => alert('Error cargando cargos: ' + err));
+}
+</script>
+{% endblock %}

@@ -1,0 +1,160 @@
+{% extends 'base.html' %}
+{% block title %}Farmacia — Medisoft{% endblock %}
+{% block content %}
+<div class="container-fluid px-4 py-3">
+
+  <!-- Header -->
+  <div class="d-flex justify-content-between align-items-center mb-4">
+    <div>
+      <h1 class="h3 fw-bold mb-0" style="color:#667eea;"><i class="fas fa-clinic-medical me-2"></i>Farmacia</h1>
+      <p class="text-muted mb-0 small">Centro de control del inventario farmacéutico</p>
+    </div>
+    <div class="d-flex gap-2">
+      <a href="{{ url_for('farmacia_nuevo_despacho') }}" class="btn btn-success">
+        <i class="fas fa-hand-holding-medical me-2"></i>Nuevo Despacho
+      </a>
+      <a href="{{ url_for('farmacia_inventario') }}" class="btn btn-primary">
+        <i class="fas fa-boxes me-2"></i>Inventario
+      </a>
+    </div>
+  </div>
+
+  <!-- KPI Cards -->
+  <div class="row g-3 mb-4">
+    {% set kpis = [
+      ('fas fa-pills', '#667eea', 'rgba(102,126,234,0.12)', total_meds, 'Total Medicamentos', url_for('farmacia_inventario')),
+      ('fas fa-exclamation-triangle', '#dc3545', 'rgba(220,53,69,0.12)', sin_stock, 'Sin Stock', url_for('farmacia_inventario', estado='sin_stock')),
+      ('fas fa-battery-quarter', '#fd7e14', 'rgba(253,126,20,0.12)', bajo_stock, 'Stock Crítico', url_for('farmacia_inventario', estado='critico')),
+      ('fas fa-calendar-times', '#ffc107', 'rgba(255,193,7,0.12)', vencidos, 'Vencidos', url_for('farmacia_inventario', estado='vencido')),
+    ] %}
+    {% for icon, color, bg, val, label, link in kpis %}
+    <div class="col-6 col-md-3">
+      <a href="{{ link }}" class="text-decoration-none">
+        <div class="card border-0 shadow-sm h-100" style="border-left:4px solid {{ color }} !important; border-radius:12px; transition:transform .2s;" onmouseover="this.style.transform='translateY(-3px)'" onmouseout="this.style.transform=''">
+          <div class="card-body d-flex align-items-center">
+            <div class="rounded-circle p-2 me-3" style="background:{{ bg }}; min-width:46px; text-align:center;">
+              <i class="{{ icon }}" style="color:{{ color }}; font-size:1.3rem;"></i>
+            </div>
+            <div>
+              <div class="text-muted small">{{ label }}</div>
+              <div class="fw-bold fs-4" style="color:{{ color }};">{{ val }}</div>
+            </div>
+          </div>
+        </div>
+      </a>
+    </div>
+    {% endfor %}
+  </div>
+
+  <div class="row g-4">
+    <!-- Alertas de Stock -->
+    <div class="col-lg-6">
+      <div class="card border-0 shadow-sm h-100" style="border-radius:12px;">
+        <div class="card-header d-flex align-items-center" style="background:linear-gradient(135deg,#dc3545,#c0392b); color:white; border-radius:12px 12px 0 0;">
+          <i class="fas fa-bell me-2"></i><strong>Alertas de Stock y Vencimiento</strong>
+        </div>
+        <div class="card-body p-0">
+          {% if alertas %}
+          <ul class="list-group list-group-flush">
+            {% for m in alertas %}
+            <li class="list-group-item d-flex justify-content-between align-items-center py-2 px-3">
+              <div>
+                <span class="fw-semibold">{{ m.nombre }}</span>
+                <br>
+                <small class="text-muted">{{ m.codigo }} &bull; {{ m.presentacion or '' }}</small>
+                {% if m.fecha_vencimiento and m.fecha_vencimiento < hoy %}
+                <br><small class="text-danger"><i class="fas fa-times-circle me-1"></i>VENCIDO: {{ m.fecha_vencimiento.strftime('%d/%m/%Y') }}</small>
+                {% endif %}
+              </div>
+              <div class="text-end">
+                {% if m.stock <= 0 %}
+                  <span class="badge bg-danger">Sin stock</span>
+                {% elif m.stock <= m.stock_minimo %}
+                  <span class="badge bg-warning text-dark">{{ m.stock }} uds</span>
+                {% endif %}
+                <br>
+                <a href="{{ url_for('farmacia_editar_medicamento', id=m.id) }}" class="btn btn-xs btn-outline-primary btn-sm mt-1">
+                  <i class="fas fa-edit"></i>
+                </a>
+              </div>
+            </li>
+            {% endfor %}
+          </ul>
+          {% else %}
+          <div class="text-center py-4 text-muted">
+            <i class="fas fa-check-circle fa-2x text-success mb-2"></i>
+            <p class="mb-0">No hay alertas activas</p>
+          </div>
+          {% endif %}
+        </div>
+      </div>
+    </div>
+
+    <!-- Últimos Movimientos -->
+    <div class="col-lg-6">
+      <div class="card border-0 shadow-sm" style="border-radius:12px; margin-bottom:1rem;">
+        <div class="card-header" style="background:linear-gradient(135deg,#667eea,#764ba2); color:white; border-radius:12px 12px 0 0;">
+          <i class="fas fa-history me-2"></i><strong>Últimos Movimientos de Inventario</strong>
+        </div>
+        <div class="card-body p-0">
+          <div class="table-responsive">
+            <table class="table table-hover align-middle mb-0 small">
+              <thead class="table-light">
+                <tr>
+                  <th class="px-3">Medicamento</th>
+                  <th class="text-center">Tipo</th>
+                  <th class="text-center">Cant.</th>
+                  <th>Fecha</th>
+                </tr>
+              </thead>
+              <tbody>
+                {% for m in ultimos_movs %}
+                <tr>
+                  <td class="px-3 fw-semibold">{{ m.medicamento.nombre }}</td>
+                  <td class="text-center">
+                    {% if m.tipo == 'entrada' %}<span class="badge bg-success">Entrada</span>
+                    {% elif m.tipo == 'salida' %}<span class="badge bg-danger">Salida</span>
+                    {% else %}<span class="badge bg-secondary">{{ m.tipo }}</span>{% endif %}
+                  </td>
+                  <td class="text-center {% if m.cantidad < 0 %}text-danger{% else %}text-success{% endif %} fw-bold">
+                    {{ '+' if m.cantidad > 0 else '' }}{{ m.cantidad }}
+                  </td>
+                  <td class="text-muted">{{ m.fecha.strftime('%d/%m %H:%M') }}</td>
+                </tr>
+                {% else %}
+                <tr><td colspan="4" class="text-center text-muted py-3">Sin movimientos</td></tr>
+                {% endfor %}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+
+      <!-- Últimos Despachos -->
+      <div class="card border-0 shadow-sm" style="border-radius:12px;">
+        <div class="card-header bg-light" style="border-radius:12px 12px 0 0;">
+          <i class="fas fa-hand-holding-medical me-2"></i><strong>Últimos Despachos</strong>
+        </div>
+        <div class="card-body p-0">
+          <table class="table align-middle mb-0 small">
+            <tbody>
+              {% for d in ultimos_despachos %}
+              <tr>
+                <td class="px-3"><span class="badge bg-info text-dark">{{ d.numero_despacho }}</span></td>
+                <td>{{ d.paciente.apellido }}, {{ d.paciente.nombre }}</td>
+                <td>{{ d.medicamento.nombre }}</td>
+                <td class="text-muted">{{ d.cantidad }} uds</td>
+                <td class="text-muted small">{{ d.fecha.strftime('%d/%m') }}</td>
+              </tr>
+              {% else %}
+              <tr><td colspan="5" class="text-center text-muted py-3">Sin despachos</td></tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+  </div>
+
+</div>
+{% endblock %}

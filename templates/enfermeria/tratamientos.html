@@ -1,0 +1,235 @@
+{% extends "base.html" %}
+
+{% block content %}
+<div class="container-fluid">
+    <div class="d-flex justify-content-between flex-wrap flex-md-nowrap align-items-center pt-3 pb-2 mb-3 border-bottom">
+        <h1 class="h2"><i class="fas fa-pills me-2"></i>Administración de Tratamientos</h1>
+        <div class="btn-toolbar mb-2 mb-md-0">
+            <button class="btn btn-success" data-bs-toggle="modal" data-bs-target="#modalNuevaAdministracion">
+                <i class="fas fa-plus me-2"></i>Nueva Administración
+            </button>
+        </div>
+    </div>
+
+    <!-- Filtros -->
+    <div class="card shadow mb-4">
+        <div class="card-body">
+            <form method="GET" class="row g-3">
+                <div class="col-md-3">
+                    <label class="form-label">Paciente</label>
+                    <select name="paciente_id" class="form-select">
+                        <option value="">Todos</option>
+                        {% for paciente in pacientes %}
+                        <option value="{{ paciente.id }}" {% if request.args.get('paciente_id')|int == paciente.id %}selected{% endif %}>
+                            {{ paciente.nombre }} {{ paciente.apellido }}
+                        </option>
+                        {% endfor %}
+                    </select>
+                </div>
+                <div class="col-md-3">
+                    <label class="form-label">Fecha Desde</label>
+                    <input type="date" name="fecha_desde" class="form-control" value="{{ request.args.get('fecha_desde', '') }}">
+                </div>
+                <div class="col-md-3">
+                    <label class="form-label">Fecha Hasta</label>
+                    <input type="date" name="fecha_hasta" class="form-control" value="{{ request.args.get('fecha_hasta', '') }}">
+                </div>
+                <div class="col-md-3 d-flex align-items-end">
+                    <button type="submit" class="btn btn-primary me-2">
+                        <i class="fas fa-search"></i> Filtrar
+                    </button>
+                    <a href="{{ url_for('enfermeria_tratamientos') }}" class="btn btn-secondary">
+                        <i class="fas fa-times"></i> Limpiar
+                    </a>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- Tabla de Administraciones -->
+    <div class="card shadow">
+        <div class="card-body">
+            <div class="table-responsive">
+                <table class="table table-striped table-hover">
+                    <thead class="table-dark">
+                        <tr>
+                            <th>Fecha</th>
+                            <th>Paciente</th>
+                            <th>Enfermera</th>
+                            <th>Tratamiento/Medicamento</th>
+                            <th>Dosis</th>
+                            <th>Vía</th>
+                            <th>Acciones</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for admin in administraciones %}
+                        <tr>
+                            <td>{{ admin.fecha_administracion.strftime('%d/%m/%Y %H:%M') }}</td>
+                            <td>
+                                <strong>{{ admin.paciente.nombre }} {{ admin.paciente.apellido }}</strong><br>
+                                <small class="text-muted">Cédula: {{ admin.paciente.dni }}</small>
+                            </td>
+                            <td>{{ admin.enfermera.nombre }} {{ admin.enfermera.apellido }}</td>
+                            <td>
+                                {% if admin.tratamiento %}
+                                {{ admin.tratamiento.nombre_tratamiento }}
+                                {% elif admin.medicamento %}
+                                {{ admin.medicamento.nombre }}
+                                {% else %}
+                                -
+                                {% endif %}
+                            </td>
+                            <td>{{ admin.dosis or '-' }}</td>
+                            <td>{{ admin.via_administracion or '-' }}</td>
+                            <td>
+                                <button class="btn btn-sm btn-info" onclick="verDetalle({{ admin.id }})">
+                                    <i class="fas fa-eye"></i> Ver
+                                </button>
+                            </td>
+                        </tr>
+                        {% else %}
+                        <tr>
+                            <td colspan="7" class="text-center">No hay administraciones registradas</td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Modal Nueva Administración -->
+<div class="modal fade" id="modalNuevaAdministracion" tabindex="-1">
+    <div class="modal-dialog modal-lg">
+        <div class="modal-content">
+            <div class="modal-header bg-success text-white">
+                <h5 class="modal-title"><i class="fas fa-pills me-2"></i>Nueva Administración de Tratamiento</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <form method="POST">
+                <div class="modal-body">
+                    <div class="row">
+                        <div class="col-md-6 mb-3">
+                            <label class="form-label">Paciente</label>
+                            <select name="paciente_id" class="form-select" required>
+                                <option value="">Seleccionar paciente...</option>
+                                {% for paciente in pacientes %}
+                                <option value="{{ paciente.id }}">{{ paciente.nombre }} {{ paciente.apellido }}</option>
+                                {% endfor %}
+                            </select>
+                        </div>
+                        <div class="col-md-6 mb-3">
+                            <label class="form-label">Hospitalización (opcional)</label>
+                            <select name="hospitalizacion_id" class="form-select">
+                                <option value="">Sin hospitalización activa</option>
+                                {% for hosp in hospitalizaciones %}
+                                <option value="{{ hosp.id }}">Hosp. #{{ hosp.id }} - {{ hosp.paciente.nombre }}</option>
+                                {% endfor %}
+                            </select>
+                        </div>
+                    </div>
+                    <div class="row">
+                        <div class="col-md-6 mb-3">
+                            <label class="form-label">Tratamiento</label>
+                            <select name="tratamiento_id" class="form-select">
+                                <option value="">Seleccionar tratamiento...</option>
+                                {% for tratamiento in tratamientos %}
+                                <option value="{{ tratamiento.id }}">{{ tratamiento.nombre_tratamiento }}</option>
+                                {% endfor %}
+                            </select>
+                        </div>
+                        <div class="col-md-6 mb-3">
+                            <label class="form-label">Medicamento</label>
+                            <select name="medicamento_id" class="form-select">
+                                <option value="">Seleccionar medicamento...</option>
+                                {% for medicamento in medicamentos %}
+                                <option value="{{ medicamento.id }}">{{ medicamento.nombre }}</option>
+                                {% endfor %}
+                            </select>
+                        </div>
+                    </div>
+                    <div class="row">
+                        <div class="col-md-4 mb-3">
+                            <label class="form-label">Dosis</label>
+                            <input type="text" name="dosis" class="form-control" placeholder="Ej: 500mg, 5ml">
+                        </div>
+                        <div class="col-md-4 mb-3">
+                            <label class="form-label">Vía de Administración</label>
+                            <select name="via_administracion" class="form-select">
+                                <option value="">Seleccionar...</option>
+                                <option value="oral">Oral</option>
+                                <option value="intravenosa">Intravenosa</option>
+                                <option value="intramuscular">Intramuscular</option>
+                                <option value="subcutanea">Subcutánea</option>
+                                <option value="topica">Tópica</option>
+                                <option value="inhalatoria">Inhalatoria</option>
+                                <option value="rectal">Rectal</option>
+                            </select>
+                        </div>
+                        <div class="col-md-4 mb-3">
+                            <label class="form-label">Frecuencia</label>
+                            <input type="text" name="frecuencia" class="form-control" placeholder="Ej: cada 8 horas">
+                        </div>
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label">Observaciones</label>
+                        <textarea name="observaciones" class="form-control" rows="2"></textarea>
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label">Reacciones Adversas</label>
+                        <textarea name="reacciones_adversas" class="form-control" rows="2" placeholder="Si hubo alguna reacción adversa..."></textarea>
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancelar</button>
+                    <button type="submit" class="btn btn-success">Guardar</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+<!-- Modal Ver Detalle -->
+<div class="modal fade" id="modalDetalle" tabindex="-1">
+    <div class="modal-dialog">
+        <div class="modal-content">
+            <div class="modal-header bg-info text-white">
+                <h5 class="modal-title"><i class="fas fa-eye me-2"></i>Detalle de Administración</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body" id="detalleContent">
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cerrar</button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script>
+function verDetalle(id) {
+    fetch(`/enfermeria/tratamientos/${id}/detalle`)
+        .then(response => response.json())
+        .then(data => {
+            const html = `
+                <table class="table table-bordered">
+                    <tr><th>Paciente</th><td>${data.paciente}</td></tr>
+                    <tr><th>Enfermera</th><td>${data.enfermera}</td></tr>
+                    <tr><th>Fecha</th><td>${data.fecha}</td></tr>
+                    <tr><th>Tratamiento</th><td>${data.tratamiento || '-'}</td></tr>
+                    <tr><th>Medicamento</th><td>${data.medicamento || '-'}</td></tr>
+                    <tr><th>Dosis</th><td>${data.dosis || '-'}</td></tr>
+                    <tr><th>Vía</th><td>${data.via || '-'}</td></tr>
+                    <tr><th>Frecuencia</th><td>${data.frecuencia || '-'}</td></tr>
+                    <tr><th>Observaciones</th><td>${data.observaciones || '-'}</td></tr>
+                    <tr><th>Reacciones Adversas</th><td>${data.reacciones || '-'}</td></tr>
+                </table>
+            `;
+            document.getElementById('detalleContent').innerHTML = html;
+            new bootstrap.Modal(document.getElementById('modalDetalle')).show();
+        });
+}
+</script>
+{% endblock %}

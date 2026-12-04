@@ -1,0 +1,100 @@
+{% extends "base.html" %}
+
+{% block title %}Nuevo Seguro - Sistema Médico{% endblock %}
+
+{% block content %}
+<div class="container-fluid">
+    <div class="d-flex justify-content-between flex-wrap flex-md-nowrap align-items-center pt-3 pb-2 mb-3 border-bottom">
+        <h1 class="h2">
+            <i class="fas fa-shield-alt me-2"></i>Nuevo Seguro
+        </h1>
+        <div class="btn-toolbar mb-2 mb-md-0">
+            <a href="{{ url_for('seguros') }}" class="btn btn-outline-secondary">
+                <i class="fas fa-arrow-left me-2"></i>Volver
+            </a>
+        </div>
+    </div>
+
+    <div class="row justify-content-center">
+        <div class="col-lg-8">
+            <div class="card">
+                <div class="card-header">
+                    <h5 class="card-title mb-0">
+                        <i class="fas fa-user-edit me-2"></i>Información del Seguro
+                    </h5>
+                </div>
+                <div class="card-body">
+                    <form method="POST" id="seguroForm">
+                        <div class="mb-3">
+                            <label for="nombre" class="form-label">Nombre *</label>
+                            <input type="text" class="form-control" id="nombre" name="nombre" required>
+                        </div>
+
+                        <div class="mb-3">
+                            <label for="rif" class="form-label">RIF</label>
+                            <input type="text" class="form-control" id="rif" name="rif" maxlength="20"
+                                   placeholder="J-12345678-9">
+                            <div class="form-text">Opcional, sin espacios</div>
+                        </div>
+
+                        <div class="row">
+                            <div class="col-md-6 mb-3">
+                                <label for="telefono" class="form-label">Teléfono</label>
+                                <input type="tel" class="form-control" id="telefono" name="telefono"
+                                       placeholder="+58 212 123-4567">
+                            </div>
+                            <div class="col-md-6 mb-3">
+                                <label for="contacto" class="form-label">Persona de Contacto</label>
+                                <input type="text" class="form-control" id="contacto" name="contacto">
+                            </div>
+                        </div>
+
+                        <div class="mb-3">
+                            <label for="direccion" class="form-label">Dirección</label>
+                            <textarea class="form-control" id="direccion" name="direccion" rows="2"
+                                      placeholder="Ingrese la dirección completa"></textarea>
+                        </div>
+
+                        <div class="mb-3">
+                            <label for="cobertura" class="form-label">Cobertura</label>
+                            <textarea class="form-control" id="cobertura" name="cobertura" rows="3"
+                                      placeholder="Describa los servicios que cubre el seguro"></textarea>
+                        </div>
+
+                        <div class="row mt-4">
+                            <div class="col-12">
+                                <hr>
+                                <div class="d-flex justify-content-end gap-2">
+                                    <a href="{{ url_for('seguros') }}" class="btn btn-outline-danger">
+                                        <i class="fas fa-times me-2"></i>Cancelar
+                                    </a>
+                                    <button type="submit" class="btn btn-primary">
+                                        <i class="fas fa-save me-2"></i>Guardar Seguro
+                                    </button>
+                                </div>
+                            </div>
+                        </div>
+                    </form>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script>
+// Validación en tiempo real del teléfono
+document.getElementById('telefono').addEventListener('input', function() {
+    this.value = this.value.replace(/[^\d\s\-\+\(\)]/g, '');
+});
+
+// Validación del formulario
+document.getElementById('seguroForm').addEventListener('submit', function(e) {
+    const nombre = document.getElementById('nombre').value;
+    if (nombre.trim().length < 2) {
+        alert('El nombre debe tener al menos 2 caracteres');
+        e.preventDefault();
+        return;
+    }
+});
+</script>
+{% endblock %}

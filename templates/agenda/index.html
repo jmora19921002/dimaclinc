@@ -1,0 +1,140 @@
+{% extends "base.html" %}
+
+{% block title %}Agenda y Citas{% endblock %}
+
+{% block content %}
+<div class="container-fluid mt-4">
+    <div class="d-flex justify-content-between align-items-center mb-4">
+        <h2><i class="fas fa-calendar-alt"></i> Agenda y Citas</h2>
+        <a href="{{ url_for('nueva_cita') }}" class="btn btn-primary">
+            <i class="fas fa-plus"></i> Nueva Cita
+        </a>
+    </div>
+
+    <div class="row">
+        <div class="col-xl-3 col-md-6 mb-4">
+            <div class="card text-white bg-primary h-100">
+                <div class="card-body">
+                    <div class="row align-items-center">
+                        <div class="col">
+                            <div class="text-uppercase small">Citas Hoy</div>
+                            <div class="h3 mb-0">{{ citas_hoy|default(0) }}</div>
+                        </div>
+                        <div class="col-auto"><i class="fas fa-calendar-day fa-2x"></i></div>
+                    </div>
+                </div>
+            </div>
+        </div>
+        <div class="col-xl-3 col-md-6 mb-4">
+            <div class="card text-white bg-success h-100">
+                <div class="card-body">
+                    <div class="row align-items-center">
+                        <div class="col">
+                            <div class="text-uppercase small">Confirmadas</div>
+                            <div class="h3 mb-0">{{ citas_confirmadas|default(0) }}</div>
+                        </div>
+                        <div class="col-auto"><i class="fas fa-check-circle fa-2x"></i></div>
+                    </div>
+                </div>
+            </div>
+        </div>
+        <div class="col-xl-3 col-md-6 mb-4">
+            <div class="card text-white bg-warning h-100">
+                <div class="card-body">
+                    <div class="row align-items-center">
+                        <div class="col">
+                            <div class="text-uppercase small">Pendientes</div>
+                            <div class="h3 mb-0">{{ citas_pendientes|default(0) }}</div>
+                        </div>
+                        <div class="col-auto"><i class="fas fa-hourglass-half fa-2x"></i></div>
+                    </div>
+                </div>
+            </div>
+        </div>
+        <div class="col-xl-3 col-md-6 mb-4">
+            <div class="card text-white bg-danger h-100">
+                <div class="card-body">
+                    <div class="row align-items-center">
+                        <div class="col">
+                            <div class="text-uppercase small">Canceladas</div>
+                            <div class="h3 mb-0">{{ citas_canceladas|default(0) }}</div>
+                        </div>
+                        <div class="col-auto"><i class="fas fa-times-circle fa-2x"></i></div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="row mt-2">
+        <div class="col-md-4 mb-3">
+            <a href="{{ url_for('agenda_calendario') }}" class="card text-decoration-none shadow-sm">
+                <div class="card-body text-center py-4">
+                    <i class="fas fa-calendar fa-3x mb-2 text-primary"></i>
+                    <h5>Calendario</h5>
+                    <p class="text-muted mb-0">Vista mensual de las citas</p>
+                </div>
+            </a>
+        </div>
+        <div class="col-md-4 mb-3">
+            <a href="{{ url_for('agenda_citas') }}" class="card text-decoration-none shadow-sm">
+                <div class="card-body text-center py-4">
+                    <i class="fas fa-list fa-3x mb-2 text-success"></i>
+                    <h5>Lista de Citas</h5>
+                    <p class="text-muted mb-0">Gestionar y reagendar citas</p>
+                </div>
+            </a>
+        </div>
+        <div class="col-md-4 mb-3">
+            <a href="{{ url_for('nueva_cita') }}" class="card text-decoration-none shadow-sm">
+                <div class="card-body text-center py-4">
+                    <i class="fas fa-plus-circle fa-3x mb-2 text-info"></i>
+                    <h5>Nueva Cita</h5>
+                    <p class="text-muted mb-0">Agendar una nueva cita médica</p>
+                </div>
+            </a>
+        </div>
+    </div>
+
+    <div class="card mt-3">
+        <div class="card-header"><h5 class="mb-0"><i class="fas fa-clock me-2"></i>Próximas Citas</h5></div>
+        <div class="card-body">
+            {% if proximas %}
+                <div class="table-responsive">
+                    <table class="table table-hover">
+                        <thead>
+                            <tr>
+                                <th>Fecha</th>
+                                <th>Paciente</th>
+                                <th>Médico</th>
+                                <th>Motivo</th>
+                                <th>Estado</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            {% for c in proximas %}
+                            <tr>
+                                <td>{{ c.fecha_hora.strftime('%d/%m/%Y %H:%M') }}</td>
+                                <td>{{ c.paciente.nombre }} {{ c.paciente.apellido }}</td>
+                                <td>{{ c.medico.nombre }} {{ c.medico.apellido }}</td>
+                                <td>{{ c.motivo or '-' }}</td>
+                                <td>
+                                    <span class="badge {% if c.estado == 'programada' %}bg-warning{% elif c.estado == 'confirmada' %}bg-success{% elif c.estado == 'completada' %}bg-primary{% else %}bg-secondary{% endif %}">
+                                        {{ c.estado }}
+                                    </span>
+                                </td>
+                            </tr>
+                            {% endfor %}
+                        </tbody>
+                    </table>
+                </div>
+            {% else %}
+                <div class="alert alert-info mb-0">
+                    <i class="fas fa-info-circle"></i> No hay citas próximas. 
+                    <a href="{{ url_for('nueva_cita') }}">Agendar una cita</a>
+                </div>
+            {% endif %}
+        </div>
+    </div>
+</div>
+{% endblock %}

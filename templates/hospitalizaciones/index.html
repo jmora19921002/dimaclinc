@@ -1,0 +1,390 @@
+{% extends "base.html" %}
+
+{% block content %}
+<link rel="stylesheet" href="{{ url_for('static', filename='css/clinc-modern.css') }}">
+
+<div class="main">
+    <div class="topbar">
+        <div class="topbar__search">
+            <i class="fas fa-search"></i>
+            <input type="text" placeholder="Buscar hospitalización por paciente...">
+        </div>
+        <div class="flex items-center gap-4">
+            <button class="button button--success" data-bs-toggle="modal" data-bs-target="#modalNuevaHospitalizacion">
+                <i class="fas fa-plus"></i>
+                Nueva Hospitalización
+            </button>
+        </div>
+    </div>
+
+    <div style="padding: 2rem;">
+        <!-- Page Head -->
+        <div class="page-head">
+            <span class="eyebrow">Atención Clínica</span>
+            <h1>Hospitalizaciones</h1>
+            <p>Gestión de pacientes hospitalizados y seguimiento de evolución</p>
+            <div class="page-head__meta">
+                <span class="badge badge--primary">{{ hospitalizaciones|length }} activas</span>
+                <span class="badge badge--info">Camas disponibles</span>
+            </div>
+        </div>
+
+        <!-- Hospitalizaciones List -->
+        {% if hospitalizaciones %}
+        <div class="grid grid--2" style="margin-bottom: 2rem;">
+            {% for hosp in hospitalizaciones %}
+            {% set emg = hosp.emergencia %}
+            <div class="card">
+                <div class="card__head">
+                    <div>
+                        <h2>Hospitalización #{{ hosp.id }}</h2>
+                        {% if emg %}
+                        <p class="text-muted">Emergencia #{{ emg.id }}</p>
+                        {% endif %}
+                    </div>
+                    <div class="flex gap-2">
+                        {% if emg and emg.estado %}
+                        {% if emg.estado == 'hospitalizado' %}
+                        <span class="badge badge--primary">Hospitalizado</span>
+                        {% elif emg.estado == 'en_quirofano' %}
+                        <span class="badge badge--warning">En Quirófano</span>
+                        {% elif emg.estado == 'en_cuarto' %}
+                        <span class="badge badge--info">En Cuarto</span>
+                        {% elif emg.estado == 'dado_de_alta' %}
+                        <span class="badge badge--success">Alta</span>
+                        {% else %}
+                        <span class="badge badge--gray">{{ emg.estado }}</span>
+                        {% endif %}
+                        {% else %}
+                        <span class="badge badge--gray">{{ hosp.estado or 'activa' }}</span>
+                        {% endif %}
+                    </div>
+                </div>
+                <div class="card__body">
+                    <!-- Patient Info -->
+                    <div class="patient-card">
+                        <div class="patient-card__avatar">
+                            {{ hosp.paciente.nombre[0] }}{{ hosp.paciente.apellido[0] }}
+                        </div>
+                        <div class="patient-card__info">
+                            <strong>{{ hosp.paciente.nombre }} {{ hosp.paciente.apellido }}</strong>
+                            <span class="text-muted">{{ hosp.paciente.dni }}</span>
+                        </div>
+                    </div>
+
+                    <!-- Details Grid -->
+                    <div class="grid grid--2" style="margin-bottom: 1rem;">
+                        <div style="padding: 0.75rem; background: var(--color-gray-100); border-radius: var(--radius-lg);">
+                            <small class="text-muted" style="display: block; margin-bottom: 0.25rem;">
+                                <i class="fas fa-user-md"></i> Médico
+                            </small>
+                            <strong>{{ hosp.medico.nombre }} {{ hosp.medico.apellido }}</strong>
+                        </div>
+                        <div style="padding: 0.75rem; background: var(--color-gray-100); border-radius: var(--radius-lg);">
+                            <small class="text-muted" style="display: block; margin-bottom: 0.25rem;">
+                                <i class="fas fa-user-nurse"></i> Enfermera
+                            </small>
+                            <strong>{{ hosp.enfermera.nombre }} {{ hosp.enfermera.apellido }}</strong>
+                        </div>
+                        <div style="padding: 0.75rem; background: var(--color-gray-100); border-radius: var(--radius-lg);">
+                            <small class="text-muted" style="display: block; margin-bottom: 0.25rem;">
+                                <i class="fas fa-calendar"></i> Fecha Ingreso
+                            </small>
+                            <strong>{{ hosp.fecha_ingreso.strftime('%d/%m/%Y %H:%M') }}</strong>
+                        </div>
+                        <div style="padding: 0.75rem; background: var(--color-gray-100); border-radius: var(--radius-lg);">
+                            <small class="text-muted" style="display: block; margin-bottom: 0.25rem;">
+                                <i class="fas fa-clock"></i> Días Hospitalizado
+                            </small>
+                            <strong>{{ hosp.dias_hospitalizado }}</strong>
+                        </div>
+                    </div>
+
+                    {% if hosp.cama %}
+                    <div style="padding: 0.5rem 0.75rem; background: var(--color-blue-soft); border-radius: var(--radius-lg); margin-bottom: 1rem;">
+                        <small class="text-muted" style="color: var(--color-blue);">
+                            <i class="fas fa-bed"></i> Cama: {{ hosp.cama.numero }}
+                        </small>
+                    </div>
+                    {% endif %}
+                </div>
+                <div class="card__foot">
+                    <div class="flex gap-2">
+                        {% if emg and emg.estado not in ['dado_de_alta', None] %}
+                        {% if emg.estado == 'hospitalizado' %}
+                        <button class="button button--ghost button--sm" onclick="abrirModal('modalQuirofano', {{ emg.id }})" title="Pasar a quirófano">
+                            <i class="fas fa-syringe"></i> Quirófano
+                        </button>
+                        <button class="button button--ghost button--sm" onclick="abrirModal('modalCuarto', {{ emg.id }})" title="Pasar a cuarto">
+                            <i class="fas fa-bed"></i> Cuarto
+                        </button>
+                        {% elif emg.estado == 'en_quirofano' %}
+                        <button class="button button--ghost button--sm" onclick="abrirModal('modalCuarto', {{ emg.id }})" title="Pasar a cuarto">
+                            <i class="fas fa-bed"></i> Cuarto
+                        </button>
+                        <form method="POST" action="{{ url_for('hospitalizar_emergencia', id=emg.id) }}" onsubmit="return confirm('¿Regresar al paciente a hospitalización?')">
+                            <button type="submit" class="button button--ghost button--sm" title="Volver a hospitalización">
+                                <i class="fas fa-procedures"></i> A Hospitalización
+                            </button>
+                        </form>
+                        {% elif emg.estado == 'en_cuarto' %}
+                        <button class="button button--ghost button--sm" onclick="abrirModal('modalTratamiento', {{ emg.id }})" title="Aplicar tratamiento">
+                            <i class="fas fa-pills"></i> Tratamiento
+                        </button>
+                        {% endif %}
+                        {% endif %}
+                    </div>
+                    <div class="flex gap-2">
+                        {% if emg and emg.estado not in ['dado_de_alta'] %}
+                        <form method="POST" action="{{ url_for('dar_alta_emergencia', id=emg.id) }}" onsubmit="return confirm('¿Dar de alta al paciente?')">
+                            <button type="submit" class="button button--success button--sm">
+                                <i class="fas fa-check"></i> Alta
+                            </button>
+                        </form>
+                        {% elif hosp.estado == 'activa' %}
+                        <form method="POST" action="{{ url_for('eliminar_hospitalizacion', id=hosp.id) }}" onsubmit="return confirm('¿Dar de alta al paciente?')">
+                            <button type="submit" class="button button--success button--sm">
+                                <i class="fas fa-check"></i> Alta
+                            </button>
+                        </form>
+                        {% endif %}
+                        <a href="{{ url_for('hospitalizacion_orden_laboratorio', hospitalizacion_id=hosp.id) }}" class="button button--ghost button--sm" title="Laboratorio">
+                            <i class="fas fa-flask"></i>
+                        </a>
+                        <a href="{{ url_for('hospitalizacion_orden_imagenologia', hospitalizacion_id=hosp.id) }}" class="button button--ghost button--sm" title="Imagenología">
+                            <i class="fas fa-x-ray"></i>
+                        </a>
+                        <button class="button button--ghost button--sm" data-bs-toggle="modal" data-bs-target="#evolucionModal{{ hosp.id }}" title="Evolución">
+                            <i class="fas fa-history"></i>
+                        </button>
+                    </div>
+                </div>
+            </div>
+            {% endfor %}
+        </div>
+        {% else %}
+        <div class="empty">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6">
+                <path d="M3 20v-1a6 6 0 0 1 6-6h4a6 6 0 0 1 6 6v1M12 2a5 5 0 0 1 5 5v5a5 5 0 0 1-10 0V7a5 5 0 0 1 5-5Z"/>
+            </svg>
+            <strong>No hay hospitalizaciones activas</strong>
+            <p>No hay pacientes hospitalizados en este momento</p>
+        </div>
+        {% endif %}
+    </div>
+</div>
+
+<!-- Modales existentes (mantener funcionalidad) -->
+<!-- Modal Quirófano -->
+<div class="modal fade" id="modalQuirofano" tabindex="-1">
+    <div class="modal-dialog">
+        <div class="modal-content">
+            <div class="modal-header bg-warning">
+                <h5 class="modal-title"><i class="fas fa-syringe me-2"></i>Pasar a Quirófano</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <form method="POST" id="formQuirofano" onsubmit="capturarMedicamentosInsumosHosp(event)">
+                <div class="modal-body">
+                    <p class="text-muted">Se creará la cirugía automáticamente y se registrará el cargo.</p>
+                    <div class="mb-3">
+                        <label class="form-label">Tipo de cirugía</label>
+                        <input type="text" name="tipo_cirugia" class="form-control" placeholder="Ej: Apendicectomía" required>
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label">Duración (horas)</label>
+                        <input type="number" name="duracion_horas" value="1" step="0.5" min="0.5" class="form-control">
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label">Enfermera de quirófano</label>
+                        <select name="enfermera_id" class="form-select">
+                            <option value="">Seleccionar enfermera...</option>
+                            {% for e in enfermeras %}
+                            <option value="{{ e.id }}">{{ e.nombre }} {{ e.apellido }}</option>
+                            {% endfor %}
+                        </select>
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancelar</button>
+                    <button type="submit" class="btn btn-warning">Pasar a Quirófano</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+<!-- Modal Cuarto -->
+<div class="modal fade" id="modalCuarto" tabindex="-1">
+    <div class="modal-dialog">
+        <div class="modal-content">
+            <div class="modal-header bg-info">
+                <h5 class="modal-title"><i class="fas fa-bed me-2"></i>Pasar a Cuarto</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <form method="POST" id="formCuarto">
+                <div class="modal-body">
+                    <p class="text-muted">Seleccione la habitación y cama para el paciente.</p>
+                    <div class="mb-3">
+                        <label class="form-label">Habitación</label>
+                        <select name="habitacion_id" class="form-select" required>
+                            <option value="">Seleccionar habitación...</option>
+                            {% for habitacion in habitaciones %}
+                            <option value="{{ habitacion.id }}">{{ habitacion.numero }} - {{ habitacion.tipo }}</option>
+                            {% endfor %}
+                        </select>
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancelar</button>
+                    <button type="submit" class="btn btn-info">Asignar Cuarto</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+<!-- Modal Tratamiento -->
+<div class="modal fade" id="modalTratamiento" tabindex="-1">
+    <div class="modal-dialog">
+        <div class="modal-content">
+            <div class="modal-header bg-success">
+                <h5 class="modal-title"><i class="fas fa-pills me-2"></i>Aplicar Tratamiento</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <form method="POST" id="formTratamiento">
+                <div class="modal-body">
+                    <p class="text-muted">Seleccione los medicamentos y dosis a aplicar.</p>
+                    <div class="mb-3">
+                        <label class="form-label">Medicamentos</label>
+                        <select class="form-select" name="medicamentos[]" multiple>
+                            {% for medicamento in medicamentos %}
+                            <option value="{{ medicamento.id }}">{{ medicamento.nombre }} ({{ medicamento.presentacion or 'N/D' }})</option>
+                            {% endfor %}
+                        </select>
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancelar</button>
+                    <button type="submit" class="btn btn-success">Aplicar Tratamiento</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+<!-- Modal Nueva Hospitalización -->
+<div class="modal fade" id="modalNuevaHospitalizacion" tabindex="-1">
+    <div class="modal-dialog">
+        <div class="modal-content">
+            <div class="modal-header bg-success text-white">
+                <h5 class="modal-title"><i class="fas fa-plus me-2"></i>Nueva Hospitalización</h5>
+                <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+            </div>
+            <form method="POST" action="{{ url_for('hospitalizaciones') }}">
+                <div class="modal-body">
+                    <div class="mb-3">
+                        <label class="form-label">Paciente</label>
+                        <select name="paciente_id" class="form-select" required>
+                            <option value="">Seleccionar paciente...</option>
+                            {% for paciente in pacientes %}
+                            <option value="{{ paciente.id }}">{{ paciente.nombre }} {{ paciente.apellido }} - {{ paciente.dni }}</option>
+                            {% endfor %}
+                        </select>
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label">Médico Tratante</label>
+                        <select name="medico_id" class="form-select" required>
+                            <option value="">Seleccionar médico...</option>
+                            {% for medico in medicos %}
+                            <option value="{{ medico.id }}">{{ medico.nombre }} {{ medico.apellido }}</option>
+                            {% endfor %}
+                        </select>
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label">Enfermera</label>
+                        <select name="enfermera_id" class="form-select" required>
+                            <option value="">Seleccionar enfermera...</option>
+                            {% for enfermera in enfermeras %}
+                            <option value="{{ enfermera.id }}">{{ enfermera.nombre }} {{ enfermera.apellido }}</option>
+                            {% endfor %}
+                        </select>
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label">Cama</label>
+                        <select name="cama_id" class="form-select" required>
+                            <option value="">Seleccionar cama...</option>
+                            {% for cama in camas %}
+                            <option value="{{ cama.id }}">{{ cama.numero }} - {{ cama.habitacion.numero }}</option>
+                            {% endfor %}
+                        </select>
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancelar</button>
+                    <button type="submit" class="btn btn-success">Hospitalizar</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+<!-- Modales de evolución para cada hospitalización -->
+{% for hosp in hospitalizaciones %}
+<div class="modal fade" id="evolucionModal{{ hosp.id }}" tabindex="-1" aria-labelledby="evolucionModalLabel{{ hosp.id }}" aria-hidden="true">
+  <div class="modal-dialog">
+    <div class="modal-content">
+      <div class="modal-header">
+        <h5 class="modal-title" id="evolucionModalLabel{{ hosp.id }}">Evolución de la Hospitalización #{{ hosp.id }}</h5>
+        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Cerrar"></button>
+      </div>
+      <div class="modal-body">
+        <h6>Medicamentos aplicados</h6>
+        <ul>
+          {% set cirugia = cirugias|selectattr('paciente_id', 'equalto', hosp.paciente_id)|list|first %}
+          {% if cirugia and cirugia.medicamentos_aplicados %}
+            {% for med in cirugia.medicamentos_aplicados|from_json %}
+              <li>{{ med.nombre }}</li>
+            {% endfor %}
+          {% else %}
+            <li class="text-muted">No hay medicamentos registrados</li>
+            {% endif %}
+        </ul>
+        <h6>Insumos usados</h6>
+        <ul>
+          {% if cirugia and cirugia.insumos_usados %}
+            {% for ins in cirugia.insumos_usados|from_json %}
+              <li>{{ ins.nombre }}</li>
+            {% endfor %}
+          {% else %}
+            <li class="text-muted">No hay insumos registrados</li>
+            {% endif %}
+        </ul>
+        <h6>Evolución</h6>
+        <textarea class="form-control" rows="3" readonly>{{ hosp.observaciones }}</textarea>
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cerrar</button>
+      </div>
+    </div>
+  </div>
+</div>
+{% endfor %}
+
+<script>
+function abrirModal(modalId, emergenciaId) {
+    // Set the form action with the emergencia ID
+    const form = document.querySelector('#' + modalId + ' form');
+    if (form && emergenciaId) {
+        form.action = form.action + '/' + emergenciaId;
+    }
+    const modal = new bootstrap.Modal(document.getElementById(modalId));
+    modal.show();
+}
+
+function capturarMedicamentosInsumosHosp(event) {
+    event.preventDefault();
+    // Implementar lógica de captura
+    alert('Funcionalidad en desarrollo');
+}
+</script>
+{% endblock %}

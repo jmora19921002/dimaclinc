@@ -1,0 +1,93 @@
+{% extends "base.html" %}
+
+{% block title %}Mensajes{% endblock %}
+
+{% block content %}
+<div class="container-fluid mt-4">
+    <h2 class="mb-4"><i class="fas fa-comments"></i> Mensajería Interna</h2>
+
+    <div class="card shadow-sm">
+        <div class="card-header bg-primary text-white">
+            <h5 class="mb-0"><i class="fas fa-paper-plane me-2"></i>Nuevo Mensaje</h5>
+        </div>
+        <div class="card-body">
+            <form method="POST" action="{{ url_for('nuevo_mensaje_comunicacion') }}">
+                <div class="row g-2">
+                    <div class="col-md-3">
+                        <select name="destinatario_id" class="form-select" required>
+                            <option value="">Destinatario...</option>
+                            {% for u in usuarios %}
+                            <option value="{{ u.id }}">{{ u.nombre_completo }} ({{ u.username }})</option>
+                            {% endfor %}
+                        </select>
+                    </div>
+                    <div class="col-md-3">
+                        <input type="text" name="asunto" class="form-control" placeholder="Asunto">
+                    </div>
+                    <div class="col-md-4">
+                        <input type="text" name="contenido" class="form-control" placeholder="Contenido del mensaje" required>
+                    </div>
+                    <div class="col-md-2">
+                        <button type="submit" class="btn btn-primary w-100">
+                            <i class="fas fa-send"></i> Enviar
+                        </button>
+                    </div>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <div class="row mt-4">
+        <div class="col-lg-6 mb-4">
+            <div class="card shadow-sm h-100">
+                <div class="card-header bg-success text-white">
+                    <h5 class="mb-0"><i class="fas fa-inbox me-2"></i>Recibidos ({{ mensajes_recibidos|length }})</h5>
+                </div>
+                <div class="card-body">
+                    {% if mensajes_recibidos %}
+                        {% for m in mensajes_recibidos %}
+                        <div class="border rounded p-3 mb-2 {% if not m.leido %}border-primary{% endif %}">
+                            <div class="d-flex justify-content-between">
+                                <strong>{{ m.remitente.nombre_completo }}</strong>
+                                <small class="text-muted">{{ m.fecha.strftime('%d/%m/%Y %H:%M') }}</small>
+                            </div>
+                            <div class="fw-bold small">{{ m.asunto or '(sin asunto)' }}</div>
+                            <div>{{ m.contenido }}</div>
+                            {% if not m.leido %}
+                            <span class="badge bg-primary mt-1">No leído</span>
+                            {% endif %}
+                        </div>
+                        {% endfor %}
+                    {% else %}
+                    <div class="alert alert-info mb-0">No has recibido mensajes.</div>
+                    {% endif %}
+                </div>
+            </div>
+        </div>
+
+        <div class="col-lg-6">
+            <div class="card shadow-sm h-100">
+                <div class="card-header bg-secondary text-white">
+                    <h5 class="mb-0"><i class="fas fa-paper-plane me-2"></i>Enviados ({{ mensajes_enviados|length }})</h5>
+                </div>
+                <div class="card-body">
+                    {% if mensajes_enviados %}
+                        {% for m in mensajes_enviados %}
+                        <div class="border rounded p-3 mb-2">
+                            <div class="d-flex justify-content-between">
+                                <strong>Para: {{ m.destinatario.nombre_completo }}</strong>
+                                <small class="text-muted">{{ m.fecha.strftime('%d/%m/%Y %H:%M') }}</small>
+                            </div>
+                            <div class="fw-bold small">{{ m.asunto or '(sin asunto)' }}</div>
+                            <div>{{ m.contenido }}</div>
+                        </div>
+                        {% endfor %}
+                    {% else %}
+                    <div class="alert alert-info mb-0">No has enviado mensajes.</div>
+                    {% endif %}
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}

@@ -1,0 +1,69 @@
+{% extends "base.html" %}
+
+{% block title %}Calidad Asistencial{% endblock %}
+
+{% block content %}
+<div class="container-fluid mt-4">
+    <h2 class="mb-4"><i class="fas fa-star"></i> Indicadores de Calidad Asistencial</h2>
+
+    <div class="row">
+        <div class="col-md-4 mb-4">
+            <div class="card text-white bg-primary shadow-sm">
+                <div class="card-body text-center">
+                    <i class="fas fa-stethoscope fa-3x mb-2"></i>
+                    <div class="display-5">{{ total_consultas }}</div>
+                    <div class="text-uppercase small">Consultas Realizadas</div>
+                </div>
+            </div>
+        </div>
+        <div class="col-md-4 mb-4">
+            <div class="card text-white bg-danger shadow-sm">
+                <div class="card-body text-center">
+                    <i class="fas fa-ambulance fa-3x mb-2"></i>
+                    <div class="display-5">{{ total_emergencias }}</div>
+                    <div class="text-uppercase small">Emergencias Atendidas</div>
+                </div>
+            </div>
+        </div>
+        <div class="col-md-4 mb-4">
+            <div class="card text-white bg-warning shadow-sm">
+                <div class="card-body text-center">
+                    <i class="fas fa-syringe fa-3x mb-2"></i>
+                    <div class="display-5">{{ total_cirugias }}</div>
+                    <div class="text-uppercase small">Cirugías Realizadas</div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="card shadow-sm">
+        <div class="card-header"><h5 class="mb-0"><i class="fas fa-chart-pie me-2"></i>Distribución de Actividad</h5></div>
+        <div class="card-body">
+            <canvas id="graficaCalidad" style="max-height: 350px;"></canvas>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script src="{{ url_for('static', filename='vendor/chartjs/chart.umd.min.js') }}"></script>
+<script>
+document.addEventListener('DOMContentLoaded', function() {
+    new Chart(document.getElementById('graficaCalidad'), {
+        type: 'pie',
+        data: {
+            labels: ['Consultas', 'Emergencias', 'Cirugías'],
+            datasets: [{
+                data: [{{ total_consultas }}, {{ total_emergencias }}, {{ total_cirugias }}],
+                backgroundColor: ['#667eea', '#dc3545', '#ffc107'],
+                borderWidth: 2
+            }]
+        },
+        options: {
+            responsive: true,
+            plugins: { legend: { position: 'bottom' } }
+        }
+    });
+});
+</script>
+{% endblock %}

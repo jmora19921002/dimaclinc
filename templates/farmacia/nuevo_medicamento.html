@@ -1,0 +1,111 @@
+{% extends 'base.html' %}
+{% block title %}Nuevo Medicamento — Farmacia{% endblock %}
+{% block content %}
+<div class="container-fluid px-4 py-3">
+
+  <div class="d-flex justify-content-between align-items-center mb-4">
+    <div>
+      <nav aria-label="breadcrumb"><ol class="breadcrumb mb-1">
+        <li class="breadcrumb-item"><a href="{{ url_for('farmacia') }}" style="color:#667eea;">Farmacia</a></li>
+        <li class="breadcrumb-item"><a href="{{ url_for('farmacia_inventario') }}" style="color:#667eea;">Inventario</a></li>
+        <li class="breadcrumb-item active">Nuevo Medicamento</li>
+      </ol></nav>
+      <h1 class="h3 fw-bold mb-0" style="color:#667eea;"><i class="fas fa-plus-circle me-2"></i>Registrar Medicamento</h1>
+    </div>
+  </div>
+
+  <div class="row justify-content-center">
+    <div class="col-lg-8">
+      <div class="card border-0 shadow-sm" style="border-radius:14px;">
+        <div class="card-header" style="background:linear-gradient(135deg,#667eea,#764ba2); color:white; border-radius:14px 14px 0 0;">
+          <h6 class="mb-0"><i class="fas fa-pills me-2"></i>Datos del Medicamento</h6>
+        </div>
+        <div class="card-body">
+          <form method="POST" action="{{ url_for('farmacia_nuevo_medicamento') }}">
+            <div class="row g-3">
+              <div class="col-md-4">
+                <label class="form-label fw-semibold">Código *</label>
+                <input type="text" name="codigo" class="form-control" required placeholder="Ej: MED-001">
+              </div>
+              <div class="col-md-8">
+                <label class="form-label fw-semibold">Nombre *</label>
+                <input type="text" name="nombre" class="form-control" required placeholder="Nombre comercial del medicamento">
+              </div>
+              <div class="col-md-6">
+                <label class="form-label fw-semibold">Principio Activo</label>
+                <input type="text" name="principio_activo" class="form-control" placeholder="Ej: Paracetamol">
+              </div>
+              <div class="col-md-6">
+                <label class="form-label fw-semibold">Presentación</label>
+                <input type="text" name="presentacion" class="form-control" placeholder="Ej: Tableta 500mg, Jarabe 250ml">
+              </div>
+              <div class="col-md-6">
+                <label class="form-label fw-semibold">Categoría</label>
+                <input type="text" name="categoria" class="form-control" list="categorias-list"
+                       placeholder="Ej: Analgésico, Antibiótico...">
+                <datalist id="categorias-list">
+                  <option value="Analgésico">
+                  <option value="Antibiótico">
+                  <option value="Antinflamatorio">
+                  <option value="Antihistamínico">
+                  <option value="Antihipertensivo">
+                  <option value="Vitamina / Suplemento">
+                  <option value="Antiparasitario">
+                  <option value="Antifúngico">
+                  <option value="Sedante / Ansiolítico">
+                  <option value="Oftalmológico">
+                  <option value="Tópico">
+                </datalist>
+              </div>
+              <div class="col-md-6">
+                <label class="form-label fw-semibold">Ubicación en Farmacia</label>
+                <input type="text" name="ubicacion" class="form-control" placeholder="Ej: Estante A, Refrigerador 1">
+              </div>
+              <div class="col-md-4">
+                <label class="form-label fw-semibold">Stock Inicial</label>
+                <input type="number" name="stock" class="form-control" value="0" min="0">
+              </div>
+              <div class="col-md-4">
+                <label class="form-label fw-semibold">Stock Mínimo *</label>
+                <input type="number" name="stock_minimo" class="form-control" value="10" min="0">
+                <div class="form-text">Alerta cuando llegue a este nivel</div>
+              </div>
+              <div class="col-md-4">
+                <label class="form-label fw-semibold">Precio Unitario *</label>
+                <div class="input-group">
+                  <span class="input-group-text">Bs</span>
+                  <input type="number" name="precio_unitario" class="form-control" value="0" min="0" step="0.01" required>
+                </div>
+              </div>
+              <div class="col-md-6">
+                <label class="form-label fw-semibold">Fecha de Vencimiento</label>
+                <input type="date" name="fecha_vencimiento" class="form-control">
+              </div>
+              <div class="col-md-6">
+                <label class="form-label fw-semibold">Proveedor</label>
+                <select name="proveedor_id" class="form-select">
+                  <option value="">— Sin proveedor —</option>
+                  {% for p in proveedores %}
+                  <option value="{{ p.id }}">{{ p.razon_social }}</option>
+                  {% endfor %}
+                </select>
+              </div>
+              <div class="col-12">
+                <label class="form-label fw-semibold">Descripción / Observaciones</label>
+                <textarea name="descripcion" class="form-control" rows="2" placeholder="Indicaciones, contraindicaciones, notas..."></textarea>
+              </div>
+            </div>
+            <hr class="my-4">
+            <div class="d-flex gap-2">
+              <button type="submit" class="btn btn-primary flex-grow-1 py-2">
+                <i class="fas fa-save me-2"></i>Registrar Medicamento
+              </button>
+              <a href="{{ url_for('farmacia_inventario') }}" class="btn btn-outline-secondary px-4">Cancelar</a>
+            </div>
+          </form>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}

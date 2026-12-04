@@ -1,0 +1,170 @@
+{% extends "base.html" %}
+
+{% block title %}Business Intelligence{% endblock %}
+
+{% block content %}
+<div class="container-fluid mt-4">
+    <div class="d-flex justify-content-between align-items-center mb-3">
+        <h2><i class="fas fa-chart-bar"></i> Business Intelligence</h2>
+        <div class="form-check form-switch">
+            <input class="form-check-input" type="checkbox" id="autoRefresh" checked>
+            <label class="form-check-label" for="autoRefresh">Actualización automática</label>
+        </div>
+    </div>
+
+    <div class="row">
+        <div class="col-md-3 col-6 mb-4">
+            <div class="card border-start border-primary shadow-sm">
+                <div class="card-body">
+                    <div class="text-uppercase small text-muted">Pacientes</div>
+                    <div class="h3 mb-0" id="kpiPacientes">-</div>
+                </div>
+            </div>
+        </div>
+        <div class="col-md-3 col-6 mb-4">
+            <div class="card border-start border-info shadow-sm">
+                <div class="card-body">
+                    <div class="text-uppercase small text-muted">Médicos</div>
+                    <div class="h3 mb-0" id="kpiMedicos">-</div>
+                </div>
+            </div>
+        </div>
+        <div class="col-md-3 col-6 mb-4">
+            <div class="card border-start border-success shadow-sm">
+                <div class="card-body">
+                    <div class="text-uppercase small text-muted">Consultas</div>
+                    <div class="h3 mb-0" id="kpiConsultas">-</div>
+                </div>
+            </div>
+        </div>
+        <div class="col-md-3 col-6 mb-4">
+            <div class="card border-start border-danger shadow-sm">
+                <div class="card-body">
+                    <div class="text-uppercase small text-muted">Emergencias</div>
+                    <div class="h3 mb-0" id="kpiEmergencias">-</div>
+                </div>
+            </div>
+        </div>
+        <div class="col-md-3 col-6 mb-4">
+            <div class="card border-start border-warning shadow-sm">
+                <div class="card-body">
+                    <div class="text-uppercase small text-muted">Citas Programadas</div>
+                    <div class="h3 mb-0" id="kpiCitas">-</div>
+                </div>
+            </div>
+        </div>
+        <div class="col-md-3 col-6 mb-4">
+            <div class="card border-start border-secondary shadow-sm">
+                <div class="card-body">
+                    <div class="text-uppercase small text-muted">Exámenes</div>
+                    <div class="h3 mb-0" id="kpiExamenes">-</div>
+                </div>
+            </div>
+        </div>
+        <div class="col-md-3 col-6 mb-4">
+            <div class="card border-start border-dark shadow-sm">
+                <div class="card-body">
+                    <div class="text-uppercase small text-muted">Camas Ocupadas</div>
+                    <div class="h3 mb-0" id="kpiCamasOcupadas">-</div>
+                </div>
+            </div>
+        </div>
+        <div class="col-md-3 col-6 mb-4">
+            <div class="card border-start border-success shadow-sm">
+                <div class="card-body">
+                    <div class="text-uppercase small text-muted">Pacientes en Espera</div>
+                    <div class="h3 mb-0" id="kpiRecepcion">-</div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="row">
+        <div class="col-lg-6 mb-4">
+            <div class="card shadow-sm">
+                <div class="card-header"><h6 class="mb-0">Consultas en los últimos 7 días</h6></div>
+                <div class="card-body"><canvas id="graficaConsultas"></canvas></div>
+            </div>
+        </div>
+        <div class="col-lg-6 mb-4">
+            <div class="card shadow-sm">
+                <div class="card-header"><h6 class="mb-0">Actividad por Rol de Usuario</h6></div>
+                <div class="card-body"><canvas id="graficaRoles"></canvas></div>
+            </div>
+        </div>
+    </div>
+
+    <div class="text-center text-muted small mb-3">
+        Última actualización: <span id="ultimaActualizacion">-</span>
+    </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script src="{{ url_for('static', filename='vendor/chartjs/chart.umd.min.js') }}"></script>
+<script>
+document.addEventListener('DOMContentLoaded', function() {
+    var graficaConsultas = null;
+    var graficaRoles = null;
+
+    function cargarDatos() {
+        fetch('{{ url_for("api_dashboard_metrics") }}')
+            .then(function(resp) { return resp.json(); })
+            .then(function(data) {
+                document.getElementById('kpiPacientes').textContent = data.pacientes;
+                document.getElementById('kpiMedicos').textContent = data.medicos;
+                document.getElementById('kpiConsultas').textContent = data.consultas;
+                document.getElementById('kpiEmergencias').textContent = data.emergencias;
+                document.getElementById('kpiCitas').textContent = data.citas_programadas;
+                document.getElementById('kpiExamenes').textContent = data.examenes;
+                document.getElementById('kpiCamasOcupadas').textContent = data.camas_ocupadas;
+                document.getElementById('kpiRecepcion').textContent = data.pacientes_espera;
+
+                var ahora = new Date().toLocaleTimeString();
+                document.getElementById('ultimaActualizacion').textContent = ahora;
+
+                if (graficaConsultas) graficaConsultas.destroy();
+                if (graficaRoles) graficaRoles.destroy();
+
+                graficaConsultas = new Chart(document.getElementById('graficaConsultas'), {
+                    type: 'bar',
+                    data: {
+                        labels: data.consultas_7dias.dias,
+                        datasets: [{
+                            label: 'Consultas',
+                            data: data.consultas_7dias.cantidades,
+                            backgroundColor: 'rgba(102, 126, 234, 0.7)',
+                            borderColor: '#667eea',
+                            borderWidth: 1
+                        }]
+                    },
+                    options: { responsive: true, plugins: { legend: { display: false } }, scales: { y: { beginAtZero: true } } }
+                });
+
+                graficaRoles = new Chart(document.getElementById('graficaRoles'), {
+                    type: 'pie',
+                    data: {
+                        labels: Object.keys(data.usuarios_por_rol),
+                        datasets: [{
+                            data: Object.values(data.usuarios_por_rol),
+                            backgroundColor: ['#667eea', '#28a745', '#ffc107', '#dc3545', '#17a2b8', '#6c757d'],
+                            borderWidth: 2
+                        }]
+                    },
+                    options: { responsive: true, plugins: { legend: { position: 'bottom' } } }
+                });
+            })
+            .catch(function(err) {
+                console.error('Error cargando métricas:', err);
+            });
+    }
+
+    cargarDatos();
+    setInterval(function() {
+        if (document.getElementById('autoRefresh').checked) {
+            cargarDatos();
+        }
+    }, 30000);
+});
+</script>
+{% endblock %}

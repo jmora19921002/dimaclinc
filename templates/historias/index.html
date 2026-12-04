@@ -1,0 +1,214 @@
+{% extends "base.html" %}
+
+{% block content %}
+<link rel="stylesheet" href="{{ url_for('static', filename='css/clinc-modern.css') }}">
+
+<div class="main">
+    <div class="topbar">
+        <div class="topbar__search">
+            <i class="fas fa-search"></i>
+            <input type="text" placeholder="Buscar en historias médicas...">
+        </div>
+        <div class="flex items-center gap-4">
+            <span class="text-muted">
+                <i class="fas fa-user-injured"></i> Pacientes activos
+            </span>
+        </div>
+    </div>
+
+    <div style="padding: 2rem;">
+        <!-- Page Head -->
+        <div class="page-head">
+            <span class="eyebrow">Historia Clínica Electrónica</span>
+            <h1>Historias Médicas</h1>
+            <p>Panel general de historias clínicas y registro médico</p>
+        </div>
+
+        <!-- KPI Cards -->
+        <div class="grid grid--4" style="margin-bottom: 2rem;">
+            <div class="kpi-card" style="--kpi-color: var(--color-teal); --kpi-tint: var(--color-teal-soft);">
+                <div class="kpi-card__icon">
+                    <i class="fas fa-stethoscope"></i>
+                </div>
+                <div class="kpi-card__value">{{ consultas_count|default(0) }}</div>
+                <div class="kpi-card__label">Consultas</div>
+                <div class="kpi-card__trend kpi-card__trend--up">
+                    <i class="fas fa-arrow-up"></i>
+                    <span>Activas</span>
+                </div>
+                <div style="margin-top: 1rem; display: flex; gap: 0.5rem;">
+                    <a href="{{ url_for('consultas') }}" class="button button--ghost button--sm button--full">
+                        <i class="fas fa-eye"></i> Ver
+                    </a>
+                    <a href="{{ url_for('nueva_consulta') }}" class="button button--primary button--sm button--full">
+                        <i class="fas fa-plus"></i> Nueva
+                    </a>
+                </div>
+            </div>
+            
+            <div class="kpi-card" style="--kpi-color: var(--color-red); --kpi-tint: var(--color-red-soft);">
+                <div class="kpi-card__icon">
+                    <i class="fas fa-ambulance"></i>
+                </div>
+                <div class="kpi-card__value">{{ emergencias_count|default(0) }}</div>
+                <div class="kpi-card__label">Emergencias</div>
+                <div class="kpi-card__trend">
+                    <span>Atención urgente</span>
+                </div>
+                <div style="margin-top: 1rem; display: flex; gap: 0.5rem;">
+                    <a href="{{ url_for('emergencias') }}" class="button button--ghost button--sm button--full">
+                        <i class="fas fa-eye"></i> Ver
+                    </a>
+                    <a href="{{ url_for('nueva_emergencia') }}" class="button button--danger button--sm button--full">
+                        <i class="fas fa-plus"></i> Nueva
+                    </a>
+                </div>
+            </div>
+            
+            <div class="kpi-card" style="--kpi-color: var(--color-green); --kpi-tint: var(--color-green-soft);">
+                <div class="kpi-card__icon">
+                    <i class="fas fa-heartbeat"></i>
+                </div>
+                <div class="kpi-card__value">{{ tratamientos_count|default(0) }}</div>
+                <div class="kpi-card__label">Tratamientos</div>
+                <div class="kpi-card__trend kpi-card__trend--up">
+                    <i class="fas fa-arrow-up"></i>
+                    <span>En curso</span>
+                </div>
+                <div style="margin-top: 1rem; display: flex; gap: 0.5rem;">
+                    <a href="{{ url_for('tratamientos') }}" class="button button--ghost button--sm button--full">
+                        <i class="fas fa-eye"></i> Ver
+                    </a>
+                    <a href="{{ url_for('nuevo_tratamiento') }}" class="button button--success button--sm button--full">
+                        <i class="fas fa-plus"></i> Nuevo
+                    </a>
+                </div>
+            </div>
+            
+            <div class="kpi-card" style="--kpi-color: var(--color-blue); --kpi-tint: var(--color-blue-soft);">
+                <div class="kpi-card__icon">
+                    <i class="fas fa-flask"></i>
+                </div>
+                <div class="kpi-card__value">{{ examenes_count|default(0) }}</div>
+                <div class="kpi-card__label">Exámenes</div>
+                <div class="kpi-card__trend">
+                    <span>Laboratorio e imagenología</span>
+                </div>
+                <div style="margin-top: 1rem; display: flex; gap: 0.5rem;">
+                    <a href="{{ url_for('examenes') }}" class="button button--ghost button--sm button--full">
+                        <i class="fas fa-eye"></i> Ver
+                    </a>
+                    <a href="{{ url_for('nuevo_examen') }}" class="button button--primary button--sm button--full">
+                        <i class="fas fa-plus"></i> Nuevo
+                    </a>
+                </div>
+            </div>
+        </div>
+
+        <!-- Acceso Rápido -->
+        <div class="card" style="margin-bottom: 2rem;">
+            <div class="card__head">
+                <div>
+                    <h2>Acceso Rápido</h2>
+                    <p>Acciones frecuentes para registro médico</p>
+                </div>
+            </div>
+            <div class="card__body">
+                <div class="grid grid--4">
+                    <a href="{{ url_for('nueva_consulta') }}" class="card" style="text-decoration: none; text-align: center; padding: 2rem; transition: transform 0.2s;">
+                        <div style="width: 64px; height: 64px; border-radius: 50%; background: var(--color-teal-soft); color: var(--color-teal); display: flex; align-items: center; justify-content: center; margin: 0 auto 1rem;">
+                            <i class="fas fa-stethoscope fa-2x"></i>
+                        </div>
+                        <strong style="color: var(--color-gray-800);">Nueva Consulta</strong>
+                        <p style="color: var(--color-gray-500); font-size: 0.875rem; margin-top: 0.5rem;">Registrar consulta médica</p>
+                    </a>
+                    
+                    <a href="{{ url_for('nueva_emergencia') }}" class="card" style="text-decoration: none; text-align: center; padding: 2rem; transition: transform 0.2s;">
+                        <div style="width: 64px; height: 64px; border-radius: 50%; background: var(--color-red-soft); color: var(--color-red); display: flex; align-items: center; justify-content: center; margin: 0 auto 1rem;">
+                            <i class="fas fa-ambulance fa-2x"></i>
+                        </div>
+                        <strong style="color: var(--color-gray-800);">Nueva Emergencia</strong>
+                        <p style="color: var(--color-gray-500); font-size: 0.875rem; margin-top: 0.5rem;">Atención de urgencias</p>
+                    </a>
+                    
+                    <a href="{{ url_for('nuevo_tratamiento') }}" class="card" style="text-decoration: none; text-align: center; padding: 2rem; transition: transform 0.2s;">
+                        <div style="width: 64px; height: 64px; border-radius: 50%; background: var(--color-green-soft); color: var(--color-green); display: flex; align-items: center; justify-content: center; margin: 0 auto 1rem;">
+                            <i class="fas fa-heartbeat fa-2x"></i>
+                        </div>
+                        <strong style="color: var(--color-gray-800);">Nuevo Tratamiento</strong>
+                        <p style="color: var(--color-gray-500); font-size: 0.875rem; margin-top: 0.5rem;">Prescribir tratamiento</p>
+                    </a>
+                    
+                    <a href="{{ url_for('nuevo_examen') }}" class="card" style="text-decoration: none; text-align: center; padding: 2rem; transition: transform 0.2s;">
+                        <div style="width: 64px; height: 64px; border-radius: 50%; background: var(--color-blue-soft); color: var(--color-blue); display: flex; align-items: center; justify-content: center; margin: 0 auto 1rem;">
+                            <i class="fas fa-flask fa-2x"></i>
+                        </div>
+                        <strong style="color: var(--color-gray-800);">Nuevo Examen</strong>
+                        <p style="color: var(--color-gray-500); font-size: 0.875rem; margin-top: 0.5rem;">Solicitar exámenes</p>
+                    </a>
+                </div>
+            </div>
+        </div>
+
+        <!-- Información del Sistema -->
+        <div class="card">
+            <div class="card__head">
+                <div>
+                    <h2>Información del Sistema</h2>
+                    <p>Capacidades y funcionalidades disponibles</p>
+                </div>
+            </div>
+            <div class="card__body">
+                <div class="grid grid--2">
+                    <div>
+                        <h3 style="font-size: 1.125rem; font-weight: 600; margin-bottom: 1rem; color: var(--color-gray-800);">Funcionalidades Disponibles</h3>
+                        <ul style="list-style: none; padding: 0;">
+                            <li style="padding: 0.75rem 0; border-bottom: 1px solid var(--color-gray-200);">
+                                <strong style="color: var(--color-gray-800);">Consultas:</strong>
+                                <span style="color: var(--color-gray-500);"> Registro de consultas médicas con motivo, exámenes, tratamientos y órdenes médicas</span>
+                            </li>
+                            <li style="padding: 0.75rem 0; border-bottom: 1px solid var(--color-gray-200);">
+                                <strong style="color: var(--color-gray-800);">Emergencias:</strong>
+                                <span style="color: var(--color-gray-500);"> Gestión de casos de emergencia con medicamentos, instrumentos y tiempo de observación</span>
+                            </li>
+                            <li style="padding: 0.75rem 0; border-bottom: 1px solid var(--color-gray-200);">
+                                <strong style="color: var(--color-gray-800);">Tratamientos:</strong>
+                                <span style="color: var(--color-gray-500);"> Seguimiento de tratamientos médicos con asignación de enfermeras</span>
+                            </li>
+                            <li style="padding: 0.75rem 0;">
+                                <strong style="color: var(--color-gray-800);">Exámenes:</strong>
+                                <span style="color: var(--color-gray-500);"> Solicitud y resultados de exámenes médicos con valores específicos</span>
+                            </li>
+                        </ul>
+                    </div>
+                    <div>
+                        <h3 style="font-size: 1.125rem; font-weight: 600; margin-bottom: 1rem; color: var(--color-gray-800);">Características</h3>
+                        <ul style="list-style: none; padding: 0;">
+                            <li style="padding: 0.75rem 0; border-bottom: 1px solid var(--color-gray-200); display: flex; align-items: center; gap: 0.75rem;">
+                                <i class="fas fa-check-circle" style="color: var(--color-green);"></i>
+                                <span style="color: var(--color-gray-500);">Registro completo de historias médicas</span>
+                            </li>
+                            <li style="padding: 0.75rem 0; border-bottom: 1px solid var(--color-gray-200); display: flex; align-items: center; gap: 0.75rem;">
+                                <i class="fas fa-check-circle" style="color: var(--color-green);"></i>
+                                <span style="color: var(--color-gray-500);">Seguimiento de pacientes</span>
+                            </li>
+                            <li style="padding: 0.75rem 0; border-bottom: 1px solid var(--color-gray-200); display: flex; align-items: center; gap: 0.75rem;">
+                                <i class="fas fa-check-circle" style="color: var(--color-green);"></i>
+                                <span style="color: var(--color-gray-500);">Asignación de personal médico</span>
+                            </li>
+                            <li style="padding: 0.75rem 0; border-bottom: 1px solid var(--color-gray-200); display: flex; align-items: center; gap: 0.75rem;">
+                                <i class="fas fa-check-circle" style="color: var(--color-green);"></i>
+                                <span style="color: var(--color-gray-500);">Control de medicamentos e instrumentos</span>
+                            </li>
+                            <li style="padding: 0.75rem 0; display: flex; align-items: center; gap: 0.75rem;">
+                                <i class="fas fa-check-circle" style="color: var(--color-green);"></i>
+                                <span style="color: var(--color-gray-500);">Registro de resultados de exámenes</span>
+                            </li>
+                        </ul>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}

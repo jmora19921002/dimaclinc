@@ -1,0 +1,210 @@
+{% extends "base.html" %}
+
+{% block title %}Bioanalistas - Dima Clinic{% endblock %}
+
+{% block content %}
+<div class="container-fluid">
+    <div class="d-flex justify-content-between align-items-center mb-4">
+        <h2><i class="fas fa-flask text-info me-2"></i>Bioanalistas</h2>
+        <a href="{{ url_for('nuevo_bioanalista') }}" class="btn btn-success">
+            <i class="fas fa-plus me-2"></i>Nuevo Bioanalista
+        </a>
+    </div>
+
+    <!-- Estadísticas rápidas -->
+    <div class="row mb-4">
+        <div class="col-md-3">
+            <div class="card bg-primary text-white">
+                <div class="card-body">
+                    <h5 class="card-title">Total Bioanalistas</h5>
+                    <h2 class="display-4">{{ bioanalistas|length }}</h2>
+                </div>
+            </div>
+        </div>
+        <div class="col-md-3">
+            <div class="card bg-success text-white">
+                <div class="card-body">
+                    <h5 class="card-title">Activos</h5>
+                    <h2 class="display-4">{{ bioanalistas|selectattr('activo')|list|length }}</h2>
+                </div>
+            </div>
+        </div>
+        <div class="col-md-3">
+            <div class="card bg-info text-white">
+                <div class="card-body">
+                    <h5 class="card-title">Especialidades</h5>
+                    <h2 class="display-4">{{ bioanalistas|map(attribute='tipo')|unique|list|length }}</h2>
+                </div>
+            </div>
+        </div>
+        <div class="col-md-3">
+            <div class="card bg-warning text-white">
+                <div class="card-body">
+                    <h5 class="card-title">Análisis Realizados</h5>
+                    <h2 class="display-4">0</h2>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Tabla de Bioanalistas -->
+    <div class="card">
+        <div class="card-header">
+            <h5 class="mb-0"><i class="fas fa-list me-2"></i>Lista de Bioanalistas</h5>
+        </div>
+        <div class="card-body">
+            {% if bioanalistas %}
+            <div class="table-responsive">
+                <table class="table table-hover" id="tablaBioanalistas">
+                    <thead class="table-light">
+                        <tr>
+                            <th>RIF</th>
+                            <th>Nombre Completo</th>
+                            <th>Especialidad</th>
+                            <th>Email</th>
+                            <th>Teléfono</th>
+                            <th>Análisis</th>
+                            <th>Fecha Registro</th>
+                            <th>Estado</th>
+                            <th>Acciones</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for bioanalista in bioanalistas %}
+                        <tr>
+                            <td><span class="badge bg-secondary">{{ bioanalista.rif }}</span></td>
+                            <td>
+                                <div class="d-flex align-items-center">
+                                    <i class="fas fa-user-tie text-primary me-2"></i>
+                                    <div>
+                                        <strong>{{ bioanalista.nombre }} {{ bioanalista.apellido }}</strong>
+                                        {% if bioanalista.direccion %}
+                                        <br><small class="text-muted">{{ bioanalista.direccion[:30] }}{% if bioanalista.direccion|length > 30 %}...{% endif %}</small>
+                                        {% endif %}
+                                    </div>
+                                </div>
+                            </td>
+                            <td>
+                                <span class="badge bg-info">{{ bioanalista.tipo or 'General' }}</span>
+                            </td>
+                            <td>
+                                <i class="fas fa-envelope text-muted me-1"></i>
+                                {{ bioanalista.email }}
+                            </td>
+                            <td>
+                                <i class="fas fa-phone text-muted me-1"></i>
+                                {{ bioanalista.telefono or 'No especificado' }}
+                            </td>
+                            <td>
+                                <span class="badge bg-success">0</span>
+                            </td>
+                            <td>
+                                <div class="d-flex align-items-center">
+                                    <i class="fas fa-calendar text-warning me-2"></i>
+                                    <div>
+                                        <strong>{{ bioanalista.fecha_registro.strftime('%d/%m/%Y') }}</strong>
+                                        <br><small class="text-muted">{{ bioanalista.fecha_registro.strftime('%H:%M') }}</small>
+                                    </div>
+                                </div>
+                            </td>
+                            <td>
+                                {% if bioanalista.activo %}
+                                    <span class="badge bg-success">Activo</span>
+                                {% else %}
+                                    <span class="badge bg-secondary">Inactivo</span>
+                                {% endif %}
+                            </td>
+                            <td>
+                                <div class="btn-group" role="group">
+                                    <button type="button" class="btn btn-sm btn-outline-primary" 
+                                            data-bs-toggle="modal" data-bs-target="#modalDetalle{{ bioanalista.id }}">
+                                        <i class="fas fa-eye"></i>
+                                    </button>
+                                    <a href="{{ url_for('editar_bioanalista', id=bioanalista.id) }}" 
+                                       class="btn btn-sm btn-outline-warning">
+                                        <i class="fas fa-edit"></i>
+                                    </a>
+                                    <button type="button" class="btn btn-sm btn-outline-danger" 
+                                            onclick="eliminarBioanalista({{ bioanalista.id }})">
+                                        <i class="fas fa-trash"></i>
+                                    </button>
+                                </div>
+                            </td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+            {% else %}
+            <div class="text-center py-5">
+                <i class="fas fa-flask fa-3x text-muted mb-3"></i>
+                <h5 class="text-muted">No hay bioanalistas registrados</h5>
+                <p class="text-muted">Comience registrando un nuevo bioanalista</p>
+                <a href="{{ url_for('nuevo_bioanalista') }}" class="btn btn-success">
+                    <i class="fas fa-plus me-2"></i>Registrar Bioanalista
+                </a>
+            </div>
+            {% endif %}
+        </div>
+    </div>
+</div>
+
+<!-- Modales de detalle -->
+{% for bioanalista in bioanalistas %}
+<div class="modal fade" id="modalDetalle{{ bioanalista.id }}" tabindex="-1">
+    <div class="modal-dialog modal-lg">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title">
+                    <i class="fas fa-flask text-info me-2"></i>Detalle del Bioanalista
+                </h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body">
+                <div class="row">
+                    <div class="col-md-6">
+                        <h6><i class="fas fa-user me-2"></i>Información Personal</h6>
+                        <p><strong>RIF:</strong> {{ bioanalista.rif }}<br>
+                        <strong>Nombre:</strong> {{ bioanalista.nombre }} {{ bioanalista.apellido }}<br>
+                        <strong>Email:</strong> {{ bioanalista.email }}<br>
+                        <strong>Teléfono:</strong> {{ bioanalista.telefono or 'No especificado' }}<br>
+                        <strong>Dirección:</strong> {{ bioanalista.direccion or 'No especificada' }}</p>
+                    </div>
+                    <div class="col-md-6">
+                        <h6><i class="fas fa-graduation-cap me-2"></i>Información Profesional</h6>
+                        <p><strong>Especialidad:</strong> {{ bioanalista.tipo or 'General' }}<br>
+                        <strong>Estado:</strong> 
+                        <span class="badge bg-{{ 'success' if bioanalista.activo else 'secondary' }}">
+                            {{ 'Activo' if bioanalista.activo else 'Inactivo' }}
+                        </span><br>
+                        <strong>Fecha Registro:</strong> {{ bioanalista.fecha_registro.strftime('%d/%m/%Y %H:%M') }}</p>
+                    </div>
+                </div>
+                <hr>
+                <div class="row">
+                    <div class="col-12">
+                        <h6><i class="fas fa-chart-line me-2"></i>Estadísticas</h6>
+                        <p><strong>Análisis Realizados:</strong> 0</p>
+                    </div>
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cerrar</button>
+                <a href="{{ url_for('editar_bioanalista', id=bioanalista.id) }}" class="btn btn-warning">
+                    <i class="fas fa-edit me-2"></i>Editar
+                </a>
+            </div>
+        </div>
+    </div>
+</div>
+{% endfor %}
+
+<script>
+function eliminarBioanalista(id) {
+    if (confirm('¿Está seguro de eliminar este bioanalista?')) {
+        // Aquí se puede agregar la lógica para eliminar
+        console.log('Eliminar bioanalista:', id);
+    }
+}
+</script>
+{% endblock %}

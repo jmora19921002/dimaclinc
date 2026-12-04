@@ -1,0 +1,234 @@
+{% extends "base.html" %}
+
+{% block content %}
+<div class="container-fluid">
+    <div class="d-flex justify-content-between flex-wrap flex-md-nowrap align-items-center pt-3 pb-2 mb-3 border-bottom">
+        <h1 class="h2"><i class="fas fa-heartbeat me-2"></i>Registro de Signos Vitales</h1>
+        <div class="btn-toolbar mb-2 mb-md-0">
+            <button class="btn btn-success" data-bs-toggle="modal" data-bs-target="#modalNuevoSigno">
+                <i class="fas fa-plus me-2"></i>Nuevo Registro
+            </button>
+        </div>
+    </div>
+
+    <!-- Filtros -->
+    <div class="card shadow mb-4">
+        <div class="card-body">
+            <form method="GET" class="row g-3">
+                <div class="col-md-3">
+                    <label class="form-label">Paciente</label>
+                    <select name="paciente_id" class="form-select">
+                        <option value="">Todos</option>
+                        {% for paciente in pacientes %}
+                        <option value="{{ paciente.id }}" {% if request.args.get('paciente_id')|int == paciente.id %}selected{% endif %}>
+                            {{ paciente.nombre }} {{ paciente.apellido }}
+                        </option>
+                        {% endfor %}
+                    </select>
+                </div>
+                <div class="col-md-3">
+                    <label class="form-label">Fecha Desde</label>
+                    <input type="date" name="fecha_desde" class="form-control" value="{{ request.args.get('fecha_desde', '') }}">
+                </div>
+                <div class="col-md-3">
+                    <label class="form-label">Fecha Hasta</label>
+                    <input type="date" name="fecha_hasta" class="form-control" value="{{ request.args.get('fecha_hasta', '') }}">
+                </div>
+                <div class="col-md-3 d-flex align-items-end">
+                    <button type="submit" class="btn btn-primary me-2">
+                        <i class="fas fa-search"></i> Filtrar
+                    </button>
+                    <a href="{{ url_for('enfermeria_signos') }}" class="btn btn-secondary">
+                        <i class="fas fa-times"></i> Limpiar
+                    </a>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- Tabla de Signos Vitales -->
+    <div class="card shadow">
+        <div class="card-body">
+            <div class="table-responsive">
+                <table class="table table-striped table-hover">
+                    <thead class="table-dark">
+                        <tr>
+                            <th>Fecha</th>
+                            <th>Paciente</th>
+                            <th>Enfermera</th>
+                            <th>Presión Arterial</th>
+                            <th>F.C.</th>
+                            <th>F.R.</th>
+                            <th>Temp.</th>
+                            <th>SpO2</th>
+                            <th>Acciones</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for signo in signos %}
+                        <tr>
+                            <td>{{ signo.fecha_registro.strftime('%d/%m/%Y %H:%M') }}</td>
+                            <td>
+                                <strong>{{ signo.paciente.nombre }} {{ signo.paciente.apellido }}</strong><br>
+                                <small class="text-muted">Cédula: {{ signo.paciente.dni }}</small>
+                            </td>
+                            <td>{{ signo.enfermera.nombre }} {{ signo.enfermera.apellido }}</td>
+                            <td>
+                                {% if signo.presion_arterial_sistolica and signo.presion_arterial_diastolica %}
+                                {{ signo.presion_arterial_sistolica|int }}/{{ signo.presion_arterial_diastolica|int }} mmHg
+                                {% else %}
+                                -
+                                {% endif %}
+                            </td>
+                            <td>{{ signo.frecuencia_cardiaca or '-' }} lpm</td>
+                            <td>{{ signo.frecuencia_respiratoria or '-' }} rpm</td>
+                            <td>{{ signo.temperatura or '-' }} °C</td>
+                            <td>{{ signo.saturacion_oxigeno or '-' }} %</td>
+                            <td>
+                                <button class="btn btn-sm btn-info" onclick="verDetalle({{ signo.id }})">
+                                    <i class="fas fa-eye"></i> Ver
+                                </button>
+                            </td>
+                        </tr>
+                        {% else %}
+                        <tr>
+                            <td colspan="9" class="text-center">No hay registros de signos vitales</td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Modal Nuevo Registro -->
+<div class="modal fade" id="modalNuevoSigno" tabindex="-1">
+    <div class="modal-dialog modal-lg">
+        <div class="modal-content">
+            <div class="modal-header bg-success text-white">
+                <h5 class="modal-title"><i class="fas fa-heartbeat me-2"></i>Registrar Signos Vitales</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <form method="POST">
+                <div class="modal-body">
+                    <div class="row">
+                        <div class="col-md-6 mb-3">
+                            <label class="form-label">Paciente</label>
+                            <select name="paciente_id" class="form-select" required>
+                                <option value="">Seleccionar paciente...</option>
+                                {% for paciente in pacientes %}
+                                <option value="{{ paciente.id }}">{{ paciente.nombre }} {{ paciente.apellido }}</option>
+                                {% endfor %}
+                            </select>
+                        </div>
+                        <div class="col-md-6 mb-3">
+                            <label class="form-label">Hospitalización (opcional)</label>
+                            <select name="hospitalizacion_id" class="form-select">
+                                <option value="">Sin hospitalización activa</option>
+                                {% for hosp in hospitalizaciones %}
+                                <option value="{{ hosp.id }}">Hosp. #{{ hosp.id }} - {{ hosp.paciente.nombre }}</option>
+                                {% endfor %}
+                            </select>
+                        </div>
+                    </div>
+                    <div class="row">
+                        <div class="col-md-4 mb-3">
+                            <label class="form-label">Presión Sistólica (mmHg)</label>
+                            <input type="number" name="presion_arterial_sistolica" class="form-control" placeholder="120">
+                        </div>
+                        <div class="col-md-4 mb-3">
+                            <label class="form-label">Presión Diastólica (mmHg)</label>
+                            <input type="number" name="presion_arterial_diastolica" class="form-control" placeholder="80">
+                        </div>
+                        <div class="col-md-4 mb-3">
+                            <label class="form-label">Frecuencia Cardíaca (lpm)</label>
+                            <input type="number" name="frecuencia_cardiaca" class="form-control" placeholder="72">
+                        </div>
+                    </div>
+                    <div class="row">
+                        <div class="col-md-4 mb-3">
+                            <label class="form-label">Frecuencia Respiratoria (rpm)</label>
+                            <input type="number" name="frecuencia_respiratoria" class="form-control" placeholder="16">
+                        </div>
+                        <div class="col-md-4 mb-3">
+                            <label class="form-label">Temperatura (°C)</label>
+                            <input type="number" step="0.1" name="temperatura" class="form-control" placeholder="36.5">
+                        </div>
+                        <div class="col-md-4 mb-3">
+                            <label class="form-label">Saturación O2 (%)</label>
+                            <input type="number" name="saturacion_oxigeno" class="form-control" placeholder="98">
+                        </div>
+                    </div>
+                    <div class="row">
+                        <div class="col-md-4 mb-3">
+                            <label class="form-label">Peso (kg)</label>
+                            <input type="number" step="0.1" name="peso" class="form-control" placeholder="70">
+                        </div>
+                        <div class="col-md-4 mb-3">
+                            <label class="form-label">Altura (cm)</label>
+                            <input type="number" name="altura" class="form-control" placeholder="170">
+                        </div>
+                        <div class="col-md-4 mb-3">
+                            <label class="form-label">Glucosa (mg/dL)</label>
+                            <input type="number" name="glucosa" class="form-control" placeholder="100">
+                        </div>
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label">Observaciones</label>
+                        <textarea name="observaciones" class="form-control" rows="2"></textarea>
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancelar</button>
+                    <button type="submit" class="btn btn-success">Guardar</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+<!-- Modal Ver Detalle -->
+<div class="modal fade" id="modalDetalle" tabindex="-1">
+    <div class="modal-dialog">
+        <div class="modal-content">
+            <div class="modal-header bg-info text-white">
+                <h5 class="modal-title"><i class="fas fa-eye me-2"></i>Detalle de Signos Vitales</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body" id="detalleContent">
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cerrar</button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script>
+function verDetalle(id) {
+    fetch(`/enfermeria/signos/${id}/detalle`)
+        .then(response => response.json())
+        .then(data => {
+            const html = `
+                <table class="table table-bordered">
+                    <tr><th>Paciente</th><td>${data.paciente}</td></tr>
+                    <tr><th>Enfermera</th><td>${data.enfermera}</td></tr>
+                    <tr><th>Fecha</th><td>${data.fecha}</td></tr>
+                    <tr><th>Presión Arterial</th><td>${data.presion || '-'}</td></tr>
+                    <tr><th>Frecuencia Cardíaca</th><td>${data.fc || '-'} lpm</td></tr>
+                    <tr><th>Frecuencia Respiratoria</th><td>${data.fr || '-'} rpm</td></tr>
+                    <tr><th>Temperatura</th><td>${data.temp || '-'} °C</td></tr>
+                    <tr><th>Saturación O2</th><td>${data.spo2 || '-'} %</td></tr>
+                    <tr><th>Peso</th><td>${data.peso || '-'} kg</td></tr>
+                    <tr><th>Altura</th><td>${data.altura || '-'} cm</td></tr>
+                    <tr><th>Glucosa</th><td>${data.glucosa || '-'} mg/dL</td></tr>
+                    <tr><th>Observaciones</th><td>${data.observaciones || '-'}</td></tr>
+                </table>
+            `;
+            document.getElementById('detalleContent').innerHTML = html;
+            new bootstrap.Modal(document.getElementById('modalDetalle')).show();
+        });
+}
+</script>
+{% endblock %}

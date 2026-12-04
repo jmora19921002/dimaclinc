@@ -1,0 +1,236 @@
+{% extends 'base.html' %}
+{% block title %}Editar {{ factura.numero_factura }} — Medisoft{% endblock %}
+
+{% block content %}
+<div class="container-fluid px-4 py-3">
+
+  <div class="d-flex justify-content-between align-items-center mb-4">
+    <div>
+      <nav aria-label="breadcrumb">
+        <ol class="breadcrumb mb-1">
+          <li class="breadcrumb-item"><a href="{{ url_for('facturacion') }}" style="color:#667eea;">Facturación</a></li>
+          <li class="breadcrumb-item"><a href="{{ url_for('detalle_factura', id=factura.id) }}" style="color:#667eea;">{{ factura.numero_factura }}</a></li>
+          <li class="breadcrumb-item active">Editar</li>
+        </ol>
+      </nav>
+      <h1 class="h3 fw-bold mb-0" style="color:#667eea;">
+        <i class="fas fa-edit me-2"></i>Editar Factura {{ factura.numero_factura }}
+      </h1>
+    </div>
+  </div>
+
+  <form method="POST" action="{{ url_for('editar_factura', id=factura.id) }}" id="facturaForm">
+    <div class="row g-4">
+
+      <div class="col-lg-8">
+        <!-- Datos del encabezado -->
+        <div class="card border-0 shadow-sm mb-4" style="border-radius:12px;">
+          <div class="card-header" style="background:linear-gradient(135deg,#667eea,#764ba2);color:white;border-radius:12px 12px 0 0;">
+            <h6 class="mb-0"><i class="fas fa-user me-2"></i>Datos del Paciente</h6>
+          </div>
+          <div class="card-body">
+            <div class="row g-3">
+              <div class="col-md-6">
+                <label class="form-label fw-semibold">Paciente *</label>
+                <select name="paciente_id" class="form-select" required>
+                  {% for p in pacientes %}
+                  <option value="{{ p.id }}" {% if p.id==factura.paciente_id %}selected{% endif %}>
+                    {{ p.apellido }}, {{ p.nombre }} ({{ p.dni }})
+                  </option>
+                  {% endfor %}
+                </select>
+              </div>
+              <div class="col-md-6">
+                <label class="form-label fw-semibold">Médico</label>
+                <select name="medico_id" class="form-select">
+                  <option value="">— Opcional —</option>
+                  {% for m in medicos %}
+                  <option value="{{ m.id }}" {% if factura.medico_id and m.id==factura.medico_id %}selected{% endif %}>
+                    Dr. {{ m.apellido }}, {{ m.nombre }}
+                  </option>
+                  {% endfor %}
+                </select>
+              </div>
+              <div class="col-md-6">
+                <label class="form-label fw-semibold">Fecha Vencimiento</label>
+                <input type="date" name="fecha_vencimiento" class="form-control"
+                       value="{{ factura.fecha_vencimiento.isoformat() if factura.fecha_vencimiento else '' }}">
+              </div>
+              <div class="col-md-6">
+                <label class="form-label fw-semibold">Estado</label>
+                <select name="estado" class="form-select">
+                  {% for e in ['borrador','emitida'] %}
+                  <option value="{{ e }}" {% if factura.estado==e %}selected{% endif %}>
+                    {{ e.capitalize() }}
+                  </option>
+                  {% endfor %}
+                </select>
+              </div>
+              <div class="col-12">
+                <label class="form-label fw-semibold">Observaciones</label>
+                <textarea name="observaciones" class="form-control" rows="2">{{ factura.observaciones or '' }}</textarea>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Tabla de ítems -->
+        <div class="card border-0 shadow-sm" style="border-radius:12px;">
+          <div class="card-header bg-light d-flex justify-content-between align-items-center" style="border-radius:12px 12px 0 0;">
+            <h6 class="mb-0 fw-bold"><i class="fas fa-list me-2"></i>Detalle de Servicios</h6>
+            <button type="button" class="btn btn-sm btn-primary" onclick="agregarFila()">
+              <i class="fas fa-plus me-1"></i>Agregar Fila
+            </button>
+          </div>
+          <div class="card-body p-0">
+            <div class="table-responsive">
+              <table class="table mb-0 align-middle" id="tablaItems">
+                <thead class="table-light">
+                  <tr>
+                    <th class="px-3" style="min-width:200px;">Descripción</th>
+                    <th style="width:120px;">Catálogo</th>
+                    <th style="width:80px;" class="text-center">Cant.</th>
+                    <th style="width:120px;" class="text-end">P. Unit.</th>
+                    <th style="width:120px;" class="text-end">Subtotal</th>
+                    <th style="width:50px;"></th>
+                  </tr>
+                </thead>
+                <tbody id="filasItems">
+                  {% for item in factura.items %}
+                  <tr class="fila-item">
+                    <td class="px-3">
+                      <input type="text" name="descripcion[]" class="form-control form-control-sm"
+                             value="{{ item.descripcion }}" required>
+                    </td>
+                    <td>
+                      <select class="form-select form-select-sm select-servicio" name="servicio_id[]"
+                              onchange="cargarPrecioServicio(this)">
+                        <option value="">Seleccionar...</option>
+                        {% for s in servicios %}
+                        <option value="{{ s.id }}" {% if item.servicio_id==s.id %}selected{% endif %}
+                                data-precio="{{ s.precio }}">{{ s.nombre }}</option>
+                        {% endfor %}
+                      </select>
+                    </td>
+                    <td>
+                      <input type="number" name="cantidad[]" class="form-control form-control-sm text-center input-cant"
+                             value="{{ item.cantidad }}" min="0.01" step="0.01" onchange="calcularFila(this)">
+                    </td>
+                    <td>
+                      <input type="number" name="precio_unitario[]" class="form-control form-control-sm text-end input-precio"
+                             value="{{ item.precio_unitario }}" min="0" step="0.01" onchange="calcularFila(this)">
+                    </td>
+                    <td class="text-end pe-2">
+                      <span class="subtotal-fila fw-semibold">{{ '{:.2f}'.format(item.subtotal) }}</span>
+                    </td>
+                    <td class="text-center">
+                      <button type="button" class="btn btn-sm btn-outline-danger" onclick="eliminarFila(this)">
+                        <i class="fas fa-times"></i>
+                      </button>
+                    </td>
+                  </tr>
+                  {% endfor %}
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Columna derecha: totales -->
+      <div class="col-lg-4">
+        <div class="card border-0 shadow-sm" style="border-radius:12px; position:sticky; top:20px;">
+          <div class="card-header" style="background:linear-gradient(135deg,#667eea,#764ba2);color:white;border-radius:12px 12px 0 0;">
+            <h6 class="mb-0"><i class="fas fa-calculator me-2"></i>Resumen</h6>
+          </div>
+          <div class="card-body">
+            <div class="mb-3">
+              <label class="form-label fw-semibold">Descuento</label>
+              <input type="number" name="descuento" id="descuento" class="form-control"
+                     value="{{ factura.descuento }}" min="0" step="0.01" onchange="actualizarTotales()">
+            </div>
+            <div class="mb-3">
+              <label class="form-label fw-semibold">IVA (%)</label>
+              <input type="number" name="impuesto" id="impuesto" class="form-control"
+                     value="{{ factura.impuesto }}" min="0" max="100" step="0.01" onchange="actualizarTotales()">
+            </div>
+            <hr>
+            <div class="d-flex justify-content-between mb-2">
+              <span class="text-muted">Subtotal:</span>
+              <span id="resumen-subtotal" class="fw-semibold">{{ '{:.2f}'.format(factura.subtotal) }}</span>
+            </div>
+            <div class="d-flex justify-content-between mb-2">
+              <span class="text-muted text-success">IVA:</span>
+              <span id="resumen-iva">0.00</span>
+            </div>
+            <div class="d-flex justify-content-between mb-3 fs-5 border-top pt-2">
+              <span class="fw-bold" style="color:#667eea;">TOTAL:</span>
+              <span id="resumen-total" class="fw-bold" style="color:#667eea;">{{ '{:.2f}'.format(factura.total) }}</span>
+            </div>
+            <button type="submit" class="btn btn-warning w-100 py-2">
+              <i class="fas fa-save me-2"></i>Guardar Cambios
+            </button>
+            <a href="{{ url_for('detalle_factura', id=factura.id) }}" class="btn btn-outline-secondary w-100 mt-2">
+              Cancelar
+            </a>
+          </div>
+        </div>
+      </div>
+    </div>
+  </form>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+const serviciosData = {
+  {% for s in servicios %}
+  {{ s.id }}: { nombre: '{{ s.nombre|e }}', precio: {{ s.precio }} }{% if not loop.last %},{% endif %}
+  {% endfor %}
+};
+function agregarFila() {
+  const tbody = document.getElementById('filasItems');
+  const html = `<tr class="fila-item">
+    <td class="px-3"><input type="text" name="descripcion[]" class="form-control form-control-sm" placeholder="Descripción"></td>
+    <td><select class="form-select form-select-sm select-servicio" name="servicio_id[]" onchange="cargarPrecioServicio(this)">
+      <option value="">Seleccionar...</option>
+      {% for s in servicios %}<option value="{{ s.id }}" data-precio="{{ s.precio }}">{{ s.nombre }}</option>{% endfor %}
+    </select></td>
+    <td><input type="number" name="cantidad[]" class="form-control form-control-sm text-center input-cant" value="1" min="0.01" step="0.01" onchange="calcularFila(this)"></td>
+    <td><input type="number" name="precio_unitario[]" class="form-control form-control-sm text-end input-precio" value="0" min="0" step="0.01" onchange="calcularFila(this)"></td>
+    <td class="text-end pe-2"><span class="subtotal-fila fw-semibold">0.00</span></td>
+    <td class="text-center"><button type="button" class="btn btn-sm btn-outline-danger" onclick="eliminarFila(this)"><i class="fas fa-times"></i></button></td>
+  </tr>`;
+  tbody.insertAdjacentHTML('beforeend', html);
+}
+function eliminarFila(btn) { btn.closest('.fila-item').remove(); actualizarTotales(); }
+function cargarPrecioServicio(sel) {
+  const fila = sel.closest('.fila-item');
+  const id = parseInt(sel.value);
+  if (id && serviciosData[id]) {
+    fila.querySelector('input[name="descripcion[]"]').value = serviciosData[id].nombre;
+    fila.querySelector('.input-precio').value = serviciosData[id].precio.toFixed(2);
+  }
+  calcularFila(sel);
+}
+function calcularFila(el) {
+  const fila = el.closest('.fila-item');
+  const sub = (parseFloat(fila.querySelector('.input-cant').value)||0) * (parseFloat(fila.querySelector('.input-precio').value)||0);
+  fila.querySelector('.subtotal-fila').textContent = sub.toFixed(2);
+  actualizarTotales();
+}
+function actualizarTotales() {
+  let subtotal = 0;
+  document.querySelectorAll('.fila-item').forEach(f => {
+    subtotal += (parseFloat(f.querySelector('.input-cant').value)||0) * (parseFloat(f.querySelector('.input-precio').value)||0);
+  });
+  const desc = parseFloat(document.getElementById('descuento').value)||0;
+  const pct = parseFloat(document.getElementById('impuesto').value)||0;
+  const iva = (subtotal - desc) * (pct / 100);
+  document.getElementById('resumen-subtotal').textContent = subtotal.toFixed(2);
+  document.getElementById('resumen-iva').textContent = iva.toFixed(2);
+  document.getElementById('resumen-total').textContent = (subtotal - desc + iva).toFixed(2);
+}
+actualizarTotales();
+</script>
+{% endblock %}

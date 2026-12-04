@@ -1,0 +1,121 @@
+{% extends 'base.html' %}
+{% block title %}Movimientos — {{ med.nombre }}{% endblock %}
+{% block content %}
+<div class="container-fluid px-4 py-3">
+
+  <div class="d-flex justify-content-between align-items-center mb-4">
+    <div>
+      <nav aria-label="breadcrumb"><ol class="breadcrumb mb-1">
+        <li class="breadcrumb-item"><a href="{{ url_for('farmacia') }}" style="color:#667eea;">Farmacia</a></li>
+        <li class="breadcrumb-item"><a href="{{ url_for('farmacia_inventario') }}" style="color:#667eea;">Inventario</a></li>
+        <li class="breadcrumb-item active">Movimientos</li>
+      </ol></nav>
+      <h1 class="h3 fw-bold mb-0" style="color:#667eea;">
+        <i class="fas fa-history me-2"></i>{{ med.nombre }}
+      </h1>
+      <p class="text-muted mb-0 small">Código: {{ med.codigo }} &bull; Stock actual: <strong class="text-success">{{ med.stock }} uds</strong></p>
+    </div>
+    <a href="{{ url_for('farmacia_inventario') }}" class="btn btn-outline-secondary">
+      <i class="fas fa-arrow-left me-2"></i>Volver
+    </a>
+  </div>
+
+  <!-- Resumen del medicamento -->
+  <div class="row g-3 mb-4">
+    <div class="col-md-2">
+      <div class="card border-0 shadow-sm text-center py-3" style="border-radius:12px;">
+        <div class="fw-bold fs-3 {% if med.stock <= 0 %}text-danger{% elif med.esta_bajo_stock %}text-warning{% else %}text-success{% endif %}">{{ med.stock }}</div>
+        <div class="text-muted small">Stock Actual</div>
+      </div>
+    </div>
+    <div class="col-md-2">
+      <div class="card border-0 shadow-sm text-center py-3" style="border-radius:12px;">
+        <div class="fw-bold fs-4 text-secondary">{{ med.stock_minimo }}</div>
+        <div class="text-muted small">Stock Mínimo</div>
+      </div>
+    </div>
+    <div class="col-md-3">
+      <div class="card border-0 shadow-sm text-center py-3" style="border-radius:12px;">
+        <div class="fw-bold text-primary">{{ med.presentacion or '—' }}</div>
+        <div class="text-muted small">Presentación</div>
+      </div>
+    </div>
+    <div class="col-md-2">
+      <div class="card border-0 shadow-sm text-center py-3" style="border-radius:12px;">
+        <div class="fw-bold">{{ '{:,.2f}'.format(med.precio_unitario) }}</div>
+        <div class="text-muted small">Precio Unitario</div>
+      </div>
+    </div>
+    <div class="col-md-3">
+      <div class="card border-0 shadow-sm text-center py-3" style="border-radius:12px;">
+        {% if med.fecha_vencimiento %}
+          {% set dias = med.dias_para_vencer %}
+          <div class="fw-bold {% if dias < 0 %}text-danger{% elif dias <= 30 %}text-warning{% else %}text-success{% endif %}">
+            {{ med.fecha_vencimiento.strftime('%d/%m/%Y') }}
+          </div>
+          <div class="text-muted small">{% if dias < 0 %}VENCIDO{% else %}Vence en {{ dias }} días{% endif %}</div>
+        {% else %}
+          <div class="text-muted">—</div>
+          <div class="text-muted small">Sin vencimiento</div>
+        {% endif %}
+      </div>
+    </div>
+  </div>
+
+  <!-- Tabla de movimientos -->
+  <div class="card border-0 shadow-sm" style="border-radius:12px;">
+    <div class="card-header" style="background:linear-gradient(135deg,#667eea,#764ba2); color:white; border-radius:12px 12px 0 0;">
+      <h6 class="mb-0"><i class="fas fa-list me-2"></i>Historial de Movimientos ({{ movimientos|length }})</h6>
+    </div>
+    <div class="card-body p-0">
+      {% if movimientos %}
+      <div class="table-responsive">
+        <table class="table table-hover align-middle mb-0">
+          <thead class="table-light">
+            <tr>
+              <th class="px-3">Fecha</th>
+              <th class="text-center">Tipo</th>
+              <th class="text-center">Cantidad</th>
+              <th class="text-center">Antes</th>
+              <th class="text-center">Después</th>
+              <th>Motivo</th>
+              <th>Referencia</th>
+              <th>Usuario</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for mv in movimientos %}
+            <tr>
+              <td class="px-3 small text-muted">{{ mv.fecha.strftime('%d/%m/%Y %H:%M') }}</td>
+              <td class="text-center">
+                {% if mv.tipo == 'entrada' %}<span class="badge bg-success">Entrada</span>
+                {% elif mv.tipo == 'salida' %}<span class="badge bg-danger">Salida</span>
+                {% elif mv.tipo == 'ajuste' %}<span class="badge bg-info">Ajuste</span>
+                {% else %}<span class="badge bg-secondary">{{ mv.tipo }}</span>{% endif %}
+              </td>
+              <td class="text-center fw-bold {% if mv.cantidad > 0 %}text-success{% else %}text-danger{% endif %}">
+                {{ '+' if mv.cantidad > 0 else '' }}{{ mv.cantidad }}
+              </td>
+              <td class="text-center text-muted">{{ mv.stock_anterior or '—' }}</td>
+              <td class="text-center fw-semibold">{{ mv.stock_nuevo or '—' }}</td>
+              <td class="small">{{ mv.motivo or '—' }}</td>
+              <td class="small">
+                {% if mv.referencia %}<span class="badge bg-light text-dark border">{{ mv.referencia }}</span>
+                {% else %}—{% endif %}
+              </td>
+              <td class="small text-muted">{{ mv.usuario.username if mv.usuario else '—' }}</td>
+            </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+      {% else %}
+      <div class="text-center py-4 text-muted">
+        <i class="fas fa-history fa-2x mb-2"></i>
+        <p>Sin movimientos registrados</p>
+      </div>
+      {% endif %}
+    </div>
+  </div>
+</div>
+{% endblock %}

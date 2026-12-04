@@ -1,0 +1,184 @@
+{% extends 'base.html' %}
+
+{% block title %}Carnetización de Pacientes - Dima Clinic{% endblock %}
+
+{% block content %}
+<div id="flash-data" class="hidden"
+     data-mensaje="{{ get_flashed_messages(with_categories=true) | tojson }}"></div>
+
+<div class="mb-6">
+    <h1 class="text-2xl font-bold text-slate-800"><i class="fas fa-id-card text-sky-600 mr-2"></i>Carnetización y Código QR</h1>
+    <p class="text-sm text-slate-500 mt-1">Genera carnets imprimibles con QR y administra el código único de acceso al portal del paciente.</p>
+</div>
+
+<!-- Búsqueda -->
+<div class="bg-white rounded-xl border border-slate-200 shadow-sm p-6 mb-6">
+    <label class="block text-sm font-medium text-slate-700 mb-2"><i class="fas fa-search mr-1 text-slate-400"></i>Buscar paciente</label>
+    <input id="buscarPaciente" type="text" autocomplete="off"
+           class="w-full rounded-lg border border-slate-300 px-4 py-2.5 focus:ring-2 focus:ring-sky-300"
+           placeholder="DNI, nombre o apellido...">
+    <div id="resultadosBusqueda" class="mt-2 divide-y divide-slate-100 border border-slate-200 rounded-lg max-h-80 overflow-y-auto"></div>
+</div>
+
+<!-- Tabla general -->
+<div class="bg-white rounded-xl border border-slate-200 shadow-sm overflow-hidden">
+    <div class="px-6 py-4 border-b border-slate-200 flex items-center justify-between">
+        <h2 class="font-semibold text-slate-700">Pacientes con carnet</h2>
+        <span id="lbTotal" class="text-xs text-slate-400"></span>
+    </div>
+    <div class="overflow-x-auto">
+        <table class="min-w-full text-sm">
+            <thead class="bg-slate-50 text-slate-500 text-xs uppercase tracking-wide">
+                <tr>
+                    <th class="px-4 py-3 text-left">Paciente</th>
+                    <th class="px-4 py-3 text-left">DNI</th>
+                    <th class="px-4 py-3 text-center">Grupo Sanguíneo</th>
+                    <th class="px-4 py-3 text-left">Alergias</th>
+                    <th class="px-4 py-3 text-center">Estado QR</th>
+                    <th class="px-4 py-3 text-center">Acciones</th>
+                </tr>
+            </thead>
+            <tbody id="tbodyPacientes">
+                <tr><td colspan="6" class="px-4 py-8 text-center text-slate-400"><i class="fas fa-spinner fa-spin mr-2"></i>Cargando...</td></tr>
+            </tbody>
+        </table>
+    </div>
+</div>
+
+<!-- Toast -->
+<div id="toastAviso" class="hidden fixed bottom-6 right-6 z-[60] max-w-sm"></div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+const URL_BUSQUEDA = "{{ url_for('clinico.api_buscar_pacientes') }}";
+const URL_LISTA = "{{ url_for('clinico.api_carnetizacion') }}";
+const URL_ACCION = "{{ url_for('clinico.carnetizacion_accion') }}";
+const URL_CARNET_BASE = "{{ url_for('clinico.carnet_imprimir', id=0) }}";
+const urlCarnet = (id) => URL_CARNET_BASE.replace('/0/', '/' + id + '/');
+const esc = (v) => String(v == null ? '' : v).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+
+function toast(texto, tipo) {
+    const colores = { success: 'bg-emerald-600', error: 'bg-rose-600', warning: 'bg-amber-500', info: 'bg-sky-600' };
+    const caja = document.getElementById('toastAviso');
+    caja.innerHTML = `<div class="${colores[tipo] || colores.info} text-white text-sm rounded-lg shadow-lg px-4 py-3">${esc(texto)}</div>`;
+    caja.classList.remove('hidden');
+    setTimeout(() => caja.classList.add('hidden'), 4500);
+}
+
+function cargarFlashes() {
+    try {
+        JSON.parse(document.getElementById('flash-data').dataset.mensaje || '[]')
+            .forEach(([tipo, texto]) => toast(texto, tipo));
+    } catch (e) { /* sin flashes */ }
+}
+
+function fila(p) {
+    const estadoQr = p.tiene_token
+        ? '<span class="px-2 py-1 rounded-full bg-emerald-100 text-emerald-700 text-xs font-medium"><i class="fas fa-circle-check mr-1"></i>Generado</span>'
+        : '<span class="px-2 py-1 rounded-full bg-amber-100 text-amber-700 text-xs font-medium"><i class="fas fa-circle-minus mr-1"></i>Pendiente</span>';
+    const og = p.grupo_sanguineo
+        ? `<span class="px-2 py-0.5 rounded bg-rose-100 text-rose-700 text-xs font-bold">${esc(p.grupo_sanguineo)}</span>`
+        : '<span class="text-slate-300">—</span>';
+    return `
+    <tr class="border-t border-slate-100">
+        <td class="px-4 py-3">
+            <div class="font-medium text-slate-800">${esc(p.nombre)} ${esc(p.apellido)}</div>
+            <div class="text-xs text-slate-400">${p.edad != null ? p.edad + ' años' : ''}${p.genero ? ' · ' + esc(p.genero) : ''}</div>
+        </td>
+        <td class="px-4 py-3 text-slate-600">${esc(p.dni) || '—'}</td>
+        <td class="px-4 py-3 text-center">${og}</td>
+        <td class="px-4 py-3 text-rose-600 max-w-[220px] truncate" title="${esc(p.alergias)}">${esc(p.alergias) || '<span class="text-slate-300">Ninguna</span>'}</td>
+        <td class="px-4 py-3 text-center">${estadoQr}</td>
+        <td class="px-4 py-3">
+            <div class="flex items-center justify-center gap-2 flex-wrap">
+                <a href="${urlCarnet(p.id)}" target="_blank"
+                   class="px-3 py-1.5 rounded-md bg-sky-600 hover:bg-sky-700 text-white text-xs font-medium">
+                   <i class="fas fa-print mr-1"></i>Carnet</a>
+                <button class="px-3 py-1.5 rounded-md border border-slate-300 text-slate-600 text-xs hover:bg-slate-50"
+                        onclick="regenerar(${p.id})" title="Generar / actualizar token">
+                   <i class="fas fa-sync-alt mr-1"></i>QR</button>
+                <button class="px-3 py-1.5 rounded-md border border-emerald-300 text-emerald-600 text-xs hover:bg-emerald-50"
+                        onclick="copiar(${p.id})" title="Copiar URL del portal">
+                   <i class="fas fa-link mr-1"></i>URL</button>
+            </div>
+        </td>
+    </tr>`;
+}
+
+async function regenerar(id) {
+    if (!confirm('¿Generar/actualizar el token QR de este paciente? Los carnets impresos con el código anterior quedarán desactualizados.')) return;
+    try {
+        const resp = await fetch(URL_ACCION, {
+            method: 'POST', headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ accion: 'regenerar', paciente_id: id })
+        });
+        const data = await resp.json();
+        if (data.ok) { toast(data.mensaje, 'success'); cargarLista(); }
+        else toast(data.error || 'Error', 'error');
+    } catch (e) { toast('Error de red', 'error'); }
+}
+
+async function copiar(id) {
+    try {
+        const resp = await fetch(URL_ACCION, {
+            method: 'POST', headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ accion: 'url', paciente_id: id })
+        });
+        const data = await resp.json();
+        if (data.ok && data.url) {
+            await navigator.clipboard.writeText(data.url);
+            toast('URL del portal copiada: ' + data.url, 'success');
+        } else toast(data.error || 'Error al obtener la URL', 'error');
+    } catch (e) { toast('Error de red', 'error'); }
+}
+
+async function cargarLista() {
+    try {
+        const resp = await fetch(URL_LISTA);
+        const data = await resp.json();
+        if (!data.ok) { toast('Error al cargar la lista', 'error'); return; }
+        document.getElementById('lbTotal').textContent = data.total + ' pacientes';
+        document.getElementById('tbodyPacientes').innerHTML = data.items.map(fila).join('')
+            || '<tr><td colspan="6" class="px-4 py-8 text-center text-slate-400">No hay pacientes con carnet</td></tr>';
+    } catch (e) { toast('Error de red al cargar', 'error'); }
+}
+
+let temporizador = null;
+document.getElementById('buscarPaciente').addEventListener('input', function () {
+    clearTimeout(temporizador);
+    const termino = this.value.trim();
+    if (termino.length < 2) {
+        document.getElementById('resultadosBusqueda').innerHTML = '';
+        cargarLista();
+        return;
+    }
+    temporizador = setTimeout(async () => {
+        try {
+            const resp = await fetch(`${URL_BUSQUEDA}?q=${encodeURIComponent(termino)}`);
+            const data = await resp.json();
+            if (!data.ok) return;
+            const caja = document.getElementById('resultadosBusqueda');
+            caja.innerHTML = data.resultados.map(p => `
+                <div class="flex items-center justify-between px-4 py-3 hover:bg-sky-50">
+                    <div>
+                        <div class="text-sm font-medium text-slate-800">${esc(p.nombre)} ${esc(p.apellido)}
+                            ${p.grupo_sanguineo ? `<span class="ml-2 px-1.5 py-0.5 rounded bg-rose-100 text-rose-700 text-[11px] font-bold">${esc(p.grupo_sanguineo)}</span>` : ''}
+                        </div>
+                        <div class="text-xs text-slate-500">DNI ${esc(p.dni)}${p.edad != null ? ' · ' + p.edad + ' años' : ''}</div>
+                    </div>
+                    <div class="flex gap-2">
+                        <a href="${urlCarnet(p.id)}" target="_blank"
+                           class="px-3 py-1.5 rounded-md bg-sky-600 hover:bg-sky-700 text-white text-xs font-medium"><i class="fas fa-print mr-1"></i>Carnet</a>
+                        <button onclick="copiar(${p.id})"
+                                class="px-3 py-1.5 rounded-md border border-emerald-300 text-emerald-600 text-xs hover:bg-emerald-50"><i class="fas fa-link mr-1"></i>URL</button>
+                    </div>
+                </div>`).join('');
+        } catch (e) { /* silencioso */ }
+    }, 300);
+});
+
+cargarFlashes();
+cargarLista();
+</script>
+{% endblock %}

@@ -1,0 +1,172 @@
+{% extends 'base.html' %}
+{% block title %}Tarifas y Costos de Servicios{% endblock %}
+{% block content %}
+<div class="mb-4 d-flex justify-content-between align-items-center">
+    <div>
+        <h1 class="text-2xl font-bold text-gray-800"><i class="fas fa-tags text-warning mr-2"></i>Estratificación de Costos y Tarifas</h1>
+        <p class="text-muted small">Configuración centralizada de precios base por tipo de servicio clínico</p>
+    </div>
+    <button class="btn btn-warning" data-bs-toggle="modal" data-bs-target="#modalNuevaTarifa">
+        <i class="fas fa-plus mr-2"></i>Nueva Tarifa
+    </button>
+</div>
+
+<!-- Tabs por categoría -->
+<ul class="nav nav-tabs mb-4" id="tabCategorias">
+    {% set cat_labels = {
+        'hospitalizacion': ('fas fa-procedures', 'Hospitalización', 'primary'),
+        'cirugia': ('fas fa-user-md', 'Cirugías', 'danger'),
+        'laboratorio': ('fas fa-flask', 'Laboratorio', 'info'),
+        'radiologia': ('fas fa-x-ray', 'Radiología', 'secondary'),
+        'emergencia': ('fas fa-ambulance', 'Emergencias', 'warning'),
+        'consulta_general': ('fas fa-stethoscope', 'Consulta General', 'success'),
+        'consulta_especializada': ('fas fa-notes-medical', 'Consulta Especializada', 'dark')
+    } %}
+    {% for cat, (icon, label, color) in cat_labels.items() %}
+    <li class="nav-item">
+        <a class="nav-link {{ 'active' if loop.first }}" data-bs-toggle="tab" href="#tab-{{ cat }}">
+            <i class="{{ icon }} mr-1"></i>{{ label }}
+            <span class="badge bg-{{ color }} ms-1">{{ tarifas_por_cat[cat]|length }}</span>
+        </a>
+    </li>
+    {% endfor %}
+</ul>
+
+<div class="tab-content">
+    {% for cat, (icon, label, color) in cat_labels.items() %}
+    <div class="tab-pane fade {{ 'show active' if loop.first }}" id="tab-{{ cat }}">
+        <div class="d-flex justify-content-between align-items-center mb-3">
+            <h5 class="fw-bold"><i class="{{ icon }} text-{{ color }} mr-2"></i>{{ label }}</h5>
+            <button class="btn btn-sm btn-{{ color }}" data-bs-toggle="modal" data-bs-target="#modalNuevaTarifa"
+                onclick="document.getElementById('catSelect').value='{{ cat }}'">
+                <i class="fas fa-plus mr-1"></i>Agregar tarifa
+            </button>
+        </div>
+        {% if tarifas_por_cat[cat] %}
+        <div class="row g-3">
+            {% for t in tarifas_por_cat[cat] %}
+            <div class="col-md-4">
+                <div class="card shadow-sm h-100">
+                    <div class="card-header d-flex justify-content-between align-items-start" style="background:#f8f9fa">
+                        <div>
+                            <h6 class="fw-bold mb-0">{{ t.nombre }}</h6>
+                            <small class="text-muted">{{ t.unidad|title }} | {{ t.descripcion or '' }}</small>
+                        </div>
+                        <div class="dropdown">
+                            <button class="btn btn-sm btn-outline-secondary" data-bs-toggle="dropdown"><i class="fas fa-ellipsis-v"></i></button>
+                            <ul class="dropdown-menu">
+                                <li><a class="dropdown-item" href="{{ url_for('editar_tarifa', id=t.id) }}"><i class="fas fa-edit mr-2"></i>Editar</a></li>
+                                <li><form method="POST" action="{{ url_for('eliminar_tarifa', id=t.id) }}" class="d-inline">
+                                    <button class="dropdown-item text-danger" onclick="return confirm('¿Desactivar esta tarifa?')"><i class="fas fa-ban mr-2"></i>Desactivar</button>
+                                </form></li>
+                            </ul>
+                        </div>
+                    </div>
+                    <div class="card-body">
+                        <div class="row text-center">
+                            <div class="col-4">
+                                <div class="small text-muted">Precio Base</div>
+                                <div class="fw-bold text-dark fs-5">{{ '%.2f'|format(t.precio_base) }}</div>
+                            </div>
+                            <div class="col-4">
+                                <div class="small text-muted">Seguro</div>
+                                <div class="fw-bold text-primary">{{ '%.2f'|format(t.precio_seguro) if t.precio_seguro else '—' }}</div>
+                            </div>
+                            <div class="col-4">
+                                <div class="small text-muted">Empresa</div>
+                                <div class="fw-bold text-success">{{ '%.2f'|format(t.precio_empresa) if t.precio_empresa else '—' }}</div>
+                            </div>
+                        </div>
+                    </div>
+                    {% if t.fecha_vigencia %}
+                    <div class="card-footer bg-transparent">
+                        <small class="text-muted"><i class="fas fa-calendar mr-1"></i>Vigente desde: {{ t.fecha_vigencia.strftime('%d/%m/%Y') }}</small>
+                    </div>
+                    {% endif %}
+                </div>
+            </div>
+            {% endfor %}
+        </div>
+        {% else %}
+        <div class="text-center py-5 text-muted">
+            <i class="{{ icon }} fa-3x mb-3 text-gray-300"></i>
+            <p>No hay tarifas configuradas para esta categoría</p>
+            <button class="btn btn-{{ color }}" data-bs-toggle="modal" data-bs-target="#modalNuevaTarifa"
+                onclick="document.getElementById('catSelect').value='{{ cat }}'">
+                <i class="fas fa-plus mr-2"></i>Agregar primera tarifa
+            </button>
+        </div>
+        {% endif %}
+    </div>
+    {% endfor %}
+</div>
+
+<!-- Modal Nueva Tarifa -->
+<div class="modal fade" id="modalNuevaTarifa" tabindex="-1">
+    <div class="modal-dialog modal-lg">
+        <div class="modal-content">
+            <div class="modal-header bg-warning">
+                <h5 class="modal-title"><i class="fas fa-tags mr-2"></i>Nueva Tarifa de Servicio</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <form method="POST">
+                <div class="modal-body">
+                    <div class="row g-3">
+                        <div class="col-md-6">
+                            <label class="form-label fw-semibold">Categoría *</label>
+                            <select name="categoria" class="form-select" id="catSelect" required>
+                                {% for cat, (icon, label, color) in cat_labels.items() %}
+                                <option value="{{ cat }}">{{ label }}</option>
+                                {% endfor %}
+                            </select>
+                        </div>
+                        <div class="col-md-6">
+                            <label class="form-label fw-semibold">Unidad *</label>
+                            <select name="unidad" class="form-select" required>
+                                <option value="procedimiento">Procedimiento</option>
+                                <option value="dia">Día</option>
+                                <option value="examen">Examen</option>
+                                <option value="consulta">Consulta</option>
+                                <option value="hora">Hora</option>
+                            </select>
+                        </div>
+                        <div class="col-12">
+                            <label class="form-label fw-semibold">Nombre del Servicio *</label>
+                            <input type="text" name="nombre" class="form-control" required placeholder="Ej: Hospitalización en habitación estándar">
+                        </div>
+                        <div class="col-12">
+                            <label class="form-label fw-semibold">Descripción</label>
+                            <textarea name="descripcion" class="form-control" rows="2"></textarea>
+                        </div>
+                        <div class="col-md-4">
+                            <label class="form-label fw-semibold">Precio Base * <small class="text-muted">(particular)</small></label>
+                            <div class="input-group">
+                                <span class="input-group-text">Bs.</span>
+                                <input type="number" name="precio_base" class="form-control" required min="0" step="0.01" value="0">
+                            </div>
+                        </div>
+                        <div class="col-md-4">
+                            <label class="form-label fw-semibold">Precio Seguro <small class="text-muted">(opcional)</small></label>
+                            <div class="input-group">
+                                <span class="input-group-text">Bs.</span>
+                                <input type="number" name="precio_seguro" class="form-control" min="0" step="0.01" placeholder="Mismo que base">
+                            </div>
+                        </div>
+                        <div class="col-md-4">
+                            <label class="form-label fw-semibold">Precio Empresa <small class="text-muted">(opcional)</small></label>
+                            <div class="input-group">
+                                <span class="input-group-text">Bs.</span>
+                                <input type="number" name="precio_empresa" class="form-control" min="0" step="0.01" placeholder="Mismo que base">
+                            </div>
+                        </div>
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancelar</button>
+                    <button type="submit" class="btn btn-warning"><i class="fas fa-save mr-2"></i>Guardar Tarifa</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+{% endblock %}

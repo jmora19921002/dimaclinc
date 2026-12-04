@@ -1,0 +1,224 @@
+{% extends 'base.html' %}
+
+{% block title %}Caja Abierta / Arqueo por Turno - Dima Clinic{% endblock %}
+
+{% block content %}
+<div class="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4 mb-6">
+    <div>
+        <h1 class="text-2xl font-bold text-slate-800"><i class="fas fa-cash-register text-indigo-600 mr-2"></i>Caja Abierta / Arqueo por Turno</h1>
+        <p class="text-sm text-slate-500 mt-1">Movimientos del día {{ fecha_hoy }} y cuadre de caja por turno.</p>
+    </div>
+    <a href="{{ url_for('financiero.bancos_gestion') }}" class="px-4 py-2 bg-white border border-slate-300 rounded-lg text-sm text-slate-700 hover:bg-slate-50 transition-colors">
+        <i class="fas fa-arrow-left mr-1"></i>Bancos y Cajas
+    </a>
+</div>
+
+<!-- Cajas con detalle del día -->
+{% for item in detalle %}
+{% set caja = item.caja %}
+<div class="bg-white rounded-xl border border-slate-200 p-5 mb-5">
+    <div class="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-3 mb-4">
+        <div>
+            <h2 class="font-bold text-slate-800 text-lg"><i class="fas fa-box-archive text-emerald-600 mr-2"></i>{{ caja.nombre }} <span class="text-sm text-slate-400">({{ caja.moneda }})</span></h2>
+            <p class="text-xs text-slate-500 mt-1">{{ item.num_mov }} movimiento(s) hoy</p>
+        </div>
+        <div class="flex flex-wrap items-center gap-4">
+            <div class="text-right">
+                <p class="text-xs text-slate-500 uppercase">Ingresos hoy</p>
+                <p class="font-bold text-emerald-600">{{ '{:,.2f}'.format(item.ingresos) }}</p>
+            </div>
+            <div class="text-right">
+                <p class="text-xs text-slate-500 uppercase">Egresos hoy</p>
+                <p class="font-bold text-red-600">{{ '{:,.2f}'.format(item.egresos) }}</p>
+            </div>
+            <div class="text-right">
+                <p class="text-xs text-slate-500 uppercase">Saldo en sistema</p>
+                <p class="text-xl font-bold text-slate-800">{{ '{:,.2f}'.format(caja.saldo_actual or 0) }}</p>
+            </div>
+        </div>
+    </div>
+
+    <div class="flex flex-wrap gap-2 mb-4">
+        <button onclick="abrirMov({{ caja.id }}, '{{ caja.nombre | e }}')" class="px-3 py-2 bg-indigo-600 hover:bg-indigo-700 text-white rounded-lg text-sm">
+            <i class="fas fa-exchange-alt mr-1"></i>Registrar movimiento
+        </button>
+        <button onclick="abrirArqueo({{ caja.id }}, '{{ caja.nombre | e }}', {{ caja.saldo_actual or 0 }})" class="px-3 py-2 bg-amber-500 hover:bg-amber-600 text-white rounded-lg text-sm">
+            <i class="fas fa-balance-scale mr-1"></i>Cuadrar caja (arqueo)
+        </button>
+        <a href="{{ url_for('financiero.extracto_caja', id=caja.id) }}" class="px-3 py-2 border border-slate-300 rounded-lg text-sm text-slate-700 hover:bg-slate-50">
+            <i class="fas fa-list mr-1"></i>Ver extracto completo
+        </a>
+    </div>
+
+    {% if item.movimientos %}
+    <div class="overflow-x-auto border border-slate-100 rounded-lg">
+        <table class="min-w-full">
+            <thead class="bg-slate-50 border-b border-slate-200">
+                <tr>
+                    <th class="px-3 py-2 text-left text-xs font-semibold text-slate-500 uppercase">Hora</th>
+                    <th class="px-3 py-2 text-left text-xs font-semibold text-slate-500 uppercase">Tipo</th>
+                    <th class="px-3 py-2 text-left text-xs font-semibold text-slate-500 uppercase">Origen</th>
+                    <th class="px-3 py-2 text-left text-xs font-semibold text-slate-500 uppercase">Referencia</th>
+                    <th class="px-3 py-2 text-left text-xs font-semibold text-slate-500 uppercase">Concepto</th>
+                    <th class="px-3 py-2 text-right text-xs font-semibold text-slate-500 uppercase">Monto</th>
+                </tr>
+            </thead>
+            <tbody class="divide-y divide-slate-100">
+                {% for m in item.movimientos %}
+                <tr class="hover:bg-slate-50">
+                    <td class="px-3 py-2 text-sm text-slate-600">{{ m.fecha }}</td>
+                    <td class="px-3 py-2 text-sm font-medium {{ 'text-emerald-600' if m.tipo == 'Ingreso' else 'text-red-600' }}">{{ m.tipo }}</td>
+                    <td class="px-3 py-2 text-sm text-slate-600">{{ m.origen }}</td>
+                    <td class="px-3 py-2 text-sm text-slate-600">{{ m.referencia or '—' }}</td>
+                    <td class="px-3 py-2 text-sm text-slate-700">{{ m.concepto or '—' }}</td>
+                    <td class="px-3 py-2 text-sm text-right font-bold {{ 'text-emerald-600' if m.tipo == 'Ingreso' else 'text-red-600' }}">{{ '{:,.2f}'.format(m.monto) }}</td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+    {% else %}
+    <p class="text-sm text-slate-400">Sin movimientos registrados hoy.</p>
+    {% endif %}
+</div>
+{% endfor %}
+{% if not detalle %}
+<div class="bg-white rounded-xl border border-slate-200 p-8 text-center text-sm text-slate-500 mb-6">
+    No hay cajas activas. Registre cajas desde <a href="{{ url_for('financiero.bancos_gestion') }}" class="text-indigo-600 hover:underline">Bancos y Cajas</a>.
+</div>
+{% endif %}
+
+<!-- Historial de arqueos -->
+<div class="bg-white rounded-xl border border-slate-200 overflow-hidden">
+    <h2 class="font-bold text-slate-800 px-5 pt-4"><i class="fas fa-balance-scale text-amber-500 mr-2"></i>Historial de arqueos</h2>
+    <table class="min-w-full mt-3">
+        <thead class="bg-slate-50 border-b border-slate-200">
+            <tr>
+                <th class="px-4 py-3 text-left text-xs font-semibold text-slate-500 uppercase">Fecha</th>
+                <th class="px-4 py-3 text-left text-xs font-semibold text-slate-500 uppercase">Caja</th>
+                <th class="px-4 py-3 text-right text-xs font-semibold text-slate-500 uppercase">Sistema</th>
+                <th class="px-4 py-3 text-right text-xs font-semibold text-slate-500 uppercase">Contado</th>
+                <th class="px-4 py-3 text-right text-xs font-semibold text-slate-500 uppercase">Diferencia</th>
+                <th class="px-4 py-3 text-left text-xs font-semibold text-slate-500 uppercase">Observaciones</th>
+            </tr>
+        </thead>
+        <tbody class="divide-y divide-slate-100">
+            {% if arqueos %}
+            {% for a in arqueos %}
+            <tr class="hover:bg-slate-50">
+                <td class="px-4 py-3 text-sm text-slate-600">{{ a.fecha_arqueo.strftime('%d/%m/%Y %H:%M') }}</td>
+                <td class="px-4 py-3 text-sm text-slate-600">{{ a.caja.nombre }}</td>
+                <td class="px-4 py-3 text-sm text-right">{{ '{:,.2f}'.format(a.monto_sistema) }}</td>
+                <td class="px-4 py-3 text-sm text-right">{{ '{:,.2f}'.format(a.monto_contado) }}</td>
+                <td class="px-4 py-3 text-sm text-right font-bold {{ 'text-emerald-600' if a.diferencia == 0 else ('text-amber-600' if a.diferencia > 0 else 'text-red-600') }}">
+                    {{ '{:+,.2f}'.format(a.diferencia) }}
+                </td>
+                <td class="px-4 py-3 text-sm text-slate-500">{{ a.observaciones or '—' }}</td>
+            </tr>
+            {% endfor %}
+            {% else %}
+            <tr><td colspan="6" class="px-4 py-8 text-center text-sm text-slate-500">Aún no se han registrado arqueos.</td></tr>
+            {% endif %}
+        </tbody>
+    </table>
+</div>
+
+<!-- Modal: movimiento manual -->
+<div id="modalMov" class="hidden fixed inset-0 z-50 bg-black/50 flex items-center justify-center px-4">
+    <div class="bg-white rounded-xl w-full max-w-md p-5">
+        <h3 class="font-bold text-slate-800 mb-1"><i class="fas fa-exchange-alt text-indigo-600 mr-2"></i>Movimiento manual</h3>
+        <p id="movCajaNombre" class="text-xs text-slate-500 mb-4"></p>
+        <form method="POST" action="{{ url_for('financiero.caja_movimiento_manual') }}" class="space-y-3">
+            <input type="hidden" name="caja_id" id="movCajaId">
+            <div class="grid grid-cols-2 gap-3">
+                <div>
+                    <label class="text-sm text-slate-600">Tipo</label>
+                    <select name="tipo" class="w-full border border-slate-300 rounded-lg px-3 py-2 text-sm">
+                        <option value="Ingreso">Ingreso</option>
+                        <option value="Egreso">Egreso</option>
+                    </select>
+                </div>
+                <div>
+                    <label class="text-sm text-slate-600">Monto *</label>
+                    <input name="monto" type="number" step="0.01" min="0.01" required class="w-full border border-slate-300 rounded-lg px-3 py-2 text-sm">
+                </div>
+            </div>
+            <div>
+                <label class="text-sm text-slate-600">Origen del efectivo</label>
+                <select name="origen" class="w-full border border-slate-300 rounded-lg px-3 py-2 text-sm">
+                    <option value="Efectivo">Efectivo</option>
+                    <option value="Divisas">Divisas</option>
+                    <option value="Pago Móvil">Pago Móvil</option>
+                    <option value="Punto de Venta">Punto de Venta</option>
+                    <option value="Transferencia">Transferencia</option>
+                </select>
+            </div>
+            <div>
+                <label class="text-sm text-slate-600">Referencia</label>
+                <input name="referencia" maxlength="120" class="w-full border border-slate-300 rounded-lg px-3 py-2 text-sm" placeholder="N° de operación (opcional)">
+            </div>
+            <div>
+                <label class="text-sm text-slate-600">Concepto</label>
+                <input name="concepto" maxlength="200" class="w-full border border-slate-300 rounded-lg px-3 py-2 text-sm" placeholder="Descripción">
+            </div>
+            <div class="flex justify-end gap-2 pt-2">
+                <button type="button" onclick="toggleModal('modalMov')" class="px-3 py-2 border border-slate-300 rounded-lg text-sm">Cancelar</button>
+                <button type="submit" class="px-4 py-2 bg-indigo-600 hover:bg-indigo-700 text-white rounded-lg text-sm">Registrar</button>
+            </div>
+        </form>
+    </div>
+</div>
+
+<!-- Modal: arqueo -->
+<div id="modalArqueo" class="hidden fixed inset-0 z-50 bg-black/50 flex items-center justify-center px-4">
+    <div class="bg-white rounded-xl w-full max-w-md p-5">
+        <h3 class="font-bold text-slate-800 mb-1"><i class="fas fa-balance-scale text-amber-500 mr-2"></i>Cuadrar caja</h3>
+        <p id="arqueoCajaNombre" class="text-xs text-slate-500 mb-4"></p>
+        <form method="POST" action="{{ url_for('financiero.caja_registrar_arqueo') }}" class="space-y-3">
+            <input type="hidden" name="caja_id" id="arqueoCajaId">
+            <div>
+                <label class="text-sm text-slate-600">Monto según sistema</label>
+                <input id="arqueoSistema" type="text" readonly class="w-full border border-slate-200 bg-slate-50 rounded-lg px-3 py-2 text-sm font-bold text-slate-700">
+            </div>
+            <div>
+                <label class="text-sm text-slate-600">Monto contado en efectivo *</label>
+                <input name="monto_contado" id="arqueoContado" type="number" step="0.01" min="0" required
+                       oninput="document.getElementById('arqueoDiff').textContent = (this.value - parseFloat(document.getElementById('arqueoSistema').textContent || 0)).toLocaleString('es-VE', {minimumFractionDigits: 2, maximumFractionDigits: 2})"
+                       class="w-full border border-slate-300 rounded-lg px-3 py-2 text-sm">
+            </div>
+            <div class="bg-slate-50 border border-slate-200 rounded-lg px-3 py-2">
+                <p class="text-sm text-slate-600">Diferencia: <span id="arqueoDiff" class="font-bold text-slate-800">0,00</span></p>
+            </div>
+            <div>
+                <label class="text-sm text-slate-600">Observaciones</label>
+                <textarea name="observaciones" rows="2" class="w-full border border-slate-300 rounded-lg px-3 py-2 text-sm" placeholder="Faltantes, sobrantes, motivos..."></textarea>
+            </div>
+            <div class="flex justify-end gap-2 pt-2">
+                <button type="button" onclick="toggleModal('modalArqueo')" class="px-3 py-2 border border-slate-300 rounded-lg text-sm">Cancelar</button>
+                <button type="submit" class="px-4 py-2 bg-amber-500 hover:bg-amber-600 text-white rounded-lg text-sm">Registrar arqueo</button>
+            </div>
+        </form>
+    </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+function toggleModal(id) {
+    document.getElementById(id).classList.toggle('hidden');
+}
+function abrirMov(cajaId, cajaNombre) {
+    document.getElementById('movCajaId').value = cajaId;
+    document.getElementById('movCajaNombre').textContent = cajaNombre;
+    toggleModal('modalMov');
+}
+function abrirArqueo(cajaId, cajaNombre, saldo) {
+    document.getElementById('arqueoCajaId').value = cajaId;
+    document.getElementById('arqueoCajaNombre').textContent = cajaNombre;
+    document.getElementById('arqueoSistema').textContent = saldo.toLocaleString('es-VE', {minimumFractionDigits: 2, maximumFractionDigits: 2});
+    document.getElementById('arqueoContado').value = '';
+    document.getElementById('arqueoDiff').textContent = '0,00';
+    toggleModal('modalArqueo');
+}
+</script>
+{% endblock %}

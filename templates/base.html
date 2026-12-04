@@ -1,0 +1,507 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>{% block title %}Dima Clinic{% endblock %}</title>
+    <link href="{{ url_for('static', filename='vendor/bootstrap/bootstrap.min.css') }}" rel="stylesheet">
+    <script src="{{ url_for('static', filename='vendor/tailwind.js') }}"></script>
+    <link rel="stylesheet" href="{{ url_for('static', filename='vendor/fontawesome/css/all.min.css') }}">
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/clinc-modern.css') }}">
+    <style>
+        .sidebar-link:hover { background-color: rgba(255,255,255,0.1); }
+        .sidebar-link.active { background-color: rgba(255,255,255,0.15); border-left: 3px solid #3b82f6; }
+        .sidebar-link { justify-content: center; }
+        .sidebar-link span,
+        .sidebar-link .fa-chevron-down { display: none; }
+        .submenu {
+            position: fixed;
+            left: 5rem;
+            top: 0;
+            min-width: 230px;
+            max-height: 70vh;
+            overflow-y: auto;
+            background: #0f172a;
+            border: 1px solid rgba(148,163,184,0.25);
+            border-radius: 0.75rem;
+            box-shadow: 0 12px 32px rgba(0,0,0,0.45);
+            padding: 0.5rem;
+            display: none;
+            z-index: 70;
+        }
+        .submenu.open { display: block; }
+        .submenu a span { white-space: nowrap; font-size: 0.8rem; }
+        .brand-text { display: none; }
+    </style>
+</head>
+<body class="bg-gray-100">
+
+<div class="flex h-screen overflow-hidden">
+    <!-- Sidebar -->
+    <aside class="w-20 bg-slate-900 text-white flex flex-col shadow-xl">
+        <!-- Logo -->
+        <div class="p-3 border-b border-slate-700">
+            <div class="flex items-center justify-center">
+                <img src="{{ url_for('static', filename='dima-clinic.png') }}" alt="Dima Clinic" class="w-10 h-10">
+                <div class="brand-text">
+                    <h1 class="text-xl font-bold">Dima Clinic</h1>
+                    <p class="text-xs text-slate-400">Sistema de Gestión</p>
+                </div>
+            </div>
+        </div>
+
+        <!-- Navigation -->
+        <nav class="flex-1 overflow-y-auto p-2">
+            <ul class="space-y-1">
+                <!-- Dashboard -->
+                <li>
+                    <a href="{{ url_for('index') }}" class="sidebar-link flex items-center gap-3 px-4 py-3 rounded-lg text-slate-300 hover:text-white transition-colors">
+                        <i class="fas fa-home w-5"></i>
+                        <span>Dashboard General / Ejecutivo</span>
+                    </a>
+                </li>
+
+                <!-- Recepción y Admisión -->
+                <li>
+                    <a href="#" onclick="toggleSubmenu('recepcion_admision')" class="sidebar-link flex items-center justify-between px-4 py-3 rounded-lg text-slate-300 hover:text-white transition-colors">
+                        <div class="flex items-center gap-3">
+                            <i class="fas fa-door-open w-5"></i>
+                            <span>Recepción y Admisión</span>
+                        </div>
+                        <i class="fas fa-chevron-down text-xs" id="recepcion_admision-icon"></i>
+                    </a>
+                    <ul id="recepcion_admision" class="submenu space-y-1">
+                        <li><a href="{{ url_for('recepcion') }}" class="flex items-center gap-3 px-4 py-2 rounded-lg text-slate-400 hover:text-white hover:bg-slate-800 transition-colors"><i class="fas fa-clinic-medical w-5"></i><span>Control de Recepción</span></a></li>
+                        <li><a href="{{ url_for('clinico.triaje') }}" class="flex items-center gap-3 px-4 py-2 rounded-lg text-slate-400 hover:text-white hover:bg-slate-800 transition-colors"><i class="fas fa-clipboard-list w-5"></i><span>Triaje y Admisión</span></a></li>
+                        <li><a href="{{ url_for('pacientes') }}" class="flex items-center gap-3 px-4 py-2 rounded-lg text-slate-400 hover:text-white hover:bg-slate-800 transition-colors"><i class="fas fa-users w-5"></i><span>Gestión de Pacientes</span></a></li>
+                        <li><a href="{{ url_for('clinico.carnetizacion') }}" class="flex items-center gap-3 px-4 py-2 rounded-lg text-slate-400 hover:text-white hover:bg-slate-800 transition-colors"><i class="fas fa-id-card w-5"></i><span>Carnetización y Código QR de Pacientes</span></a></li>
+                    </ul>
+                </li>
+
+                <!-- Atención Clínica -->
+                <li>
+                    <a href="#" onclick="toggleSubmenu('atencion_clinica')" class="sidebar-link flex items-center justify-between px-4 py-3 rounded-lg text-slate-300 hover:text-white transition-colors">
+                        <div class="flex items-center gap-3">
+                            <i class="fas fa-stethoscope w-5"></i>
+                            <span>Atención Clínica</span>
+                        </div>
+                        <i class="fas fa-chevron-down text-xs" id="atencion_clinica-icon"></i>
+                    </a>
+                    <ul id="atencion_clinica" class="submenu space-y-1">
+                        <li><a href="{{ url_for('consultas') }}" class="flex items-center gap-3 px-4 py-2 rounded-lg text-slate-400 hover:text-white hover:bg-slate-800 transition-colors"><i class="fas fa-stethoscope w-5"></i><span>Consultas</span></a></li>
+                        <li><a href="{{ url_for('buscar_emergencias') }}" class="flex items-center gap-3 px-4 py-2 rounded-lg text-slate-400 hover:text-white hover:bg-slate-800 transition-colors"><i class="fas fa-ambulance w-5"></i><span>Emergencias</span></a></li>
+                        <li><a href="{{ url_for('hospitalizaciones') }}" class="flex items-center gap-3 px-4 py-2 rounded-lg text-slate-400 hover:text-white hover:bg-slate-800 transition-colors"><i class="fas fa-procedures w-5"></i><span>Hospitalizaciones</span></a></li>
+                        <li><a href="{{ url_for('cirugias') }}" class="flex items-center gap-3 px-4 py-2 rounded-lg text-slate-400 hover:text-white hover:bg-slate-800 transition-colors"><i class="fas fa-user-md w-5"></i><span>Cirugías y Quirófano</span></a></li>
+                        <li><a href="{{ url_for('hospitalizaciones_camas') }}" class="flex items-center gap-3 px-4 py-2 rounded-lg text-slate-400 hover:text-white hover:bg-slate-800 transition-colors"><i class="fas fa-bed w-5"></i><span>Gestión de Camas y Habitaciones</span></a></li>
+                        <li><a href="{{ url_for('habitaciones.habitaciones_gestion') }}" class="flex items-center gap-3 px-4 py-2 rounded-lg text-slate-400 hover:text-white hover:bg-slate-800 transition-colors"><i class="fas fa-door-open w-5"></i><span>Registro de Habitaciones y Camas</span></a></li>
+                    </ul>
+                </li>
+
+                <!-- Atención Médica -->
+                <li>
+                    <a href="#" onclick="toggleSubmenu('atencion_medica')" class="sidebar-link flex items-center justify-between px-4 py-3 rounded-lg text-slate-300 hover:text-white transition-colors">
+                        <div class="flex items-center gap-3">
+                            <i class="fas fa-notes-medical w-5"></i>
+                            <span>Atención Médica</span>
+                        </div>
+                        <i class="fas fa-chevron-down text-xs" id="atencion_medica-icon"></i>
+                    </a>
+                    <ul id="atencion_medica" class="submenu space-y-1">
+                        <li><a href="{{ url_for('prescripciones') }}" class="flex items-center gap-3 px-4 py-2 rounded-lg text-slate-400 hover:text-white hover:bg-slate-800 transition-colors"><i class="fas fa-list w-5"></i><span>Ver Prescripciones / Récipes</span></a></li>
+                        <li><a href="{{ url_for('nueva_prescripcion') }}" class="flex items-center gap-3 px-4 py-2 rounded-lg text-slate-400 hover:text-white hover:bg-slate-800 transition-colors"><i class="fas fa-plus w-5"></i><span>Nueva Prescripción</span></a></li>
+                        <li><a href="{{ url_for('plantillas_prescripcion') }}" class="flex items-center gap-3 px-4 py-2 rounded-lg text-slate-400 hover:text-white hover:bg-slate-800 transition-colors"><i class="fas fa-file-alt w-5"></i><span>Plantillas de Tratamiento</span></a></li>
+                        <li><a href="{{ url_for('agenda_calendario') }}" class="flex items-center gap-3 px-4 py-2 rounded-lg text-slate-400 hover:text-white hover:bg-slate-800 transition-colors"><i class="fas fa-calendar w-5"></i><span>Calendario y Citas Médicas</span></a></li>
+                        <li><a href="{{ url_for('nueva_cita') }}" class="flex items-center gap-3 px-4 py-2 rounded-lg text-slate-400 hover:text-white hover:bg-slate-800 transition-colors"><i class="fas fa-plus w-5"></i><span>Nueva Cita</span></a></li>
+                        <li><a href="{{ url_for('hospitalizaciones_rondas') }}" class="flex items-center gap-3 px-4 py-2 rounded-lg text-slate-400 hover:text-white hover:bg-slate-800 transition-colors"><i class="fas fa-user-nurse w-5"></i><span>Rondas Médicas y Pases de Sala</span></a></li>
+                        <li><a href="{{ url_for('hospitalizaciones_signos') }}" class="flex items-center gap-3 px-4 py-2 rounded-lg text-slate-400 hover:text-white hover:bg-slate-800 transition-colors"><i class="fas fa-heartbeat w-5"></i><span>Signos Vitales y Evaluaciones Médicas</span></a></li>
+                        <li><a href="{{ url_for('hospitalizaciones_prealtas') }}" class="flex items-center gap-3 px-4 py-2 rounded-lg text-slate-400 hover:text-white hover:bg-slate-800 transition-colors"><i class="fas fa-file-medical-alt w-5"></i><span>Pre-Altas Médicas</span></a></li>
+                    </ul>
+                </li>
+
+                <!-- Enfermería -->
+                <li>
+                    <a href="#" onclick="toggleSubmenu('enfermeria')" class="sidebar-link flex items-center justify-between px-4 py-3 rounded-lg text-slate-300 hover:text-white transition-colors">
+                        <div class="flex items-center gap-3">
+                            <i class="fas fa-user-nurse w-5"></i>
+                            <span>Enfermería</span>
+                        </div>
+                        <i class="fas fa-chevron-down text-xs" id="enfermeria-icon"></i>
+                    </a>
+                    <ul id="enfermeria" class="submenu space-y-1">
+                        <li><a href="{{ url_for('clinico.pizarra') }}" class="flex items-center gap-3 px-4 py-2 rounded-lg text-slate-400 hover:text-white hover:bg-slate-800 transition-colors"><i class="fas fa-chalkboard w-5"></i><span>Pizarra Digital de Piso</span></a></li>
+                        <li><a href="{{ url_for('enfermeria_signos') }}" class="flex items-center gap-3 px-4 py-2 rounded-lg text-slate-400 hover:text-white hover:bg-slate-800 transition-colors"><i class="fas fa-heartbeat w-5"></i><span>Registro de Signos Vitales</span></a></li>
+                        <li><a href="{{ url_for('enfermeria_evaluaciones') }}" class="flex items-center gap-3 px-4 py-2 rounded-lg text-slate-400 hover:text-white hover:bg-slate-800 transition-colors"><i class="fas fa-clipboard-check w-5"></i><span>Evaluaciones Periódicas</span></a></li>
+                        <li><a href="{{ url_for('enfermeria_curaciones') }}" class="flex items-center gap-3 px-4 py-2 rounded-lg text-slate-400 hover:text-white hover:bg-slate-800 transition-colors"><i class="fas fa-band-aid w-5"></i><span>Registro de Curaciones</span></a></li>
+                        <li><a href="{{ url_for('enfermeria_tratamientos') }}" class="flex items-center gap-3 px-4 py-2 rounded-lg text-slate-400 hover:text-white hover:bg-slate-800 transition-colors"><i class="fas fa-pills w-5"></i><span>Administración de Tratamientos y Dosis</span></a></li>
+                        <li><a href="{{ url_for('enfermeria_balance_hidrico') }}" class="flex items-center gap-3 px-4 py-2 rounded-lg text-slate-400 hover:text-white hover:bg-slate-800 transition-colors"><i class="fas fa-tint w-5"></i><span>Hoja de Balance Hídrico</span></a></li>
+                    </ul>
+                </li>
+
+                <!-- Estudios y Diagnóstico -->
+                <li>
+                    <a href="#" onclick="toggleSubmenu('estudios_diagnostico')" class="sidebar-link flex items-center justify-between px-4 py-3 rounded-lg text-slate-300 hover:text-white transition-colors">
+                        <div class="flex items-center gap-3">
+                            <i class="fas fa-flask w-5"></i>
+                            <span>Estudios y Diagnóstico</span>
+                        </div>
+                        <i class="fas fa-chevron-down text-xs" id="estudios_diagnostico-icon"></i>
+                    </a>
+                    <ul id="estudios_diagnostico" class="submenu space-y-1">
+                        <li><a href="{{ url_for('laboratorio') }}" class="flex items-center gap-3 px-4 py-2 rounded-lg text-slate-400 hover:text-white hover:bg-slate-800 transition-colors"><i class="fas fa-flask w-5"></i><span>Laboratorio</span></a></li>
+                        <li><a href="{{ url_for('imagenologia') }}" class="flex items-center gap-3 px-4 py-2 rounded-lg text-slate-400 hover:text-white hover:bg-slate-800 transition-colors"><i class="fas fa-x-ray w-5"></i><span>Imagenología / Radiología</span></a></li>
+                        <li><a href="{{ url_for('estudios_externos') }}" class="flex items-center gap-3 px-4 py-2 rounded-lg text-slate-400 hover:text-white hover:bg-slate-800 transition-colors"><i class="fas fa-file-medical w-5"></i><span>Registros y Estudios Externos</span></a></li>
+                    </ul>
+                </li>
+
+                <!-- Farmacia e Insumos -->
+                <li>
+                    <a href="#" onclick="toggleSubmenu('farmacia')" class="sidebar-link flex items-center justify-between px-4 py-3 rounded-lg text-slate-300 hover:text-white transition-colors">
+                        <div class="flex items-center gap-3">
+                            <i class="fas fa-mortar-pestle w-5"></i>
+                            <span>Farmacia e Insumos</span>
+                        </div>
+                        <i class="fas fa-chevron-down text-xs" id="farmacia-icon"></i>
+                    </a>
+                    <ul id="farmacia" class="submenu space-y-1">
+                        <li><a href="{{ url_for('farmacia') }}" class="flex items-center gap-3 px-4 py-2 rounded-lg text-slate-400 hover:text-white hover:bg-slate-800 transition-colors"><i class="fas fa-chart-line w-5"></i><span>Dashboard Farmacia</span></a></li>
+                        <li><a href="{{ url_for('farmacia_inventario') }}" class="flex items-center gap-3 px-4 py-2 rounded-lg text-slate-400 hover:text-white hover:bg-slate-800 transition-colors"><i class="fas fa-boxes w-5"></i><span>Inventario de Medicamentos</span></a></li>
+                        <li><a href="{{ url_for('farmacia_despachos') }}" class="flex items-center gap-3 px-4 py-2 rounded-lg text-slate-400 hover:text-white hover:bg-slate-800 transition-colors"><i class="fas fa-hand-holding-medical w-5"></i><span>Despachos a Pacientes y Piso</span></a></li>
+                        <li><a href="{{ url_for('insumos') }}" class="flex items-center gap-3 px-4 py-2 rounded-lg text-slate-400 hover:text-white hover:bg-slate-800 transition-colors"><i class="fas fa-pills w-5"></i><span>Insumos y Material Médico</span></a></li>
+                        <li><a href="{{ url_for('servicios') }}" class="flex items-center gap-3 px-4 py-2 rounded-lg text-slate-400 hover:text-white hover:bg-slate-800 transition-colors"><i class="fas fa-list w-5"></i><span>Servicios Farmacéuticos</span></a></li>
+                    </ul>
+                </li>
+
+                <!-- Compras e Inventario General -->
+                <li>
+                    <a href="#" onclick="toggleSubmenu('compras')" class="sidebar-link flex items-center justify-between px-4 py-3 rounded-lg text-slate-300 hover:text-white transition-colors">
+                        <div class="flex items-center gap-3">
+                            <i class="fas fa-shopping-cart w-5"></i>
+                            <span>Compras e Inventario General</span>
+                        </div>
+                        <i class="fas fa-chevron-down text-xs" id="compras-icon"></i>
+                    </a>
+                    <ul id="compras" class="submenu space-y-1">
+                        <li><a href="{{ url_for('compras_dashboard') }}" class="flex items-center gap-3 px-4 py-2 rounded-lg text-slate-400 hover:text-white hover:bg-slate-800 transition-colors"><i class="fas fa-tachometer-alt w-5"></i><span>Dashboard de Compras</span></a></li>
+                        <li><a href="{{ url_for('solicitudes_internas') }}" class="flex items-center gap-3 px-4 py-2 rounded-lg text-slate-400 hover:text-white hover:bg-slate-800 transition-colors"><i class="fas fa-clipboard-list w-5"></i><span>Solicitudes Internas y Requisiciones</span></a></li>
+                        <li><a href="{{ url_for('proveedores') }}" class="flex items-center gap-3 px-4 py-2 rounded-lg text-slate-400 hover:text-white hover:bg-slate-800 transition-colors"><i class="fas fa-file-signature w-5"></i><span>Licitaciones y Proveedores</span></a></li>
+                        <li><a href="{{ url_for('ordenes_compra') }}" class="flex items-center gap-3 px-4 py-2 rounded-lg text-slate-400 hover:text-white hover:bg-slate-800 transition-colors"><i class="fas fa-file-alt w-5"></i><span>Órdenes de Compra</span></a></li>
+                        <li><a href="{{ url_for('registros_compra') }}" class="flex items-center gap-3 px-4 py-2 rounded-lg text-slate-400 hover:text-white hover:bg-slate-800 transition-colors"><i class="fas fa-receipt w-5"></i><span>Registro de Compras y Gastos</span></a></li>
+                        <li><a href="{{ url_for('ajustes_inventario') }}" class="flex items-center gap-3 px-4 py-2 rounded-lg text-slate-400 hover:text-white hover:bg-slate-800 transition-colors"><i class="fas fa-sliders-h w-5"></i><span>Ajustes de Inventario / Kárdex</span></a></li>
+                        <li><a href="{{ url_for('almacenes') }}" class="flex items-center gap-3 px-4 py-2 rounded-lg text-slate-400 hover:text-white hover:bg-slate-800 transition-colors"><i class="fas fa-warehouse w-5"></i><span>Almacenes Múltiples</span></a></li>
+                        <li><a href="{{ url_for('traslados_almacen') }}" class="flex items-center gap-3 px-4 py-2 rounded-lg text-slate-400 hover:text-white hover:bg-slate-800 transition-colors"><i class="fas fa-exchange-alt w-5"></i><span>Traslados de Inventario</span></a></li>
+                        <li><a href="{{ url_for('financiero.cuentas_pagar') }}" class="flex items-center gap-3 px-4 py-2 rounded-lg text-slate-400 hover:text-white hover:bg-slate-800 transition-colors"><i class="fas fa-file-invoice-dollar w-5"></i><span>Cuentas por Pagar (Proveedores)</span></a></li>
+                        <li><a href="{{ url_for('notas_despacho') }}" class="flex items-center gap-3 px-4 py-2 rounded-lg text-slate-400 hover:text-white hover:bg-slate-800 transition-colors"><i class="fas fa-shipping-fast w-5"></i><span>Notas de Despacho</span></a></li>
+                    </ul>
+                </li>
+
+                <!-- Facturación y Cobranzas -->
+                <li>
+                    <a href="#" onclick="toggleSubmenu('facturacion')" class="sidebar-link flex items-center justify-between px-4 py-3 rounded-lg text-slate-300 hover:text-white transition-colors">
+                        <div class="flex items-center gap-3">
+                            <i class="fas fa-file-invoice-dollar w-5"></i>
+                            <span>Facturación y Cobranzas</span>
+                        </div>
+                        <i class="fas fa-chevron-down text-xs" id="facturacion-icon"></i>
+                    </a>
+                    <ul id="facturacion" class="submenu space-y-1">
+                        <li><a href="{{ url_for('financiero.caja_arqueo') }}" class="flex items-center gap-3 px-4 py-2 rounded-lg text-slate-400 hover:text-white hover:bg-slate-800 transition-colors"><i class="fas fa-cash-register w-5"></i><span>Caja Abierta / Arqueo por Turno</span></a></li>
+                        <li><a href="{{ url_for('facturacion') }}" class="flex items-center gap-3 px-4 py-2 rounded-lg text-slate-400 hover:text-white hover:bg-slate-800 transition-colors"><i class="fas fa-file-invoice-dollar w-5"></i><span>Facturación</span></a></li>
+                        <li><a href="{{ url_for('master_facturacion') }}" class="flex items-center gap-3 px-4 py-2 rounded-lg text-slate-400 hover:text-white hover:bg-slate-800 transition-colors"><i class="fas fa-list-alt w-5"></i><span>Master de Facturación</span></a></li>
+                        <li><a href="{{ url_for('cuentas_por_cobrar') }}" class="flex items-center gap-3 px-4 py-2 rounded-lg text-slate-400 hover:text-white hover:bg-slate-800 transition-colors"><i class="fas fa-money-bill-wave w-5"></i><span>Cuentas por Cobrar (Pacientes, Seguros y Empresas)</span></a></li>
+                        <li><a href="{{ url_for('notas_ajuste', tipo='credito') }}" class="flex items-center gap-3 px-4 py-2 rounded-lg text-slate-400 hover:text-white hover:bg-slate-800 transition-colors"><i class="fas fa-file-invoice w-5"></i><span>Notas de Crédito</span></a></li>
+                        <li><a href="{{ url_for('notas_ajuste', tipo='debito') }}" class="flex items-center gap-3 px-4 py-2 rounded-lg text-slate-400 hover:text-white hover:bg-slate-800 transition-colors"><i class="fas fa-file-invoice-dollar w-5"></i><span>Notas de Débito</span></a></li>
+                        <li><a href="{{ url_for('anulacion_facturas') }}" class="flex items-center gap-3 px-4 py-2 rounded-lg text-slate-400 hover:text-white hover:bg-slate-800 transition-colors"><i class="fas fa-ban w-5"></i><span>Anulación de Facturas</span></a></li>
+                    </ul>
+                </li>
+
+                <!-- Administración -->
+                <li>
+                    <a href="#" onclick="toggleSubmenu('administracion')" class="sidebar-link flex items-center justify-between px-4 py-3 rounded-lg text-slate-300 hover:text-white transition-colors">
+                        <div class="flex items-center gap-3">
+                            <i class="fas fa-briefcase w-5"></i>
+                            <span>Administración</span>
+                        </div>
+                        <i class="fas fa-chevron-down text-xs" id="administracion-icon"></i>
+                    </a>
+                    <ul id="administracion" class="submenu space-y-1">
+                        <li><a href="{{ url_for('administracion_dashboard') }}" class="flex items-center gap-3 px-4 py-2 rounded-lg text-slate-400 hover:text-white hover:bg-slate-800 transition-colors"><i class="fas fa-chart-line w-5"></i><span>Dashboard Administrativo</span></a></li>
+                        <li><a href="{{ url_for('tarifas_servicios') }}" class="flex items-center gap-3 px-4 py-2 rounded-lg text-slate-400 hover:text-white hover:bg-slate-800 transition-colors"><i class="fas fa-tags w-5"></i><span>Tarifas y Costos de Servicios</span></a></li>
+                        <li><a href="{{ url_for('presupuestos') }}" class="flex items-center gap-3 px-4 py-2 rounded-lg text-slate-400 hover:text-white hover:bg-slate-800 transition-colors"><i class="fas fa-file-invoice w-5"></i><span>Emisión y Control de Presupuestos</span></a></li>
+                        <li><a href="{{ url_for('convenios_baremos') }}" class="flex items-center gap-3 px-4 py-2 rounded-lg text-slate-400 hover:text-white hover:bg-slate-800 transition-colors"><i class="fas fa-file-signature w-5"></i><span>Convenios y Baremos de Seguros / Empresas</span></a></li>
+                        <li><a href="{{ url_for('gestion_entidades') }}" class="flex items-center gap-3 px-4 py-2 rounded-lg text-slate-400 hover:text-white hover:bg-slate-800 transition-colors"><i class="fas fa-building w-5"></i><span>Gestión de Empresas, Seguros y Proveedores</span></a></li>
+                        <li><a href="{{ url_for('fiscal.tasas_cambio') }}" class="flex items-center gap-3 px-4 py-2 rounded-lg text-slate-400 hover:text-white hover:bg-slate-800 transition-colors"><i class="fas fa-dollar-sign w-5"></i><span>Tasa de Cambio BCV</span></a></li>
+                        <li><a href="{{ url_for('fiscal.series_facturacion') }}" class="flex items-center gap-3 px-4 py-2 rounded-lg text-slate-400 hover:text-white hover:bg-slate-800 transition-colors"><i class="fas fa-barcode w-5"></i><span>Series de Facturación</span></a></li>
+                    </ul>
+                </li>
+
+                <!-- Contabilidad -->
+                <li>
+                    <a href="#" onclick="toggleSubmenu('contabilidad')" class="sidebar-link flex items-center justify-between px-4 py-3 rounded-lg text-slate-300 hover:text-white transition-colors">
+                        <div class="flex items-center gap-3">
+                            <i class="fas fa-calculator w-5"></i>
+                            <span>Contabilidad</span>
+                        </div>
+                        <i class="fas fa-chevron-down text-xs" id="contabilidad-icon"></i>
+                    </a>
+                    <ul id="contabilidad" class="submenu space-y-1">
+                        <li><a href="{{ url_for('financiero.bancos_gestion') }}" class="flex items-center gap-3 px-4 py-2 rounded-lg text-slate-400 hover:text-white hover:bg-slate-800 transition-colors"><i class="fas fa-university w-5"></i><span>Bancos y Cuentas Bancarias</span></a></li>
+                        <li><a href="{{ url_for('contabilidad_dashboard') }}" class="flex items-center gap-3 px-4 py-2 rounded-lg text-slate-400 hover:text-white hover:bg-slate-800 transition-colors"><i class="fas fa-tachometer-alt w-5"></i><span>Dashboard Contable</span></a></li>
+                        <li><a href="{{ url_for('plan_cuentas') }}" class="flex items-center gap-3 px-4 py-2 rounded-lg text-slate-400 hover:text-white hover:bg-slate-800 transition-colors"><i class="fas fa-sitemap w-5"></i><span>Plan de Cuentas</span></a></li>
+                        <li><a href="{{ url_for('asientos_contables') }}" class="flex items-center gap-3 px-4 py-2 rounded-lg text-slate-400 hover:text-white hover:bg-slate-800 transition-colors"><i class="fas fa-book w-5"></i><span>Asientos Contables</span></a></li>
+                        <li><a href="{{ url_for('libro_diario_mayor') }}" class="flex items-center gap-3 px-4 py-2 rounded-lg text-slate-400 hover:text-white hover:bg-slate-800 transition-colors"><i class="fas fa-book-open w-5"></i><span>Libro Diario y Mayor</span></a></li>
+                        <li><a href="{{ url_for('balances_financieros') }}" class="flex items-center gap-3 px-4 py-2 rounded-lg text-slate-400 hover:text-white hover:bg-slate-800 transition-colors"><i class="fas fa-file-invoice w-5"></i><span>Balances y Estados Financieros</span></a></li>
+                    </ul>
+                </li>
+
+                <!-- Nómina y Gestión de Personal -->
+                <li>
+                    <a href="#" onclick="toggleSubmenu('nomina')" class="sidebar-link flex items-center justify-between px-4 py-3 rounded-lg text-slate-300 hover:text-white transition-colors">
+                        <div class="flex items-center gap-3">
+                            <i class="fas fa-money-bill-wave w-5"></i>
+                            <span>Nómina y Gestión de Personal</span>
+                        </div>
+                        <i class="fas fa-chevron-down text-xs" id="nomina-icon"></i>
+                    </a>
+                    <ul id="nomina" class="submenu space-y-1">
+                        <li><a href="{{ url_for('registro_personal') }}" class="flex items-center gap-3 px-4 py-2 rounded-lg text-slate-400 hover:text-white hover:bg-slate-800 transition-colors"><i class="fas fa-users w-5"></i><span>Registro de Personal</span></a></li>
+                        <li><a href="{{ url_for('honorarios') }}" class="flex items-center gap-3 px-4 py-2 rounded-lg text-slate-400 hover:text-white hover:bg-slate-800 transition-colors"><i class="fas fa-dollar-sign w-5"></i><span>Liquidación de Honorarios Médicos</span></a></li>
+                        <li><a href="{{ url_for('pagos_honorarios') }}" class="flex items-center gap-3 px-4 py-2 rounded-lg text-slate-400 hover:text-white hover:bg-slate-800 transition-colors"><i class="fas fa-hand-holding-usd w-5"></i><span>Pagos de Honorarios e Historial</span></a></li>
+                        <li><a href="{{ url_for('nomina_enfermeria') }}" class="flex items-center gap-3 px-4 py-2 rounded-lg text-slate-400 hover:text-white hover:bg-slate-800 transition-colors"><i class="fas fa-user-nurse w-5"></i><span>Nómina de Enfermería</span></a></li>
+                        <li><a href="{{ url_for('nomina_bioanalistas') }}" class="flex items-center gap-3 px-4 py-2 rounded-lg text-slate-400 hover:text-white hover:bg-slate-800 transition-colors"><i class="fas fa-vial w-5"></i><span>Nómina de Bioanalistas</span></a></li>
+                        <li><a href="{{ url_for('nomina_radiologos') }}" class="flex items-center gap-3 px-4 py-2 rounded-lg text-slate-400 hover:text-white hover:bg-slate-800 transition-colors"><i class="fas fa-x-ray w-5"></i><span>Nómina de Radiólogos</span></a></li>
+                        <li><a href="{{ url_for('nomina_personal_general') }}" class="flex items-center gap-3 px-4 py-2 rounded-lg text-slate-400 hover:text-white hover:bg-slate-800 transition-colors"><i class="fas fa-id-badge w-5"></i><span>Nómina de Personal General</span></a></li>
+                    </ul>
+                </li>
+
+                <!-- Informes y Analítica -->
+                <li>
+                    <a href="#" onclick="toggleSubmenu('informes')" class="sidebar-link flex items-center justify-between px-4 py-3 rounded-lg text-slate-300 hover:text-white transition-colors">
+                        <div class="flex items-center gap-3">
+                            <i class="fas fa-chart-bar w-5"></i>
+                            <span>Informes y Analítica</span>
+                        </div>
+                        <i class="fas fa-chevron-down text-xs" id="informes-icon"></i>
+                    </a>
+                    <ul id="informes" class="submenu space-y-1">
+                        <li><a href="{{ url_for('seleccionar_paciente_historia') }}" class="flex items-center gap-3 px-4 py-2 rounded-lg text-slate-400 hover:text-white hover:bg-slate-800 transition-colors"><i class="fas fa-file-medical w-5"></i><span>Historia Clínica Unificada</span></a></li>
+                        <li><a href="{{ url_for('seleccionar_paciente_historia') }}" class="flex items-center gap-3 px-4 py-2 rounded-lg text-slate-400 hover:text-white hover:bg-slate-800 transition-colors"><i class="fas fa-stream w-5"></i><span>Línea de Tiempo del Paciente</span></a></li>
+                        <li><a href="{{ url_for('informes_epidemiologia') }}" class="flex items-center gap-3 px-4 py-2 rounded-lg text-slate-400 hover:text-white hover:bg-slate-800 transition-colors"><i class="fas fa-chart-line w-5"></i><span>Epidemiología y Estadísticas</span></a></li>
+                        <li><a href="{{ url_for('informes_calidad') }}" class="flex items-center gap-3 px-4 py-2 rounded-lg text-slate-400 hover:text-white hover:bg-slate-800 transition-colors"><i class="fas fa-star w-5"></i><span>Indicadores de Calidad Asistencial</span></a></li>
+                        <li><a href="{{ url_for('informes_bi') }}" class="flex items-center gap-3 px-4 py-2 rounded-lg text-slate-400 hover:text-white hover:bg-slate-800 transition-colors"><i class="fas fa-chart-pie w-5"></i><span>Business Intelligence (BI)</span></a></li>
+                    </ul>
+                </li>
+
+                <!-- Comunicación y Portal -->
+                <li>
+                    <a href="#" onclick="toggleSubmenu('comunicacion')" class="sidebar-link flex items-center justify-between px-4 py-3 rounded-lg text-slate-300 hover:text-white transition-colors">
+                        <div class="flex items-center gap-3">
+                            <i class="fas fa-envelope w-5"></i>
+                            <span>Comunicación y Portal</span>
+                        </div>
+                        <i class="fas fa-chevron-down text-xs" id="comunicacion-icon"></i>
+                    </a>
+                    <ul id="comunicacion" class="submenu space-y-1">
+                        <li><a href="{{ url_for('comunicacion_mensajes') }}" class="flex items-center gap-3 px-4 py-2 rounded-lg text-slate-400 hover:text-white hover:bg-slate-800 transition-colors"><i class="fas fa-comment w-5"></i><span>Mensajería Interna</span></a></li>
+                        <li><a href="{{ url_for('comunicacion_alertas') }}" class="flex items-center gap-3 px-4 py-2 rounded-lg text-slate-400 hover:text-white hover:bg-slate-800 transition-colors"><i class="fas fa-exclamation-triangle w-5"></i><span>Centro de Alertas Clínicas</span></a></li>
+                        <li><a href="{{ url_for('comunicacion_comunicados') }}" class="flex items-center gap-3 px-4 py-2 rounded-lg text-slate-400 hover:text-white hover:bg-slate-800 transition-colors"><i class="fas fa-bullhorn w-5"></i><span>Comunicados</span></a></li>
+                        <li><a href="{{ url_for('portal_paciente') }}" class="flex items-center gap-3 px-4 py-2 rounded-lg text-slate-400 hover:text-white hover:bg-slate-800 transition-colors"><i class="fas fa-globe w-5"></i><span>Portal Web del Paciente</span></a></li>
+                    </ul>
+                </li>
+
+                <!-- Soporte y Sistema -->
+                <li>
+                    <a href="#" onclick="toggleSubmenu('soporte')" class="sidebar-link flex items-center justify-between px-4 py-3 rounded-lg text-slate-300 hover:text-white transition-colors">
+                        <div class="flex items-center gap-3">
+                            <i class="fas fa-cogs w-5"></i>
+                            <span>Soporte y Sistema</span>
+                        </div>
+                        <i class="fas fa-chevron-down text-xs" id="soporte-icon"></i>
+                    </a>
+                    <ul id="soporte" class="submenu space-y-1">
+                        <li><a href="{{ url_for('configuracion') }}" class="flex items-center gap-3 px-4 py-2 rounded-lg text-slate-400 hover:text-white hover:bg-slate-800 transition-colors"><i class="fas fa-sliders-h w-5"></i><span>Configuración General del Sistema</span></a></li>
+                        {% if current_user.rol == 'administrador' %}
+                        <li><a href="{{ url_for('usuarios') }}" class="flex items-center gap-3 px-4 py-2 rounded-lg text-slate-400 hover:text-white hover:bg-slate-800 transition-colors"><i class="fas fa-user-cog w-5"></i><span>Gestión de Usuarios y Roles</span></a></li>
+                        <li><a href="{{ url_for('permisos') }}" class="flex items-center gap-3 px-4 py-2 rounded-lg text-slate-400 hover:text-white hover:bg-slate-800 transition-colors"><i class="fas fa-key w-5"></i><span>Matriz de Permisos</span></a></li>
+                        <li><a href="{{ url_for('auditoria') }}" class="flex items-center gap-3 px-4 py-2 rounded-lg text-slate-400 hover:text-white hover:bg-slate-800 transition-colors"><i class="fas fa-clipboard-list w-5"></i><span>Auditoría y Logs de Movimientos</span></a></li>
+                        <li><a href="{{ url_for('accesos_directos') }}" class="flex items-center gap-3 px-4 py-2 rounded-lg text-slate-400 hover:text-white hover:bg-slate-800 transition-colors"><i class="fas fa-star w-5"></i><span>Accesos Directos</span></a></li>
+                        {% endif %}
+                    </ul>
+                </li>
+
+                <!-- Accesos Directos -->
+                {% if current_user.is_authenticated %}
+                    {% set accesos_usuario = obtener_accesos_directos_usuario(current_user.id) %}
+                    {% if accesos_usuario %}
+                    <li>
+                        <a href="#" onclick="toggleSubmenu('accesosDirectos')" class="sidebar-link flex items-center justify-between px-4 py-3 rounded-lg text-slate-300 hover:text-white transition-colors">
+                            <div class="flex items-center gap-3">
+                                <i class="fas fa-star w-5"></i>
+                                <span>Accesos Directos</span>
+                            </div>
+                            <i class="fas fa-chevron-down text-xs" id="accesosDirectos-icon"></i>
+                        </a>
+                        <ul id="accesosDirectos" class="submenu space-y-1">
+                            {% for acceso in accesos_usuario %}
+                            <li>
+                                <a href="{{ acceso.url }}" class="flex items-center gap-3 px-4 py-2 rounded-lg text-slate-400 hover:text-white hover:bg-slate-800 transition-colors">
+                                    <i class="{{ acceso.icono }} w-5"></i>
+                                    <span>{{ acceso.nombre }}</span>
+                                </a>
+                            </li>
+                            {% endfor %}
+                        </ul>
+                    </li>
+                    {% endif %}
+                {% endif %}
+            </ul>
+        </nav>
+    </aside>
+
+    <!-- Main Content -->
+    <main class="flex-1 overflow-y-auto bg-gray-100">
+        <!-- Top Bar -->
+        <header class="bg-white shadow-sm px-6 py-4 flex items-center justify-between">
+            <h2 class="text-xl font-semibold text-gray-800">Dima Clinic</h2>
+            <div class="flex items-center gap-4">
+                <div class="relative">
+                    <button id="userDropdown" class="flex items-center gap-2 px-4 py-2 bg-gray-100 rounded-lg hover:bg-gray-200 transition-colors">
+                        <i class="fas fa-user text-gray-600"></i>
+                        <span class="text-gray-700">{{ current_user.username if current_user.is_authenticated else 'Usuario' }}</span>
+                        <i class="fas fa-chevron-down text-xs text-gray-500"></i>
+                    </button>
+                    <div id="userMenu" class="hidden absolute right-0 mt-2 w-48 bg-white rounded-lg shadow-lg border border-gray-200 z-50">
+                        <a href="{{ url_for('logout') }}" class="block px-4 py-2 text-gray-700 hover:bg-gray-100 rounded-t-lg">
+                            <i class="fas fa-sign-out-alt mr-2"></i>Cerrar Sesión
+                        </a>
+                    </div>
+                </div>
+            </div>
+        </header>
+
+        <!-- Flash Messages -->
+        {% with messages = get_flashed_messages() %}
+            {% if messages %}
+                <div class="px-6 py-4">
+                    {% for message in messages %}
+                        <div class="bg-blue-50 border border-blue-200 text-blue-600 px-4 py-3 rounded-lg mb-2">
+                            {{ message }}
+                        </div>
+                    {% endfor %}
+                </div>
+            {% endif %}
+        {% endwith %}
+
+        <!-- Page Content -->
+        <div class="px-6 py-4">
+            {% block content %}{% endblock %}
+        </div>
+
+        <!-- Chat Floating Button -->
+        <button id="chatFloatingBtn" class="fixed bottom-8 right-8 w-14 h-14 bg-blue-600 text-white rounded-full shadow-lg flex items-center justify-center hover:bg-blue-700 transition-colors z-50">
+            <i class="fas fa-comments text-xl"></i>
+        </button>
+
+        <!-- Chat Modal -->
+        <div id="chatModal" class="hidden fixed bottom-24 right-8 w-96 bg-white rounded-lg shadow-xl border border-gray-200 z-50">
+            <div class="bg-blue-600 text-white px-4 py-3 rounded-t-lg flex items-center justify-between">
+                <h5 class="font-semibold"><i class="fas fa-comments mr-2"></i>Chat General</h5>
+                <button onclick="closeChat()" class="text-white hover:text-gray-200">
+                    <i class="fas fa-times"></i>
+                </button>
+            </div>
+            <div id="chatBox" class="h-64 overflow-y-auto p-4 bg-gray-50">
+                {% if mensajes %}
+                    {% for m in mensajes %}
+                        <div class="mb-2"><b>{{ m.usuario }}:</b> {{ m.mensaje }}</div>
+                    {% endfor %}
+                {% endif %}
+            </div>
+            <div class="p-4 border-t">
+                <form id="chatForm" class="flex gap-2">
+                    <input type="text" id="chatMessage" class="flex-1 px-3 py-2 border rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500" placeholder="Escribe tu mensaje..." autocomplete="off" required>
+                    <button type="submit" class="px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700">Enviar</button>
+                </form>
+            </div>
+        </div>
+    </main>
+</div>
+
+<script>
+let submenuAbierto = null;
+
+function cerrarSubmenu() {
+    if (submenuAbierto) {
+        submenuAbierto.classList.remove('open');
+        submenuAbierto.style.top = '';
+        submenuAbierto = null;
+    }
+}
+
+function toggleSubmenu(id) {
+    const submenu = document.getElementById(id);
+    const icon = document.getElementById(id + '-icon');
+    if (!submenu) return;
+    if (submenu === submenuAbierto) {
+        cerrarSubmenu();
+        return;
+    }
+    cerrarSubmenu();
+    const link = icon ? icon.closest('a') : submenu.previousElementSibling;
+    const rect = (link || submenu).getBoundingClientRect();
+    submenu.style.top = Math.max(8, rect.top) + 'px';
+    submenu.classList.add('open');
+    submenuAbierto = submenu;
+}
+
+document.addEventListener('click', function(e) {
+    if (!submenuAbierto) return;
+    if (submenuAbierto.contains(e.target)) return;
+    const padre = e.target.closest('a[onclick*="toggleSubmenu"]');
+    if (padre) return;
+    cerrarSubmenu();
+});
+
+document.addEventListener('keydown', function(e) {
+    if (e.key === 'Escape') cerrarSubmenu();
+});
+
+// Tooltips: muestra el nombre de la sección al pasar el mouse sobre el icono
+document.querySelectorAll('.sidebar-link').forEach(function(link) {
+    const texto = link.querySelector('span');
+    if (texto && texto.textContent.trim()) {
+        link.title = texto.textContent.trim();
+    }
+});
+
+document.getElementById('userDropdown').addEventListener('click', function() {
+    document.getElementById('userMenu').classList.toggle('hidden');
+});
+
+document.getElementById('chatFloatingBtn').addEventListener('click', function() {
+    document.getElementById('chatModal').classList.toggle('hidden');
+});
+
+function closeChat() {
+    document.getElementById('chatModal').classList.add('hidden');
+}
+
+document.getElementById('chatForm').addEventListener('submit', function(e) {
+    e.preventDefault();
+    const message = document.getElementById('chatMessage').value;
+    if (message) {
+        fetch('/chat', {
+            method: 'POST',
+            headers: {'Content-Type': 'application/json'},
+            body: JSON.stringify({mensaje: message})
+        }).then(() => {
+            document.getElementById('chatMessage').value = '';
+            location.reload();
+        });
+    }
+});
+</script>
+
+<script src="{{ url_for('static', filename='vendor/bootstrap/bootstrap.bundle.min.js') }}"></script>
+{% block scripts %}{% endblock %}
+</body>
+</html>

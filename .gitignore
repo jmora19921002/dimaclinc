@@ -1,0 +1,33 @@
+# Secretos y configuración local
+.env
+.env.*
+!.env.example
+
+# Bases de datos (locales y backups)
+*.db
+*.sqlite
+*.sqlite3
+instance/
+
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+.venv/
+venv/
+env/
+
+# Build de ejecutable (PyInstaller)
+build/
+dist/
+DimaClinic.spec
+build_exe.ps1
+
+# Herramientas y scripts de migración one-off (no necesarios en producción)
+tools/
+
+# SO / editor
+Thumbs.db
+.DS_Store
+.idea/
+.vscode/

@@ -1,0 +1,98 @@
+{% extends "base.html" %}
+
+{% block title %}Pre-Altas{% endblock %}
+
+{% block content %}
+<div class="container-fluid mt-4">
+    <h2 class="mb-4"><i class="fas fa-file-medical-alt"></i> Gestión de Pre-Altas</h2>
+
+    <div class="card shadow-sm mb-4">
+        <div class="card-header bg-success text-white">
+            <h5 class="mb-0"><i class="fas fa-plus me-2"></i>Nueva Pre-Alta</h5>
+        </div>
+        <div class="card-body">
+            <form method="POST" action="{{ url_for('nueva_prealta') }}">
+                <div class="row">
+                    <div class="col-md-8 mb-3">
+                        <label class="form-label">Hospitalización *</label>
+                        <select name="hospitalizacion_id" class="form-select" required>
+                            <option value="">Seleccionar hospitalización...</option>
+                            {% for h in hospitalizaciones %}
+                            <option value="{{ h.id }}">#{{ h.id }} - {{ h.paciente.nombre }} {{ h.paciente.apellido }}</option>
+                            {% endfor %}
+                        </select>
+                    </div>
+                    <div class="col-md-4 mb-3">
+                        <label class="form-label">Fecha probable de alta *</label>
+                        <input type="date" name="fecha_probable" class="form-control" required>
+                    </div>
+                    <div class="col-md-12 mb-3">
+                        <label class="form-label">Condiciones médicas</label>
+                        <textarea name="condiciones_medicas" class="form-control" rows="2"></textarea>
+                    </div>
+                    <div class="col-md-12 mb-3">
+                        <label class="form-label">Indicaciones para el alta</label>
+                        <textarea name="indicaciones_alta" class="form-control" rows="2"></textarea>
+                    </div>
+                    <div class="col-md-12 mb-3">
+                        <label class="form-label">Medicamentos al alta</label>
+                        <textarea name="medicamentos_alta" class="form-control" rows="2" placeholder="Lista de medicamentos para continuar en casa"></textarea>
+                    </div>
+                    <div class="col-md-12 mb-3">
+                        <label class="form-label">Controles posteriores</label>
+                        <textarea name="controles_posteriores" class="form-control" rows="2" placeholder="Citas de control programadas"></textarea>
+                    </div>
+                </div>
+                <button type="submit" class="btn btn-success">
+                    <i class="fas fa-save"></i> Registrar Pre-Alta
+                </button>
+            </form>
+        </div>
+    </div>
+
+    <div class="card shadow-sm">
+        <div class="card-header"><h5 class="mb-0"><i class="fas fa-list me-2"></i>Pre-Altas Registradas</h5></div>
+        <div class="card-body">
+            {% if prealtas %}
+                {% for p in prealtas %}
+                <div class="border rounded p-3 mb-3">
+                    <div class="d-flex justify-content-between align-items-start">
+                        <div>
+                            <strong>#{{ p.hospitalizacion.id }} - {{ p.hospitalizacion.paciente.nombre }} {{ p.hospitalizacion.paciente.apellido }}</strong>
+                            <span class="badge {% if p.estado == 'pendiente' %}bg-warning{% elif p.estado == 'aprobada' %}bg-success{% else %}bg-secondary{% endif %} ms-2">
+                                {{ p.estado }}
+                            </span>
+                            <div class="small mt-2">
+                                <strong>Fecha probable:</strong> {{ p.fecha_probable.strftime('%d/%m/%Y') }}
+                                {% if p.condiciones_medicas %}<br><strong>Condiciones:</strong> {{ p.condiciones_medicas }}{% endif %}
+                                {% if p.indicaciones_alta %}<br><strong>Indicaciones:</strong> {{ p.indicaciones_alta }}{% endif %}
+                                {% if p.medicamentos_alta %}<br><strong>Medicamentos:</strong> {{ p.medicamentos_alta }}{% endif %}
+                                {% if p.controles_posteriores %}<br><strong>Controles:</strong> {{ p.controles_posteriores }}{% endif %}
+                            </div>
+                        </div>
+                        {% if p.estado == 'pendiente' %}
+                        <div class="d-flex gap-1">
+                            <form method="POST" action="{{ url_for('aprobar_prealta', id=p.id) }}">
+                                <button type="submit" class="btn btn-sm btn-success" title="Aprobar alta">
+                                    <i class="fas fa-check"></i> Aprobar
+                                </button>
+                            </form>
+                            <form method="POST" action="{{ url_for('cancelar_prealta', id=p.id) }}">
+                                <button type="submit" class="btn btn-sm btn-outline-danger" title="Cancelar pre-alta">
+                                    <i class="fas fa-times"></i> Cancelar
+                                </button>
+                            </form>
+                        </div>
+                        {% endif %}
+                    </div>
+                </div>
+                {% endfor %}
+            {% else %}
+            <div class="alert alert-info mb-0">
+                <i class="fas fa-info-circle"></i> No hay pre-altas registradas.
+            </div>
+            {% endif %}
+        </div>
+    </div>
+</div>
+{% endblock %}

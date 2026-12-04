@@ -1,0 +1,86 @@
+{% extends 'base.html' %}
+{% block title %}Asiento {{ asiento.numero }}{% endblock %}
+{% block content %}
+<div class="mb-4 d-flex justify-content-between align-items-center">
+    <div>
+        <h1 class="text-2xl font-bold text-gray-800"><i class="fas fa-book text-success mr-2"></i>{{ asiento.numero }}</h1>
+        <p class="text-muted small">{{ asiento.fecha.strftime('%d/%m/%Y') }} — {{ asiento.tipo|title }}</p>
+    </div>
+    <div class="d-flex gap-2">
+        <a href="{{ url_for('asientos_contables') }}" class="btn btn-outline-secondary"><i class="fas fa-arrow-left mr-2"></i>Volver</a>
+        {% if asiento.estado == 'borrador' %}
+        <form method="POST" action="{{ url_for('registrar_asiento', id=asiento.id) }}">
+            <button class="btn btn-success" onclick="return confirm('¿Registrar este asiento oficialmente?')"><i class="fas fa-check mr-2"></i>Registrar</button>
+        </form>
+        {% elif asiento.estado == 'registrado' %}
+        <form method="POST" action="{{ url_for('anular_asiento', id=asiento.id) }}">
+            <button class="btn btn-outline-danger" onclick="return confirm('¿Anular este asiento?')"><i class="fas fa-ban mr-2"></i>Anular</button>
+        </form>
+        {% endif %}
+    </div>
+</div>
+
+<div class="row g-4">
+    <div class="col-md-4">
+        <div class="card shadow-sm">
+            <div class="card-header bg-white"><h6 class="fw-bold mb-0"><i class="fas fa-info-circle text-primary mr-2"></i>Información</h6></div>
+            <div class="card-body">
+                <table class="table table-sm table-borderless mb-0">
+                    <tr><td class="text-muted">Número</td><td><strong>{{ asiento.numero }}</strong></td></tr>
+                    <tr><td class="text-muted">Fecha</td><td>{{ asiento.fecha.strftime('%d/%m/%Y') }}</td></tr>
+                    <tr><td class="text-muted">Tipo</td><td><span class="badge bg-info text-dark">{{ asiento.tipo|title }}</span></td></tr>
+                    <tr><td class="text-muted">Descripción</td><td>{{ asiento.descripcion }}</td></tr>
+                    <tr><td class="text-muted">Referencia</td><td>{{ asiento.referencia or '-' }}</td></tr>
+                    <tr><td class="text-muted">Creado por</td><td>{{ asiento.creado_por.username if asiento.creado_por else '-' }}</td></tr>
+                    <tr><td class="text-muted">Estado</td>
+                        <td>{% set ec = {'borrador':'warning','registrado':'success','anulado':'danger'} %}
+                        <span class="badge bg-{{ ec.get(asiento.estado,'secondary') }} fs-6">{{ asiento.estado|title }}</span></td></tr>
+                </table>
+            </div>
+        </div>
+    </div>
+    <div class="col-md-8">
+        <div class="card shadow-sm">
+            <div class="card-header bg-white"><h6 class="fw-bold mb-0"><i class="fas fa-list text-success mr-2"></i>Líneas del Asiento</h6></div>
+            <div class="card-body p-0">
+                <table class="table table-hover mb-0">
+                    <thead class="table-light">
+                        <tr><th>#</th><th>Cuenta</th><th>Nombre</th><th>Descripción</th><th class="text-end">Debe</th><th class="text-end">Haber</th></tr>
+                    </thead>
+                    <tbody>
+                        {% for l in asiento.lineas %}
+                        <tr>
+                            <td>{{ loop.index }}</td>
+                            <td><code>{{ l.cuenta_codigo }}</code></td>
+                            <td>{{ l.cuenta_nombre }}</td>
+                            <td>{{ l.descripcion or '-' }}</td>
+                            <td class="text-end {{ 'text-success fw-bold' if l.tipo == 'debe' else 'text-muted' }}">
+                                {{ '%.2f'|format(l.monto) if l.tipo == 'debe' else '-' }}
+                            </td>
+                            <td class="text-end {{ 'text-danger fw-bold' if l.tipo == 'haber' else 'text-muted' }}">
+                                {{ '%.2f'|format(l.monto) if l.tipo == 'haber' else '-' }}
+                            </td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                    <tfoot class="table-light fw-bold">
+                        <tr>
+                            <td colspan="4" class="text-end">TOTALES:</td>
+                            <td class="text-end text-success">{{ '%.2f'|format(asiento.total_debe) }}</td>
+                            <td class="text-end text-danger">{{ '%.2f'|format(asiento.total_haber) }}</td>
+                        </tr>
+                        <tr>
+                            <td colspan="4" class="text-end">BALANCE (Debe - Haber):</td>
+                            {% set balance = asiento.total_debe - asiento.total_haber %}
+                            <td colspan="2" class="text-end {{ 'text-success' if balance == 0 else 'text-danger' }}">
+                                {{ '%.2f'|format(balance) }}
+                                {% if balance == 0 %}<i class="fas fa-check-circle ms-1"></i>{% else %}<i class="fas fa-exclamation-circle ms-1"></i>{% endif %}
+                            </td>
+                        </tr>
+                    </tfoot>
+                </table>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
