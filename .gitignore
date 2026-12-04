@@ -7,7 +7,8 @@
 *.db
 *.sqlite
 *.sqlite3
-instance/
+instance/*
+!instance/medisoft.db
 
 # Python
 __pycache__/
