@@ -32,6 +32,30 @@
         .submenu.open { display: block; }
         .submenu a span { white-space: nowrap; font-size: 0.8rem; }
         .brand-text { display: none; }
+
+        /* ---- Responsive móvil ---- */
+        @media (max-width: 768px) {
+            header {
+                padding: 0.7rem 0.9rem !important;
+                flex-wrap: wrap;
+                gap: 0.5rem;
+            }
+            header h2 { font-size: 1.05rem !important; }
+            main > div.px-6 {
+                padding-left: 0.9rem !important;
+                padding-right: 0.9rem !important;
+                padding-top: 0.8rem !important;
+                padding-bottom: 0.8rem !important;
+            }
+            #chatModal {
+                left: 8px !important;
+                right: 8px !important;
+                width: auto !important;
+                bottom: 84px !important;
+            }
+            #chatFloatingBtn { bottom: 16px !important; right: 16px !important; width: 52px !important; height: 52px !important; }
+            .d-flex.justify-content-between.flex-wrap { gap: 0.5rem; }
+        }
     </style>
 </head>
 <body class="bg-gray-100">
@@ -484,6 +508,17 @@ document.getElementById('chatFloatingBtn').addEventListener('click', function() 
 function closeChat() {
     document.getElementById('chatModal').classList.add('hidden');
 }
+
+// Envuelve automáticamente toda tabla sin contenedor responsive para que
+// tenga scroll horizontal en pantallas pequeñas.
+document.querySelectorAll('table').forEach(function(table) {
+    if (table.closest('.table-responsive') || table.closest('.tabla-scroll')) return;
+    if (table.closest('#chatModal')) return;
+    var wrap = document.createElement('div');
+    wrap.className = 'table-responsive';
+    table.parentNode.insertBefore(wrap, table);
+    wrap.appendChild(table);
+});
 
 document.getElementById('chatForm').addEventListener('submit', function(e) {
     e.preventDefault();

@@ -799,3 +799,66 @@ body {
   color: var(--color-blue);
   border: 1px solid var(--color-blue);
 }
+
+/* ============================================================================
+   RESPONSIVE / MÓVIL — aplica a todas las pantallas que usan base.html
+   ========================================================================== */
+
+/* Scroll horizontal para tablas (las envuelve el JS de base.html) */
+.table-responsive,
+.tabla-scroll {
+  overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
+}
+.table-responsive table,
+.tabla-scroll table {
+  min-width: 560px;
+}
+
+@media (max-width: 992px) {
+  /* Formularios: fuente >=16px evita el zoom automático de iOS Safari */
+  input,
+  select,
+  textarea {
+    font-size: 16px !important;
+  }
+
+  /* Encabezados de página más compactos */
+  h1, .h1 { font-size: 1.5rem; }
+  h2, .h2 { font-size: 1.25rem; }
+  h3, .h3 { font-size: 1.1rem; }
+
+  /* Cards y contenedores: menos padding lateral */
+  .card-body { padding: 1rem; }
+  .card-header { padding: 0.85rem 1rem; }
+
+  /* Tablas sin wrapper: permitir que el contenido se encoja */
+  .table-responsive,
+  .tabla-scroll {
+    margin-left: -0.25rem;
+    margin-right: -0.25rem;
+  }
+}
+
+@media (max-width: 576px) {
+  body {
+    font-size: 14px;
+  }
+
+  /* Botones y campos táctiles más cómodos */
+  .btn { padding: 0.5rem 0.9rem; font-size: 0.9rem; }
+  input, select, textarea { padding: 0.55rem 0.7rem; }
+
+  /* Modal Bootstrap casi pantalla completa */
+  .modal-dialog {
+    margin: 0.5rem;
+    max-width: calc(100% - 1rem);
+  }
+  .modal-content { border-radius: 12px; }
+
+  /* Evitar desbordes horizontales por grids fijos */
+  .row > [class*="col-"] {
+    padding-left: 0.4rem;
+    padding-right: 0.4rem;
+  }
+}
