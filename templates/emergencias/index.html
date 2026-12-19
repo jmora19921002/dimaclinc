@@ -159,9 +159,11 @@
                                     <i class="fas fa-edit"></i> Editar
                                 </a>
                                 {% if estado == 'pendiente' %}
-                                <a href="{{ url_for('hospitalizar_emergencia', id=emergencia.id) }}" class="button button--primary button--sm">
-                                    <i class="fas fa-procedures"></i> Hospitalizar
-                                </a>
+                                <form method="POST" action="{{ url_for('hospitalizar_emergencia', id=emergencia.id) }}" class="d-inline">
+                                    <button type="submit" class="button button--primary button--sm">
+                                        <i class="fas fa-procedures"></i> Hospitalizar
+                                    </button>
+                                </form>
                                 {% endif %}
                                 {% if estado not in ['dado_de_alta'] %}
                                 <a href="{{ url_for('pre_facturar_emergencia', id=emergencia.id) }}" class="button button--success button--sm">

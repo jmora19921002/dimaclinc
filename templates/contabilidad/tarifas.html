@@ -66,15 +66,18 @@
                         <div class="row text-center">
                             <div class="col-4">
                                 <div class="small text-muted">Precio Base</div>
-                                <div class="fw-bold text-dark fs-5">{{ '%.2f'|format(t.precio_base) }}</div>
+                                <div class="fw-bold text-dark fs-5">${{ '%.2f'|format(t.precio_base) }}</div>
+                                {% if t.precio_base_bs %}<div class="small text-muted">Bs {{ '{:,.2f}'.format(t.precio_base_bs) }}</div>{% endif %}
                             </div>
                             <div class="col-4">
                                 <div class="small text-muted">Seguro</div>
-                                <div class="fw-bold text-primary">{{ '%.2f'|format(t.precio_seguro) if t.precio_seguro else '—' }}</div>
+                                <div class="fw-bold text-primary">${{ '%.2f'|format(t.precio_seguro) if t.precio_seguro else '—' }}</div>
+                                {% if t.precio_seguro_bs %}<div class="small text-muted">Bs {{ '{:,.2f}'.format(t.precio_seguro_bs) }}</div>{% endif %}
                             </div>
                             <div class="col-4">
                                 <div class="small text-muted">Empresa</div>
-                                <div class="fw-bold text-success">{{ '%.2f'|format(t.precio_empresa) if t.precio_empresa else '—' }}</div>
+                                <div class="fw-bold text-success">${{ '%.2f'|format(t.precio_empresa) if t.precio_empresa else '—' }}</div>
+                                {% if t.precio_empresa_bs %}<div class="small text-muted">Bs {{ '{:,.2f}'.format(t.precio_empresa_bs) }}</div>{% endif %}
                             </div>
                         </div>
                     </div>
@@ -139,25 +142,31 @@
                             <textarea name="descripcion" class="form-control" rows="2"></textarea>
                         </div>
                         <div class="col-md-4">
-                            <label class="form-label fw-semibold">Precio Base * <small class="text-muted">(particular)</small></label>
+                            <label class="form-label fw-semibold">Precio Base (USD) * <small class="text-muted">(particular)</small></label>
                             <div class="input-group">
-                                <span class="input-group-text">Bs.</span>
+                                <span class="input-group-text">$</span>
                                 <input type="number" name="precio_base" class="form-control" required min="0" step="0.01" value="0">
                             </div>
+                            <input type="number" name="precio_base_bs" class="form-control form-control-sm mt-1"
+                                   placeholder="Ref. Bs (opcional)" step="0.01" min="0">
                         </div>
                         <div class="col-md-4">
-                            <label class="form-label fw-semibold">Precio Seguro <small class="text-muted">(opcional)</small></label>
+                            <label class="form-label fw-semibold">Precio Seguro (USD) <small class="text-muted">(opcional)</small></label>
                             <div class="input-group">
-                                <span class="input-group-text">Bs.</span>
+                                <span class="input-group-text">$</span>
                                 <input type="number" name="precio_seguro" class="form-control" min="0" step="0.01" placeholder="Mismo que base">
                             </div>
+                            <input type="number" name="precio_seguro_bs" class="form-control form-control-sm mt-1"
+                                   placeholder="Ref. Bs (opcional)" step="0.01" min="0">
                         </div>
                         <div class="col-md-4">
-                            <label class="form-label fw-semibold">Precio Empresa <small class="text-muted">(opcional)</small></label>
+                            <label class="form-label fw-semibold">Precio Empresa (USD) <small class="text-muted">(opcional)</small></label>
                             <div class="input-group">
-                                <span class="input-group-text">Bs.</span>
+                                <span class="input-group-text">$</span>
                                 <input type="number" name="precio_empresa" class="form-control" min="0" step="0.01" placeholder="Mismo que base">
                             </div>
+                            <input type="number" name="precio_empresa_bs" class="form-control form-control-sm mt-1"
+                                   placeholder="Ref. Bs (opcional)" step="0.01" min="0">
                         </div>
                     </div>
                 </div>

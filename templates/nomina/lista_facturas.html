@@ -17,7 +17,8 @@
 
     <div class="alert alert-info">
         <i class="fas fa-info-circle me-2"></i>
-        Se muestran todas las facturas donde el médico <strong>{{ medico.nombre }} {{ medico.apellido }}</strong> participó.
+        Se muestran únicamente los <strong>conceptos de honorario médico</strong> pendientes de
+        <strong>{{ medico.nombre }} {{ medico.apellido }}</strong>.
         Seleccione las facturas para generar el pago de honorarios.
     </div>
 
@@ -43,7 +44,8 @@
                                 <th>N° Factura</th>
                                 <th>Fecha</th>
                                 <th>Paciente</th>
-                                <th>Total</th>
+                                <th>Detalle / Conceptos <small class="text-muted">(honorarios)</small></th>
+                                <th>Honorario<br><small class="text-muted">a pagar</small></th>
                                 <th>Estado</th>
                             </tr>
                         </thead>
@@ -52,15 +54,35 @@
                             <tr>
                                 <td>
                                     <div class="form-check">
-                                        <input class="form-check-input factura-checkbox" type="checkbox" 
-                                               name="facturas[]" value="{{ factura.id }}" 
+                                        <input class="form-check-input factura-checkbox" type="checkbox"
+                                               name="facturas[]" value="{{ factura.id }}"
+                                               data-total="{{ por_factura.get(factura.id, [])|sum(attribute='subtotal') }}"
                                                onchange="calcularTotal()">
                                     </div>
                                 </td>
-                                <td><strong>{{ factura.numero_factura }}</strong></td>
+                                <td>
+                                    <strong>{{ factura.numero_factura }}</strong><br>
+                                    <a href="{{ url_for('detalle_factura', id=factura.id) }}" target="_blank" class="small">ver factura</a>
+                                </td>
                                 <td>{{ factura.fecha_emision.strftime('%d/%m/%Y') }}</td>
                                 <td>{{ factura.paciente.nombre }} {{ factura.paciente.apellido }}</td>
-                                <td><strong>${{ factura.total|round(2) }}</strong></td>
+                                <td>
+                                    {% for a in por_factura.get(factura.id, []) %}
+                                    <div class="d-flex align-items-start mb-1">
+                                        <i class="fas fa-user-md text-primary me-2 mt-1"></i>
+                                        <div>
+                                            <div>{{ a.descripcion }} <small class="text-muted">x{{ a.cantidad|round(2) }}</small></div>
+                                            <small class="text-muted">${{ a.subtotal|round(2) }}</small>
+                                        </div>
+                                    </div>
+                                    {% else %}
+                                    <span class="text-muted">Sin honorarios pendientes</span>
+                                    {% endfor %}
+                                </td>
+                                <td>
+                                    <strong>${{ por_factura.get(factura.id, [])|sum(attribute='subtotal')|round(2) }}</strong>
+                                    <br><small class="text-muted">Facturas: ${{ factura.total|round(2) }}</small>
+                                </td>
                                 <td>
                                     <span class="badge bg-{{ 'success' if factura.estado == 'pagada' else 'warning' }}">
                                         {{ factura.estado|capitalize }}
@@ -69,7 +91,7 @@
                             </tr>
                             {% else %}
                             <tr>
-                                <td colspan="6" class="text-center text-muted">
+                                <td colspan="7" class="text-center text-muted">
                                     <i class="fas fa-inbox fa-2x mb-2"></i><br>
                                     No hay facturas registradas para este médico
                                 </td>
@@ -132,10 +154,7 @@ function calcularTotal() {
     let total = 0;
     
     checkboxes.forEach(chk => {
-        const row = chk.closest('tr');
-        const totalCell = row.cells[4].textContent;
-        const valor = parseFloat(totalCell.replace('$', '').replace(',', ''));
-        total += valor;
+        total += parseFloat(chk.dataset.total) || 0;
     });
     
     document.getElementById('cantidadFacturas').textContent = cantidad;

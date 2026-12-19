@@ -129,7 +129,7 @@
                 <div class="exito">&#10003; Identidad verificada: <b>{{ paciente.dni }}</b></div>
                 <table class="datos-lista">
                     <tr><td>Nombre</td><td>{{ paciente.nombre }} {{ paciente.apellido }}</td></tr>
-                    <tr><td>DNI</td><td>{{ paciente.dni or '—' }}</td></tr>
+                    <tr><td>Cédula/RIF</td><td>{{ paciente.dni or '—' }}</td></tr>
                     <tr><td>Edad</td><td>{{ edad or '—' }} años</td></tr>
                     <tr><td>Sexo</td><td>{{ (paciente.genero or '—')|capitalize }}</td></tr>
                     <tr><td>Grupo Sanguíneo</td><td>{{ paciente.grupo_sanguineo or '—' }}</td></tr>
@@ -188,7 +188,7 @@
                 <div class="error">&#9888; {{ error }}</div>
                 {% endif %}
                 <form method="POST">
-                    <label>Documento de identidad (DNI)</label>
+                    <label>Documento de identidad (Cédula/RIF)</label>
                     <input type="text" name="dni" placeholder="Ej. 12345678" autofocus required>
                     <button type="submit">Verificar identidad</button>
                 </form>

@@ -223,15 +223,19 @@
             </div>
             <form method="POST" id="formCuarto">
                 <div class="modal-body">
-                    <p class="text-muted">Seleccione la habitación y cama para el paciente.</p>
+                    <p class="text-muted">Seleccione la habitación y los días de recuperación.</p>
                     <div class="mb-3">
                         <label class="form-label">Habitación</label>
-                        <select name="habitacion_id" class="form-select" required>
-                            <option value="">Seleccionar habitación...</option>
+                        <select name="habitacion_id" class="form-select">
+                            <option value="">Cualquier habitación disponible...</option>
                             {% for habitacion in habitaciones %}
-                            <option value="{{ habitacion.id }}">{{ habitacion.numero }} - {{ habitacion.tipo }}</option>
+                            <option value="{{ habitacion.id }}">{{ habitacion.numero }} - {{ habitacion.tipo }} ({{ habitacion.piso }})</option>
                             {% endfor %}
                         </select>
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label">Días de recuperación</label>
+                        <input type="number" name="dias_recuperacion" value="1" min="1" class="form-control">
                     </div>
                 </div>
                 <div class="modal-footer">
@@ -314,7 +318,7 @@
                         <select name="cama_id" class="form-select" required>
                             <option value="">Seleccionar cama...</option>
                             {% for cama in camas %}
-                            <option value="{{ cama.id }}">{{ cama.numero }} - {{ cama.habitacion.numero }}</option>
+                            <option value="{{ cama.id }}">{{ cama.numero }} - {{ cama.habitacion_ref.numero if cama.habitacion_ref else (cama.habitacion or 'Sin habitación') }}</option>
                             {% endfor %}
                         </select>
                     </div>

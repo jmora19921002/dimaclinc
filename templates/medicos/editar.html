@@ -70,6 +70,24 @@
                             </div>
                         </div>
 
+                        <div class="row">
+                            <div class="col-md-8 mb-3">
+                                <label for="tarifa_consulta_id" class="form-label">
+                                    <i class="fas fa-tags me-1"></i>Tarifa de Consulta Asignada
+                                </label>
+                                <select class="form-select" id="tarifa_consulta_id" name="tarifa_consulta_id">
+                                    <option value="">— Sin tarifa asignada —</option>
+                                    {% for t in tarifas_consulta %}
+                                    <option value="{{ t.id }}" {% if medico.tarifa_consulta_id == t.id %}selected{% endif %}>
+                                        [{{ 'General' if t.categoria == 'consulta_general' else 'Especializada' }}]
+                                        {{ t.nombre }} — ${{ '%.2f'|format(t.precio_base) }}
+                                    </option>
+                                    {% endfor %}
+                                </select>
+                                <small class="text-muted">La administración define qué tarifa usa este médico al consultar.</small>
+                            </div>
+                        </div>
+
                         <div class="row mt-4">
                             <div class="col-12">
                                 <hr>

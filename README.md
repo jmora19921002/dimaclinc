@@ -225,6 +225,27 @@ EXPOSE 5000
 CMD ["gunicorn", "-w", "4", "-b", "0.0.0.0:5000", "app:app"]
 ```
 
+## ⏳ Pantalla de carga para Render (free tier)
+
+La instancia gratuita de Render se suspende tras un tiempo de inactividad y muestra su propia pantalla de "spin up" mientras despierta. Para evitar esa pantalla, se incluye una página de carga estática en `static_loader/` que consulta el endpoint `/ping` del backend cada 3 segundos y redirige automáticamente cuando la app está lista.
+
+### Publicar el loader
+
+1. Sube la carpeta `static_loader/` a un repositorio de GitHub (o usa GitHub Pages apuntando a esa carpeta).
+2. En **GitHub Pages**: Settings → Pages → Source: *Deploy from a branch* y selecciona la carpeta `static_loader` como raíz (o usa Actions con `actions/deploy-pages` y `path: static_loader`).
+   - Alternativa: Render → *New → Static Site* → conecta el repo y configura **Root Directory** = `static_loader` (o build command vacío sirviendo `index.html`).
+3. Comparte la URL del sitio estático (ej. `https://usuario.github.io/dimaclinic-loader/`) en lugar de la URL directa de Render.
+
+### Configurar `BACKEND_URL`
+
+Abre `static_loader/index.html` y edita la constante al inicio del `<script>`:
+
+```js
+const BACKEND_URL = 'https://tu-app.onrender.com';
+```
+
+El script hace `fetch(BACKEND_URL + '/ping')` cada 3 segundos; `/ping` responde `{"status": "ok"}` con HTTP 200 y cabecera `Access-Control-Allow-Origin: *`, sin tocar la base de datos ni requerir autenticación. Cuando responde 200, el usuario es redirigido a `BACKEND_URL`.
+
 ## 🔒 Seguridad
 
 - Autenticación de usuarios

@@ -138,6 +138,9 @@
                                     </span>
                                 </div>
                                 <div class="flex gap-2">
+                                    <a class="button button--ghost button--sm" href="{{ url_for('nueva_factura', paciente_id=consulta.paciente_id, medico_id=consulta.medico_id, consulta_id=consulta.id) }}" title="Facturar consulta">
+                                        <i class="fas fa-file-invoice-dollar"></i>
+                                    </a>
                                     <button class="button button--ghost button--sm" onclick="verConsulta('{{ consulta.id }}')" title="Ver detalles">
                                         <i class="fas fa-eye"></i>
                                     </button>

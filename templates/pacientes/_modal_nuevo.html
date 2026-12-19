@@ -1,0 +1,180 @@
+{#
+  Modal reutilizable "Registrar paciente" (alta rápida).
+  Incluir una sola vez por página: {% include 'pacientes/_modal_nuevo.html' %}
+  y un botón que abra #modalNuevoPaciente (Bootstrap).
+
+  Al registrarse con éxito:
+    1) Si la página definió window.pacienteCreadoCallback(paciente), se invoca.
+    2) Si existe <select id="paciente_id">, se agrega y selecciona la opción.
+    3) Si existe <input id="paciente_id"> (hidden), se asigna su valor y, si
+       existe #buscarPaciente, se muestra el nombre en ese campo.
+#}
+<div class="modal fade" id="modalNuevoPaciente" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-lg modal-dialog-scrollable">
+        <div class="modal-content">
+            <div class="modal-header bg-primary text-white">
+                <h5 class="modal-title"><i class="fas fa-user-plus me-2"></i>Registrar Nuevo Paciente</h5>
+                <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Cerrar"></button>
+            </div>
+            <form id="formPacienteRapido" novalidate>
+                <div class="modal-body">
+                    <div class="alert alert-danger d-none" id="errorPacienteRapido"></div>
+                    <div class="row g-3">
+                        <div class="col-md-4">
+                            <label class="form-label fw-semibold">Cédula/RIF *</label>
+                            <input type="text" class="form-control" name="dni" required maxlength="20"
+                                   placeholder="V-12345678 o 12345678">
+                            <small class="text-muted">Con prefijo (V, J, E, P, G) o solo números.</small>
+                        </div>
+                        <div class="col-md-4">
+                            <label class="form-label fw-semibold">Nombre *</label>
+                            <input type="text" class="form-control" name="nombre" required>
+                        </div>
+                        <div class="col-md-4">
+                            <label class="form-label fw-semibold">Apellido *</label>
+                            <input type="text" class="form-control" name="apellido" required>
+                        </div>
+                        <div class="col-md-4">
+                            <label class="form-label fw-semibold">Fecha de nacimiento *</label>
+                            <input type="date" class="form-control" name="fecha_nacimiento" required>
+                        </div>
+                        <div class="col-md-4">
+                            <label class="form-label fw-semibold">Género *</label>
+                            <select class="form-select" name="genero" required>
+                                <option value="">Seleccione...</option>
+                                <option value="Masculino">Masculino</option>
+                                <option value="Femenino">Femenino</option>
+                                <option value="Otro">Otro</option>
+                            </select>
+                        </div>
+                        <div class="col-md-4">
+                            <label class="form-label fw-semibold">Grupo sanguíneo</label>
+                            <select class="form-select" name="grupo_sanguineo">
+                                <option value="">Seleccione...</option>
+                                <option value="A+">A+</option><option value="A-">A-</option>
+                                <option value="B+">B+</option><option value="B-">B-</option>
+                                <option value="AB+">AB+</option><option value="AB-">AB-</option>
+                                <option value="O+">O+</option><option value="O-">O-</option>
+                            </select>
+                        </div>
+                        <div class="col-md-6">
+                            <label class="form-label fw-semibold">Teléfono</label>
+                            <input type="tel" class="form-control" name="telefono" placeholder="0414-1234567">
+                        </div>
+                        <div class="col-md-6">
+                            <label class="form-label fw-semibold">Email</label>
+                            <input type="email" class="form-control" name="email" placeholder="paciente@correo.com">
+                        </div>
+                        <div class="col-md-8">
+                            <label class="form-label fw-semibold">Dirección</label>
+                            <input type="text" class="form-control" name="direccion"
+                                   placeholder="Calle, avenida, edificio, ciudad (requerida para facturación electrónica)">
+                        </div>
+                        <div class="col-md-4">
+                            <label class="form-label fw-semibold">Alergias</label>
+                            <input type="text" class="form-control" name="alergias" placeholder="Ninguna conocida">
+                        </div>
+                    </div>
+                    <div class="form-text mt-3">
+                        <i class="fas fa-file-invoice me-1"></i>
+                        Teléfono, email y dirección se usan en la facturación electrónica (TFHKA).
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Cancelar</button>
+                    <button type="submit" class="btn btn-primary" id="btnGuardarPacienteRapido">
+                        <i class="fas fa-save me-1"></i>Guardar y Seleccionar
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+<script>
+(function () {
+    const URL_CREAR = "{{ url_for('clinico.api_crear_paciente') }}";
+    const form = document.getElementById('formPacienteRapido');
+    const alerta = document.getElementById('errorPacienteRapido');
+    const btn = document.getElementById('btnGuardarPacienteRapido');
+    if (!form) return;
+
+    function mostrarError(msg) {
+        alerta.textContent = msg;
+        alerta.classList.remove('d-none');
+    }
+
+    function asegurarOpcion(select, p) {
+        let opt = select.querySelector(`option[value="${p.id}"]`);
+        if (!opt) {
+            opt = document.createElement('option');
+            opt.value = p.id;
+            select.appendChild(opt);
+        }
+        opt.textContent = `${p.nombre_completo} - ${p.dni}`;
+        return opt;
+    }
+
+    function seleccionarPaciente(p) {
+        const select = document.getElementById('paciente_id');
+        if (select && select.tagName === 'SELECT') {
+            asegurarOpcion(select, p);
+            select.value = p.id;
+            select.dispatchEvent(new Event('change', { bubbles: true }));
+        } else {
+            const oculto = document.getElementById('paciente_id');
+            if (oculto) oculto.value = p.id;
+            const visible = document.getElementById('buscarPaciente');
+            if (visible) visible.value = `${p.nombre_completo} (${p.dni})`;
+            const aviso = document.getElementById('avisoBusqueda');
+            if (aviso) aviso.innerHTML = '<i class="fas fa-circle-check text-emerald-500 mr-1"></i>Paciente registrado: <strong>' + p.nombre_completo + '</strong>';
+        }
+        // Propagar la opción a otros selects de paciente de la página
+        // (modales de exámenes/tratamiento, etc.) para que no haya que
+        // volver a elegirlo manualmente.
+        document.querySelectorAll('select').forEach(function (sel) {
+            if (sel === select) return;
+            const primera = sel.options && sel.options[0];
+            if (primera && /paciente/i.test(primera.textContent)) {
+                asegurarOpcion(sel, p);
+                sel.value = p.id;
+            }
+        });
+        if (typeof window.pacienteCreadoCallback === 'function') {
+            window.pacienteCreadoCallback(p);
+        }
+    }
+
+    form.addEventListener('submit', async function (e) {
+        e.preventDefault();
+        alerta.classList.add('d-none');
+        if (!form.checkValidity()) { form.reportValidity(); return; }
+        const datos = {};
+        new FormData(form).forEach((v, k) => { datos[k] = v; });
+        btn.disabled = true;
+        const textoOriginal = btn.innerHTML;
+        btn.innerHTML = '<span class="spinner-border spinner-border-sm me-1"></span>Guardando...';
+        try {
+            const resp = await fetch(URL_CREAR, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json', 'Accept': 'application/json' },
+                body: JSON.stringify(datos)
+            });
+            const data = await resp.json();
+            if (data.ok) {
+                const modal = bootstrap.Modal.getInstance(document.getElementById('modalNuevoPaciente'));
+                if (modal) modal.hide();
+                form.reset();
+                seleccionarPaciente(data.paciente);
+            } else {
+                mostrarError(data.error || 'No se pudo registrar el paciente.');
+            }
+        } catch (err) {
+            mostrarError('Error de conexión al registrar el paciente.');
+        } finally {
+            btn.disabled = false;
+            btn.innerHTML = textoOriginal;
+        }
+    });
+})();
+</script>

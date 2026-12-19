@@ -33,25 +33,31 @@
                             <textarea name="descripcion" class="form-control" rows="2">{{ tarifa.descripcion or '' }}</textarea>
                         </div>
                         <div class="col-md-4">
-                            <label class="form-label fw-semibold">Precio Base *</label>
+                            <label class="form-label fw-semibold">Precio Base (USD) *</label>
                             <div class="input-group">
-                                <span class="input-group-text">Bs.</span>
+                                <span class="input-group-text">$</span>
                                 <input type="number" name="precio_base" class="form-control" required min="0" step="0.01" value="{{ tarifa.precio_base }}">
                             </div>
+                            <input type="number" name="precio_base_bs" class="form-control form-control-sm mt-1"
+                                   placeholder="Ref. Bs" step="0.01" min="0" value="{{ tarifa.precio_base_bs or '' }}">
                         </div>
                         <div class="col-md-4">
-                            <label class="form-label fw-semibold">Precio Seguro</label>
+                            <label class="form-label fw-semibold">Precio Seguro (USD)</label>
                             <div class="input-group">
-                                <span class="input-group-text">Bs.</span>
+                                <span class="input-group-text">$</span>
                                 <input type="number" name="precio_seguro" class="form-control" min="0" step="0.01" value="{{ tarifa.precio_seguro or '' }}">
                             </div>
+                            <input type="number" name="precio_seguro_bs" class="form-control form-control-sm mt-1"
+                                   placeholder="Ref. Bs" step="0.01" min="0" value="{{ tarifa.precio_seguro_bs or '' }}">
                         </div>
                         <div class="col-md-4">
-                            <label class="form-label fw-semibold">Precio Empresa</label>
+                            <label class="form-label fw-semibold">Precio Empresa (USD)</label>
                             <div class="input-group">
-                                <span class="input-group-text">Bs.</span>
+                                <span class="input-group-text">$</span>
                                 <input type="number" name="precio_empresa" class="form-control" min="0" step="0.01" value="{{ tarifa.precio_empresa or '' }}">
                             </div>
+                            <input type="number" name="precio_empresa_bs" class="form-control form-control-sm mt-1"
+                                   placeholder="Ref. Bs" step="0.01" min="0" value="{{ tarifa.precio_empresa_bs or '' }}">
                         </div>
                     </div>
                 </div>

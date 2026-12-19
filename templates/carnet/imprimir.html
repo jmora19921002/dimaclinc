@@ -156,7 +156,7 @@
         <div class="cuerpo">
             <div class="datos">
                 <div class="nombre">{{ paciente.nombre }} {{ paciente.apellido }}</div>
-                <p><b>DNI:</b> {{ paciente.dni or '—' }}</p>
+                <p><b>Cédula/RIF:</b> {{ paciente.dni or '—' }}</p>
                 <p><b>Edad:</b> {{ edad or '—' }} &nbsp;|&nbsp; <b>Sexo:</b> {{ (paciente.genero or '—')|capitalize }}</p>
                 {% if segura %}
                 <p><b>Seguro:</b> {{ segura }}</p>
@@ -200,7 +200,7 @@
         {% endif %}
         <div class="campos">
             <div><b>Titular:</b> {{ paciente.nombre }} {{ paciente.apellido }}</div>
-            <div><b>DNI:</b> {{ paciente.dni or '—' }}</div>
+            <div><b>Cédula/RIF:</b> {{ paciente.dni or '—' }}</div>
             <div><b>Teléfono:</b> {{ paciente.telefono or '—' }}</div>
             <div><b>Grupo sanguíneo:</b> {{ paciente.grupo_sanguineo or '—' }}</div>
             <div><b>Seguro:</b> {{ segura or 'Particular' }}</div>
@@ -212,7 +212,7 @@
         </div>
         <div class="nota">
             Este carnet identifica al paciente ante Dima Clinic. Escanee el código QR con su teléfono para acceder al portal
-            de consulta de su historia clínica (requiere DNI como segundo factor). Si pierde el carnet solicite su reposición;
+            de consulta de su historia clínica (requiere cédula/RIF como segundo factor). Si pierde el carnet solicite su reposición;
             el código será reemitido para proteger su información.
         </div>
     </div>

@@ -68,9 +68,10 @@
                                        placeholder="https://api.proveedor.com/facturas">
                             </div>
                             <div class="col-md-6">
-                                <label class="form-label fw-semibold">Token API</label>
+                                <label class="form-label fw-semibold">Token API / Credenciales</label>
                                 <input type="password" class="form-control" name="token_api"
-                                       value="{{ cfg_fiscal.token_api_facturacion or '' }}" placeholder="••••••••">
+                                       value="{{ cfg_fiscal.token_api_facturacion or '' }}"
+                                       placeholder="Bearer token, o usuario:clave (TFHKA)">
                             </div>
                         </div>
                         <button type="submit" class="btn btn-primary">

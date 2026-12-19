@@ -11,8 +11,13 @@
             <form method="POST">
                 <div class="row">
                     <div class="col-md-6 mb-3">
-                        <label class="form-label">Paciente *</label>
-                        <select name="paciente_id" class="form-select" required>
+                        <label class="form-label d-flex justify-content-between align-items-center">
+                            Paciente *
+                            <button type="button" class="btn btn-sm btn-outline-primary" data-bs-toggle="modal" data-bs-target="#modalNuevoPaciente">
+                                <i class="fas fa-user-plus me-1"></i>Registrar paciente
+                            </button>
+                        </label>
+                        <select id="paciente_id" name="paciente_id" class="form-select" required>
                             <option value="">Seleccionar paciente...</option>
                             {% for p in pacientes %}
                             <option value="{{ p.id }}">{{ p.nombre }} {{ p.apellido }} ({{ p.dni }})</option>
@@ -56,4 +61,6 @@
         </div>
     </div>
 </div>
+
+{% include 'pacientes/_modal_nuevo.html' %}
 {% endblock %}

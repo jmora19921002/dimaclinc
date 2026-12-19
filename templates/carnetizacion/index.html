@@ -16,7 +16,7 @@
     <label class="block text-sm font-medium text-slate-700 mb-2"><i class="fas fa-search mr-1 text-slate-400"></i>Buscar paciente</label>
     <input id="buscarPaciente" type="text" autocomplete="off"
            class="w-full rounded-lg border border-slate-300 px-4 py-2.5 focus:ring-2 focus:ring-sky-300"
-           placeholder="DNI, nombre o apellido...">
+           placeholder="Cédula/RIF, nombre o apellido...">
     <div id="resultadosBusqueda" class="mt-2 divide-y divide-slate-100 border border-slate-200 rounded-lg max-h-80 overflow-y-auto"></div>
 </div>
 
@@ -31,7 +31,7 @@
             <thead class="bg-slate-50 text-slate-500 text-xs uppercase tracking-wide">
                 <tr>
                     <th class="px-4 py-3 text-left">Paciente</th>
-                    <th class="px-4 py-3 text-left">DNI</th>
+                    <th class="px-4 py-3 text-left">Cédula/RIF</th>
                     <th class="px-4 py-3 text-center">Grupo Sanguíneo</th>
                     <th class="px-4 py-3 text-left">Alergias</th>
                     <th class="px-4 py-3 text-center">Estado QR</th>
@@ -165,7 +165,7 @@ document.getElementById('buscarPaciente').addEventListener('input', function () 
                         <div class="text-sm font-medium text-slate-800">${esc(p.nombre)} ${esc(p.apellido)}
                             ${p.grupo_sanguineo ? `<span class="ml-2 px-1.5 py-0.5 rounded bg-rose-100 text-rose-700 text-[11px] font-bold">${esc(p.grupo_sanguineo)}</span>` : ''}
                         </div>
-                        <div class="text-xs text-slate-500">DNI ${esc(p.dni)}${p.edad != null ? ' · ' + p.edad + ' años' : ''}</div>
+                        <div class="text-xs text-slate-500">Cédula/RIF ${esc(p.dni)}${p.edad != null ? ' · ' + p.edad + ' años' : ''}</div>
                     </div>
                     <div class="flex gap-2">
                         <a href="${urlCarnet(p.id)}" target="_blank"

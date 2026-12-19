@@ -203,7 +203,7 @@ function abrirTriaje(item) {
     $('#infoPacienteTriaje').innerHTML = `
         <div class="rounded-lg border border-slate-200 p-3 text-sm">
             <span class="font-semibold text-slate-800">${esc(p.nombre)} ${esc(p.apellido)}</span>
-            <span class="text-slate-400 mx-1">·</span>DNI ${esc(p.dni)}
+            <span class="text-slate-400 mx-1">·</span>Cédula/RIF ${esc(p.dni)}
             <span class="text-slate-400 mx-1">·</span>${p.edad != null ? p.edad + ' años' : ''}
             ${p.grupo_sanguineo ? `<span class="ml-2 px-2 py-0.5 rounded bg-rose-100 text-rose-700 text-xs font-bold">${esc(p.grupo_sanguineo)}</span>` : ''}
             <div class="text-xs text-slate-500 mt-1">Admisión #${item.id} · ${esc(item.tipo_atencion)} · ${esc(item.fecha_ingreso)}</div>
@@ -284,7 +284,7 @@ function fila(item) {
     <tr class="border-t border-slate-100" style="border-left:4px solid ${color}">
         <td class="px-4 py-3">
             <div class="font-medium text-slate-800">${esc(p.nombre)} ${esc(p.apellido)}</div>
-            <div class="text-xs text-slate-400">DNI ${esc(p.dni)} · #${item.id} · ${esc(item.fecha_ingreso)}</div>
+            <div class="text-xs text-slate-400">Cédula/RIF ${esc(p.dni)} · #${item.id} · ${esc(item.fecha_ingreso)}</div>
         </td>
         <td class="px-4 py-3 text-slate-600">
             <div>${esc(item.tipo_atencion)}</div>

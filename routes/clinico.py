@@ -487,6 +487,74 @@ def admision_rapida():
     return render_template('triaje/admision.html')
 
 
+@clinico_bp.route('/api/pacientes/crear', methods=['POST'])
+@login_required
+def api_crear_paciente():
+    """Alta rápida de paciente (JSON). Usado por el modal "Registrar paciente"
+    incrustado en los formularios de admisión, triaje, consultas,
+    emergencias, hospitalizaciones y recepción.
+
+    Campos requeridos: dni, nombre, apellido, fecha_nacimiento, genero.
+    Campos de contacto/facturación electrónica: telefono, email, direccion.
+    """
+    datos = request.get_json(silent=True) or request.form
+    dni = (datos.get('dni') or '').strip()
+    nombre = (datos.get('nombre') or '').strip()
+    apellido = (datos.get('apellido') or '').strip()
+    fecha_raw = (datos.get('fecha_nacimiento') or '').strip()
+    genero = (datos.get('genero') or '').strip()
+
+    if not all([dni, nombre, apellido, fecha_raw, genero]):
+        return jsonify({'ok': False,
+                        'error': 'Complete cédula, nombre, apellido, fecha de nacimiento y género.'}), 400
+    if not (4 <= len(dni) <= 20):
+        return jsonify({'ok': False,
+                        'error': 'La cédula/RIF debe tener entre 4 y 20 caracteres.'}), 400
+    try:
+        fecha_nac = datetime.strptime(fecha_raw, '%Y-%m-%d').date()
+    except ValueError:
+        return jsonify({'ok': False,
+                        'error': 'Fecha de nacimiento inválida (formato AAAA-MM-DD).'}), 400
+    if Paciente.query.filter_by(dni=dni).first():
+        return jsonify({'ok': False,
+                        'error': f'Ya existe un paciente con la cédula/RIF {dni}.'}), 409
+
+    paciente = Paciente(
+        dni=dni,
+        nombre=nombre,
+        apellido=apellido,
+        fecha_nacimiento=fecha_nac,
+        genero=genero,
+        telefono=(datos.get('telefono') or '').strip(),
+        email=(datos.get('email') or '').strip(),
+        direccion=(datos.get('direccion') or '').strip(),
+        grupo_sanguineo=(datos.get('grupo_sanguineo') or '').strip() or None,
+        alergias=(datos.get('alergias') or '').strip() or None,
+    )
+    try:
+        db.session.add(paciente)
+        db.session.commit()
+    except Exception as exc:
+        db.session.rollback()
+        current_app.logger.error(f'Error al crear paciente rápido: {exc}')
+        return jsonify({'ok': False, 'error': 'No se pudo registrar el paciente.'}), 500
+
+    return jsonify({
+        'ok': True,
+        'paciente': {
+            'id': paciente.id,
+            'dni': paciente.dni,
+            'nombre': paciente.nombre,
+            'apellido': paciente.apellido,
+            'nombre_completo': f'{paciente.nombre} {paciente.apellido}',
+            'telefono': paciente.telefono or '',
+            'email': paciente.email or '',
+            'direccion': paciente.direccion or '',
+        },
+        'mensaje': f'Paciente {paciente.nombre} {paciente.apellido} registrado.'
+    })
+
+
 @clinico_bp.route('/api/pacientes/buscar')
 @login_required
 def api_buscar_pacientes():

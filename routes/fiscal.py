@@ -127,7 +127,7 @@ class ConfiguracionFiscal(db.Model):
     metodos_igtf = db.Column(db.String(255), nullable=False, default='Efectivo USD')
     habilitar_facturacion_electronica = db.Column(db.Boolean, nullable=False, default=False)
     proveedor_facturacion_electronica = db.Column(db.String(100))
-    token_api_facturacion = db.Text
+    token_api_facturacion = db.Column(db.Text)
     url_endpoint_facturacion = db.Column(db.String(255))
     ambiente_facturacion = db.Column(db.String(20), nullable=False, default='sandbox')
     created_at = db.Column(db.DateTime(timezone=True), default=datetime.utcnow)
@@ -259,6 +259,11 @@ COLUMNAS_FACTURA = [
 ]
 
 
+COLUMNAS_CONFIG_FISCAL = [
+    ('token_api_facturacion', 'TEXT'),
+]
+
+
 def asegurar_esquema_fiscal():
     db.create_all()
     inspector = sa_inspect(db.engine)
@@ -266,12 +271,23 @@ def asegurar_esquema_fiscal():
         columnas_facturas = {c['name'].lower() for c in inspector.get_columns('factura')}
     except Exception:
         columnas_facturas = set()
+    try:
+        columnas_cfg = {c['name'].lower() for c in inspector.get_columns('configuracion_fiscal')}
+    except Exception:
+        columnas_cfg = set()
     with db.engine.begin() as conexion:
         for nombre, tipo in COLUMNAS_FACTURA:
             if not columnas_facturas or nombre.lower() in columnas_facturas:
                 continue
             try:
                 conexion.execute(sa_text(f'ALTER TABLE factura ADD COLUMN {nombre} {tipo}'))
+            except Exception:
+                pass  # columna creada por otro proceso (idempotente)
+        for nombre, tipo in COLUMNAS_CONFIG_FISCAL:
+            if not columnas_cfg or nombre.lower() in columnas_cfg:
+                continue
+            try:
+                conexion.execute(sa_text(f'ALTER TABLE configuracion_fiscal ADD COLUMN {nombre} {tipo}'))
             except Exception:
                 pass  # columna creada por otro proceso (idempotente)
     cuenta = CuentaContable.query.filter_by(codigo=COD_IGTF_POR_PAGAR).first()

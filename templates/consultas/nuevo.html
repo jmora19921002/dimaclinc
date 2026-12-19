@@ -22,8 +22,11 @@
                         <div class="row">
                             <!-- Selección de Paciente -->
                             <div class="col-md-6 mb-3">
-                                <label for="paciente_id" class="form-label">
-                                    <i class="fas fa-user-injured me-2"></i>Paciente *
+                                <label for="paciente_id" class="form-label d-flex justify-content-between align-items-center">
+                                    <span><i class="fas fa-user-injured me-2"></i>Paciente *</span>
+                                    <button type="button" class="btn btn-sm btn-outline-primary" data-bs-toggle="modal" data-bs-target="#modalNuevoPaciente">
+                                        <i class="fas fa-user-plus me-1"></i>Registrar paciente
+                                    </button>
                                 </label>
                                 <select class="form-select" id="paciente_id" name="paciente_id" required>
                                     <option value="">Seleccionar paciente...</option>
@@ -54,6 +57,37 @@
                                 <div class="invalid-feedback">
                                     Por favor selecciona un médico.
                                 </div>
+                            </div>
+                        </div>
+
+                        <div class="row">
+                            <!-- Tipo de Consulta / Tarifa -->
+                            <div class="col-md-4 mb-3">
+                                <label for="tipo_consulta" class="form-label">
+                                    <i class="fas fa-tags me-2"></i>Tipo de Consulta
+                                </label>
+                                <select class="form-select" id="tipo_consulta" name="tipo_consulta" onchange="cargarTarifasConsulta()">
+                                    <option value="">Sin tarifa (manual)</option>
+                                    <option value="consulta_general">Consulta General</option>
+                                    <option value="consulta_especializada">Consulta Especializada</option>
+                                </select>
+                            </div>
+                            <div class="col-md-5 mb-3">
+                                <label for="tarifa_id" class="form-label">
+                                    <i class="fas fa-dollar-sign me-2"></i>Tarifa de Servicio
+                                </label>
+                                <select class="form-select" id="tarifa_id" name="tarifa_id" onchange="mostrarPrecioTarifa()">
+                                    <option value="">— Seleccione tipo primero —</option>
+                                </select>
+                                <small class="text-muted" id="precioTarifaHint"></small>
+                            </div>
+                            <div class="col-md-3 mb-3">
+                                <label class="form-label fw-semibold">Precio consulta (USD)</label>
+                                <div class="input-group">
+                                    <span class="input-group-text">$</span>
+                                    <input type="text" id="precio_consulta_display" class="form-control" readonly placeholder="0.00">
+                                </div>
+                                <small class="text-muted">Se resuelve según paciente (particular/seguro/empresa)</small>
                             </div>
                         </div>
 
@@ -401,7 +435,12 @@ document.addEventListener('DOMContentLoaded', function() {
                 <form id="formAdicionarExamen">
                     <div class="row">
                         <div class="col-md-6 mb-3">
-                            <label for="paciente_consulta" class="form-label">Paciente</label>
+                            <label for="paciente_consulta" class="form-label d-flex justify-content-between align-items-center">
+                                Paciente
+                                <button type="button" class="btn btn-sm btn-outline-primary" data-bs-toggle="modal" data-bs-target="#modalNuevoPaciente">
+                                    <i class="fas fa-user-plus me-1"></i>Registrar paciente
+                                </button>
+                            </label>
                             <select class="form-select" id="paciente_consulta" name="paciente_consulta" required>
                                 <option value="">Seleccionar paciente...</option>
                                 {% for paciente in pacientes %}
@@ -529,7 +568,12 @@ document.addEventListener('DOMContentLoaded', function() {
                 <form id="formTratamientoConsulta">
                     <div class="row">
                         <div class="col-md-6 mb-3">
-                            <label for="paciente_tratamiento" class="form-label">Paciente</label>
+                            <label for="paciente_tratamiento" class="form-label d-flex justify-content-between align-items-center">
+                                Paciente
+                                <button type="button" class="btn btn-sm btn-outline-primary" data-bs-toggle="modal" data-bs-target="#modalNuevoPaciente">
+                                    <i class="fas fa-user-plus me-1"></i>Registrar paciente
+                                </button>
+                            </label>
                             <select class="form-select" id="paciente_tratamiento" name="paciente_tratamiento" required>
                                 <option value="">Seleccionar paciente...</option>
                                 {% for paciente in pacientes %}
@@ -593,6 +637,7 @@ document.addEventListener('DOMContentLoaded', function() {
     </div>
 </div>
 
+{% include 'pacientes/_modal_nuevo.html' %}
 {% endblock %}
 
 {% block scripts %}
@@ -647,6 +692,22 @@ document.addEventListener('DOMContentLoaded', function() {
     sincronizarCamposTratamiento(); // Sincronizar campos del modal de tratamiento
 });
 
+// Copia la opción del paciente seleccionado en el formulario principal hacia
+// un select de modal, creándola si no existe (paciente recién registrado).
+function sincronizarOpcionPaciente(selectDestino) {
+    const origen = document.getElementById('paciente_id');
+    if (!origen || !selectDestino || !origen.value) return;
+    let opt = selectDestino.querySelector(`option[value="${origen.value}"]`);
+    if (!opt) {
+        const optOrigen = origen.options[origen.selectedIndex];
+        opt = document.createElement('option');
+        opt.value = origen.value;
+        opt.textContent = optOrigen ? optOrigen.textContent : origen.value;
+        selectDestino.appendChild(opt);
+    }
+    selectDestino.value = origen.value;
+}
+
 // Función para sincronizar campos del modal con el formulario principal
 function sincronizarCamposModal() {
     const pacientePrincipal = document.getElementById('paciente_id');
@@ -661,9 +722,7 @@ function sincronizarCamposModal() {
     
     // Sincronizar al abrir el modal
     document.getElementById('modalAdicionarExamen').addEventListener('show.bs.modal', function() {
-        if (pacientePrincipal.value) {
-            pacienteModal.value = pacientePrincipal.value;
-        }
+        sincronizarOpcionPaciente(pacienteModal);
         if (medicoPrincipal.value) {
             medicoModal.value = medicoPrincipal.value;
         }
@@ -917,9 +976,7 @@ function sincronizarCamposTratamiento() {
     
     // Sincronizar al abrir el modal
     document.getElementById('modalTratamientoConsulta').addEventListener('show.bs.modal', function() {
-        if (pacientePrincipal.value) {
-            pacienteTratamiento.value = pacientePrincipal.value;
-        }
+        sincronizarOpcionPaciente(pacienteTratamiento);
         if (medicoPrincipal.value) {
             medicoTratamiento.value = medicoPrincipal.value;
         }
@@ -1206,6 +1263,47 @@ function eliminarTratamientoSeleccionado(index) {
 }
 
 // Función para preparar el formulario antes del envío
+// ===== Tarifa de consulta =====
+let tarifasCache = {};
+async function cargarTarifasConsulta() {
+    const tipo = document.getElementById('tipo_consulta').value;
+    const sel = document.getElementById('tarifa_id');
+    sel.innerHTML = '<option value="">— Cargando... —</option>';
+    document.getElementById('precioTarifaHint').textContent = '';
+    document.getElementById('precio_consulta_display').value = '';
+    if (!tipo) { sel.innerHTML = '<option value="">— Seleccione tipo primero —</option>'; return; }
+    try {
+        const resp = await fetch(`/contabilidad/tarifas/api/lista?categoria=${tipo}`);
+        const tarifas = await resp.json();
+        sel.innerHTML = '<option value="">— Seleccione tarifa —</option>';
+        tarifas.forEach(t => {
+            const opt = document.createElement('option');
+            opt.value = t.id;
+            opt.textContent = `${t.nombre} — $${t.precio_base.toFixed(2)}`;
+            opt.dataset.base = t.precio_base;
+            opt.dataset.seguro = t.precio_seguro || '';
+            opt.dataset.empresa = t.precio_empresa || '';
+            opt.dataset.bs = t.precio_base_bs ? ` (Ref. Bs ${Number(t.precio_base_bs).toLocaleString('es-VE',{minimumFractionDigits:2})})` : '';
+            sel.appendChild(opt);
+        });
+        if (!tarifas.length) {
+            sel.innerHTML = '<option value="">— Sin tarifas en esta categoría —</option>';
+            document.getElementById('precioTarifaHint').textContent = 'No hay tarifas configuradas. Créalas en Administración → Tarifas.';
+        }
+    } catch (e) {
+        sel.innerHTML = '<option value="">— Error al cargar —</option>';
+    }
+}
+function mostrarPrecioTarifa() {
+    const sel = document.getElementById('tarifa_id');
+    const opt = sel.options[sel.selectedIndex];
+    const hint = document.getElementById('precioTarifaHint');
+    const disp = document.getElementById('precio_consulta_display');
+    if (!opt || !opt.value) { hint.textContent=''; disp.value=''; return; }
+    hint.textContent = opt.dataset.bs || '';
+    disp.value = opt.dataset.base || '';
+}
+
 function prepararFormulario() {
     const form = document.getElementById('consultaForm');
     
@@ -1478,6 +1576,25 @@ document.addEventListener('DOMContentLoaded', function() {
     
     // Inicializar estado de botones de impresión
     actualizarBotonesImpresion();
+
+    // Si el usuario es médico: fijar su ficha y su tarifa asignada por administración
+    {% if medico_fijo %}
+    (function() {
+        const selMed = document.getElementById('medico_id');
+        selMed.value = '{{ medico_fijo.id }}';
+        selMed.disabled = true;
+        selMed.title = 'Médico asignado a su usuario';
+        {% if tarifa_fija %}
+        document.getElementById('tipo_consulta').value = '{{ tarifa_fija.categoria }}';
+        cargarTarifasConsulta().then(() => {
+            document.getElementById('tarifa_id').value = '{{ tarifa_fija.id }}';
+            mostrarPrecioTarifa();
+            document.getElementById('tarifa_id').disabled = true;
+            document.getElementById('tipo_consulta').disabled = true;
+        });
+        {% endif %}
+    })();
+    {% endif %}
 });
 </script>
 

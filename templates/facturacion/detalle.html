@@ -21,6 +21,13 @@
       <a href="{{ url_for('descargar_pdf_factura', id=factura.id) }}" class="btn btn-outline-danger">
         <i class="fas fa-file-pdf me-2"></i>PDF
       </a>
+      {% if cfg_fiscal and cfg_fiscal.habilitar_facturacion_electronica and factura.estado != 'anulada' %}
+        <form method="POST" action="{{ url_for('fiscal.factura_enviar_electronica', id=factura.id) }}">
+          <button type="submit" class="btn btn-outline-primary">
+            <i class="fas fa-paper-plane me-2"></i>Enviar electrónica
+          </button>
+        </form>
+      {% endif %}
       {% if factura.estado in ('borrador','emitida','parcial') %}
         <button class="btn btn-success" data-bs-toggle="modal" data-bs-target="#modalPago">
           <i class="fas fa-dollar-sign me-2"></i>Registrar Pago
@@ -287,6 +294,50 @@
             <span class="badge bg-{{ b[0] }} fs-6 px-4 py-2 rounded-pill">{{ b[1] }}</span>
           </div>
 
+          <!-- Estado facturación electrónica -->
+          {% if factura.fe_estado %}
+          {% set fe_map = {'enviada':('success','FE Enviada'), 'rechazada':('danger','FE Rechazada'),
+             'pendiente_prov':('warning','FE Pendiente Proveedor'), 'impresa_fiscal':('info','Impresa Fiscal'),
+             'desactivada':('secondary','FE Desactivada')} %}
+          {% set fe = fe_map.get(factura.fe_estado, ('secondary', factura.fe_estado)) %}
+          <div class="text-center mb-3">
+            <span class="badge bg-{{ fe[0] }} px-3 py-1 rounded-pill">
+              <i class="fas fa-file-invoice me-1"></i>{{ fe[1] }}
+              {% if factura.fe_referencia %} · Ref: {{ factura.fe_referencia }}{% endif %}
+            </span>
+            {% if factura.fe_enviada_at %}
+            <div class="small text-muted mt-1">{{ factura.fe_enviada_at.strftime('%d/%m/%Y %H:%M') }}</div>
+            {% endif %}
+            {% if factura.fe_estado == 'enviada' %}
+            <div class="d-flex justify-content-center gap-2 mt-2">
+              <a href="{{ url_for('fe_archivo', id=factura.id, tipo='xml') }}" class="btn btn-sm btn-outline-secondary" title="Descargar XML">
+                <i class="fas fa-file-code me-1"></i>XML
+              </a>
+              <a href="{{ url_for('fe_archivo', id=factura.id, tipo='json') }}" class="btn btn-sm btn-outline-secondary" title="Descargar JSON">
+                <i class="fas fa-file-alt me-1"></i>JSON
+              </a>
+              <a href="{{ url_for('fe_archivo', id=factura.id, tipo='pdf') }}" class="btn btn-sm btn-outline-danger" title="Descargar PDF (requiere producción)">
+                <i class="fas fa-file-pdf me-1"></i>PDF
+              </a>
+              <a href="{{ url_for('fe_estado', id=factura.id) }}" class="btn btn-sm btn-outline-primary" title="Consultar estado en TFHKA">
+                <i class="fas fa-sync me-1"></i>Estado
+              </a>
+            </div>
+            {% endif %}
+          </div>
+          {% endif %}
+
+          <!-- Documento electrónico enviado (payload FE) -->
+          {% if factura.fe_payload %}
+          <details class="mb-3">
+            <summary class="small text-muted" style="cursor:pointer;">
+              <i class="fas fa-code me-1"></i>Ver documento electrónico enviado (JSON)
+            </summary>
+            <pre class="small bg-light border rounded p-2 mt-2 mb-0"
+                 style="max-height:320px;overflow:auto;white-space:pre-wrap;word-break:break-all;">{{ factura.fe_payload }}</pre>
+          </details>
+          {% endif %}
+
           <!-- Barra de progreso -->
           <label class="text-muted small mb-1">Progreso de Pago</label>
           <div class="progress mb-3" style="height:12px; border-radius:8px;">
@@ -395,7 +446,7 @@
           <div class="col-md-2" id="bloqueTasa" style="display:none;">
             <label class="form-label small fw-semibold mb-1">Tasa (Bs/USD)</label>
             <input type="number" id="tasaPago" step="0.0001" min="0"
-                   value="{{ '{:.4f}'.format(tasa_bcv.tasa) if tasa_bcv else '' }}"
+                   value="{{ '{:.4f}'.format(tasa_sugerida) if tasa_sugerida else '' }}"
                    class="form-control form-control-sm">
           </div>
           <div class="col-md-3">
@@ -489,7 +540,7 @@ document.addEventListener('DOMContentLoaded', function () {
 {% endif %}
 <script>
 const METODOS = {{ metodos_pago | tojson }};
-const TASA_BCV = {{ (tasa_bcv.tasa | float) if tasa_bcv else 0 }};
+const TASA_BCV = {{ (tasa_sugerida | float) if tasa_sugerida else ((tasa_bcv.tasa | float) if tasa_bcv else 0) }};
 const TASA_IGTF = {{ (cfg_fiscal.tasa_igtf | float) if cfg_fiscal else 0.03 }};
 const METODOS_IGTF = ({{ (cfg_fiscal.metodos_igtf or 'Efectivo USD') | tojson }}).split(',').map(s => s.trim());
 const SALDO_PENDIENTE = {{ factura.saldo_pendiente | float }};
@@ -518,12 +569,15 @@ function refrescarMonedas() {
   var m = document.getElementById('metodoPago').value;
   var selMoneda = document.getElementById('monedaPago');
   selMoneda.innerHTML = '';
-  [metodoInfo(m).moneda].forEach(function (mon) {
+  var predeterminada = metodoInfo(m).moneda;
+  ['USD', 'VES'].forEach(function (mon) {
     var o = document.createElement('option');
-    o.value = mon; o.textContent = mon === 'USD' ? 'USD ($)' : 'Bs (VES)';
+    o.value = mon;
+    o.textContent = mon === 'USD' ? 'USD ($)' : 'Bs (VES)';
+    if (mon === predeterminada) o.selected = true;
     selMoneda.appendChild(o);
   });
-  selMoneda.disabled = true;
+  selMoneda.disabled = false;
   refrescarDestinoPago();
 }
 
@@ -651,6 +705,10 @@ function enviarMultipago() {
   });
 }
 
-document.addEventListener('DOMContentLoaded', poblarMetodos);
+document.addEventListener('DOMContentLoaded', function () {
+  poblarMetodos();
+  document.getElementById('metodoPago').addEventListener('change', refrescarMonedas);
+  document.getElementById('monedaPago').addEventListener('change', refrescarDestinoPago);
+});
 </script>
 {% endblock %}

@@ -103,6 +103,15 @@ socketio = SocketIO(app,
                     logger=False,
                     engineio_logger=False)
 
+# Healthcheck ligero para el loader estático (sin BD ni autenticación).
+# Permite que la pantalla de espera en GitHub Pages/Static Site detecte
+# cuándo la instancia gratuita de Render terminó de despertar.
+@app.route('/ping', methods=['GET', 'HEAD'])
+def ping():
+    response = jsonify({"status": "ok"})
+    response.headers['Access-Control-Allow-Origin'] = '*'
+    return response
+
 # Modelo para Bioanalista
 class Bioanalista(db.Model):
     id = db.Column(db.Integer, primary_key=True)
@@ -656,6 +665,10 @@ class FacturaItem(db.Model):
     cantidad = db.Column(db.Float, default=1.0)
     precio_unitario = db.Column(db.Float, nullable=False)
     subtotal = db.Column(db.Float, nullable=False)
+    es_honorario = db.Column(db.Boolean, default=False)  # honorario (servicio a tercero)
+    # Profesional que recibe el honorario: 'medico' o 'enfermera' + su id
+    honorario_tipo = db.Column(db.String(10), nullable=True)
+    honorario_profesional_id = db.Column(db.Integer, nullable=True)
     servicio = db.relationship('ServicioClinico', backref='items_facturados')
 
 
@@ -707,7 +720,7 @@ class CuentaPorCobrar(db.Model):
     monto_pendiente = db.Column(db.Float, nullable=False)
     fecha = db.Column(db.DateTime, default=datetime.utcnow)
     fecha_vencimiento = db.Column(db.Date, nullable=True)
-    estado = db.Column(db.String(20), default='pendiente')  # pendiente, pagada, vencida
+    estado = db.Column(db.String(20), default='pendiente')  # pendiente, facturado, pagada, vencida
     paciente = db.relationship('Paciente', backref='cuentas_por_cobrar')
     factura = db.relationship('Factura', backref='cuenta_por_cobrar')
     emergencia = db.relationship('Emergencia', backref='cargos_generados')
@@ -1110,6 +1123,12 @@ class Usuario(UserMixin, db.Model):
     permisos = db.relationship('PermisoUsuario', backref='usuario', lazy='dynamic')
     # Relationship with shortcuts
     accesos_directos = db.relationship('AccesoDirecto', backref='usuario', lazy='dynamic')
+    # Vinculación con la ficha de médico (cuando rol='medico')
+    medico_id = db.Column(db.Integer, db.ForeignKey('medico.id'), nullable=True)
+    medico_asignado = db.relationship('Medico', foreign_keys=[medico_id])
+    # Vinculación con la ficha de enfermera (cuando rol='enfermera')
+    enfermera_id = db.Column(db.Integer, db.ForeignKey('enfermera.id'), nullable=True)
+    enfermera_asignada = db.relationship('Enfermera', foreign_keys=[enfermera_id])
 
 # Modelo para Permisos
 class Permiso(db.Model):
@@ -1206,6 +1225,9 @@ class Medico(db.Model):
     telefono = db.Column(db.String(20))
     email = db.Column(db.String(120))
     fecha_registro = db.Column(db.DateTime, default=datetime.utcnow)
+    # Tarifa de consulta que la administración asigna a este médico
+    tarifa_consulta_id = db.Column(db.Integer, db.ForeignKey('tarifa_servicio.id'), nullable=True)
+    tarifa_consulta = db.relationship('TarifaServicio')
     honorarios = db.relationship('HonorarioMedico', backref='medico', lazy=True)
 
 class Insumo(db.Model):
@@ -1314,7 +1336,8 @@ class HonorarioMedico(db.Model):
 class PagoHonorario(db.Model):
     id = db.Column(db.Integer, primary_key=True)
     factura_id = db.Column(db.Integer, db.ForeignKey('factura.id'), nullable=False)
-    medico_id = db.Column(db.Integer, db.ForeignKey('medico.id'), nullable=False)
+    medico_id = db.Column(db.Integer, db.ForeignKey('medico.id'), nullable=True)
+    enfermera_id = db.Column(db.Integer, db.ForeignKey('enfermera.id'), nullable=True)
     monto_pago = db.Column(db.Float, nullable=False)
     metodo_pago = db.Column(db.String(50))
     observaciones = db.Column(db.Text)
@@ -1322,6 +1345,145 @@ class PagoHonorario(db.Model):
     # Relaciones
     factura = db.relationship('Factura', backref='pagos_honorarios')
     medico = db.relationship('Medico', backref='pagos_honorarios')
+    enfermera = db.relationship('Enfermera', backref='pagos_honorarios')
+
+    @property
+    def profesional(self):
+        return self.medico or self.enfermera
+
+    @property
+    def profesional_tipo(self):
+        return 'medico' if self.medico_id else 'enfermera'
+
+class HonorarioAsignado(db.Model):
+    """Concepto de honorario médico (servicio a un tercero) dentro de una factura.
+    Se genera automáticamente cuando un ítem de factura se marca como honorario
+    y la factura tiene médico asignado. Es la base para los pagos de honorarios."""
+    id = db.Column(db.Integer, primary_key=True)
+    factura_id = db.Column(db.Integer, db.ForeignKey('factura.id'), nullable=False)
+    factura_item_id = db.Column(db.Integer, db.ForeignKey('factura_item.id'), nullable=True)
+    profesional_tipo = db.Column(db.String(10), default='medico')  # medico | enfermera
+    medico_id = db.Column(db.Integer, db.ForeignKey('medico.id'), nullable=True)
+    enfermera_id = db.Column(db.Integer, db.ForeignKey('enfermera.id'), nullable=True)
+    descripcion = db.Column(db.String(200), nullable=False)
+    cantidad = db.Column(db.Float, default=1.0)
+    precio_unitario = db.Column(db.Float, default=0.0)
+    subtotal = db.Column(db.Float, default=0.0)
+    estado = db.Column(db.String(20), default='pendiente')  # pendiente | pagado | anulado
+    pago_honorario_id = db.Column(db.Integer, db.ForeignKey('pago_honorario.id'), nullable=True)
+    fecha_registro = db.Column(db.DateTime, default=datetime.utcnow)
+    fecha_pago = db.Column(db.DateTime)
+    # Relaciones
+    factura = db.relationship('Factura')
+    factura_item = db.relationship('FacturaItem')
+    medico = db.relationship('Medico')
+    enfermera = db.relationship('Enfermera')
+    pago_honorario = db.relationship('PagoHonorario')
+
+    @property
+    def profesional(self):
+        return self.medico or self.enfermera
+
+
+def _sincronizar_honorarios_factura(factura):
+    """Alinea la tabla honorarios_asignados con los ítems marcados como honorario
+    de la factura. Solo toca registros en estado 'pendiente'; los pagados/anulados
+    se conservan como histórico."""
+    if factura.estado == 'anulada':
+        for a in HonorarioAsignado.query.filter_by(factura_id=factura.id, estado='pendiente'):
+            a.estado = 'anulado'
+        return
+    items = {i.id: i for i in factura.items}
+    existentes = {a.factura_item_id: a
+                  for a in HonorarioAsignado.query.filter_by(factura_id=factura.id).all()}
+    for item in factura.items:
+        a = existentes.get(item.id)
+        tipo = getattr(item, 'honorario_tipo', None)
+        prof_id = getattr(item, 'honorario_profesional_id', None)
+        # Compatibilidad: honorario sin profesional explícito => médico de la factura
+        if item.es_honorario and not (tipo and prof_id) and factura.medico_id:
+            tipo, prof_id = 'medico', factura.medico_id
+        if item.es_honorario and tipo in ('medico', 'enfermera') and prof_id:
+            mid = prof_id if tipo == 'medico' else None
+            eid = prof_id if tipo == 'enfermera' else None
+            if not a:
+                db.session.add(HonorarioAsignado(
+                    factura_id=factura.id, factura_item_id=item.id,
+                    profesional_tipo=tipo, medico_id=mid, enfermera_id=eid,
+                    descripcion=item.descripcion,
+                    cantidad=item.cantidad, precio_unitario=item.precio_unitario,
+                    subtotal=item.subtotal))
+            elif a.estado == 'pendiente':
+                a.profesional_tipo = tipo
+                a.medico_id = mid
+                a.enfermera_id = eid
+                a.descripcion = item.descripcion
+                a.cantidad = item.cantidad
+                a.precio_unitario = item.precio_unitario
+                a.subtotal = item.subtotal
+        elif a and a.estado == 'pendiente':
+            a.estado = 'anulado'
+    for item_id, a in existentes.items():
+        if item_id not in items and a.estado == 'pendiente':
+            a.estado = 'anulado'
+
+
+def _pendientes_honorario(factura_id, profesional_tipo, profesional_id):
+    """Honorarios pendientes de una factura para un profesional (médico o enfermera)."""
+    q = HonorarioAsignado.query.filter_by(
+        factura_id=factura_id, profesional_tipo=profesional_tipo,
+        estado='pendiente')
+    if profesional_tipo == 'enfermera':
+        q = q.filter_by(enfermera_id=profesional_id)
+    else:
+        q = q.filter_by(medico_id=profesional_id)
+    return q.order_by(HonorarioAsignado.id).all()
+
+
+def _parsear_profesional_honorario(raw):
+    """Convierte 'M:1' / 'E:2' (o 'medico:1') en ('medico', 1) / ('enfermera', 2)."""
+    if not raw:
+        return None
+    t, _, pid = str(raw).partition(':')
+    t = t.strip().upper()
+    tipo = 'enfermera' if t == 'E' else 'medico' if t == 'M' else None
+    try:
+        pid = int(pid)
+    except (TypeError, ValueError):
+        return None
+    return (tipo, pid) if tipo else None
+
+
+def _lista_profesionales():
+    """Médicos y enfermeras disponibles para honorarios."""
+    profs = [{'tipo': 'medico', 'id': m.id,
+              'nombre': f'{m.nombre} {m.apellido}',
+              'detalle': m.especialidad or ''}
+             for m in Medico.query.order_by(Medico.apellido).all()]
+    profs += [{'tipo': 'enfermera', 'id': e.id,
+               'nombre': f'{e.nombre} {e.apellido}',
+               'detalle': e.especialidad or ''}
+              for e in Enfermera.query.order_by(Enfermera.apellido).all()]
+    return profs
+
+
+def _profesional_de(tipo, pid):
+    return Medico.query.get(pid) if tipo == 'medico' else Enfermera.query.get(pid)
+
+
+def _honorario_para_texto(medico_id, texto, base_amount):
+    """Calcula el honorario del médico para un servicio según su tarifario
+    (HonorarioMedico). tipo 'porcentaje' => % de base_amount; 'monto_directo' => valor.
+    Devuelve (monto, esquema) o (None, None)."""
+    if not medico_id or not texto:
+        return None, None
+    t = texto.lower()
+    for h in HonorarioMedico.query.filter_by(medico_id=medico_id, activo=True).all():
+        if h.servicio and h.servicio.strip().lower() in t:
+            if h.tipo == 'porcentaje':
+                return round(float(base_amount or 0) * float(h.valor or 0) / 100.0, 2), h
+            return float(h.valor or 0), h
+
 
 class ServicioClinico(db.Model):
     id = db.Column(db.Integer, primary_key=True)
@@ -1352,6 +1514,10 @@ class Consulta(db.Model):
     tratamiento_aplicado = db.Column(db.Text)
     observaciones = db.Column(db.Text)
     ordenes_medicas = db.Column(db.Text)
+    tipo_consulta = db.Column(db.String(30))           # consulta_general | consulta_especializada
+    tarifa_id = db.Column(db.Integer, db.ForeignKey('tarifa_servicio.id'), nullable=True)
+    precio_consulta = db.Column(db.Float)              # USD, congelado al guardar
+    tarifa = db.relationship('TarifaServicio')
     paciente = db.relationship('Paciente', backref='consultas')
     medico = db.relationship('Medico', backref='consultas_realizadas')
 
@@ -1789,9 +1955,12 @@ class TarifaServicio(db.Model):
     categoria = db.Column(db.String(50), nullable=False)  # hospitalizacion, cirugia, laboratorio, radiologia, emergencia, consulta_general, consulta_especializada
     nombre = db.Column(db.String(150), nullable=False)
     descripcion = db.Column(db.Text)
-    precio_base = db.Column(db.Float, nullable=False, default=0.0)
-    precio_seguro = db.Column(db.Float, nullable=True)
-    precio_empresa = db.Column(db.Float, nullable=True)
+    precio_base = db.Column(db.Float, nullable=False, default=0.0)   # USD
+    precio_seguro = db.Column(db.Float, nullable=True)               # USD
+    precio_empresa = db.Column(db.Float, nullable=True)              # USD
+    precio_base_bs = db.Column(db.Float, nullable=True)              # referencia Bs
+    precio_seguro_bs = db.Column(db.Float, nullable=True)
+    precio_empresa_bs = db.Column(db.Float, nullable=True)
     unidad = db.Column(db.String(30), default='procedimiento')  # dia, procedimiento, examen, consulta, hora
     activo = db.Column(db.Boolean, default=True)
     fecha_vigencia = db.Column(db.Date, nullable=True)
@@ -2188,13 +2357,14 @@ def nuevo_usuario():
             email=email,
             password_hash=generate_password_hash(password),
             rol=rol,
-            nombre_completo=nombre_completo
+            nombre_completo=nombre_completo,
+            medico_id=int(request.form['medico_id']) if rol == 'medico' and request.form.get('medico_id') else None
         )
         db.session.add(user)
         db.session.commit()
         flash('Usuario creado exitosamente.', 'success')
         return redirect(url_for('usuarios'))
-    return render_template('usuarios_nuevo.html')
+    return render_template('usuarios_nuevo.html', medicos=Medico.query.order_by(Medico.apellido).all())
 
 # Ruta para editar usuario (solo admin)
 @app.route('/usuarios/<int:id>/editar', methods=['GET', 'POST'])
@@ -2220,13 +2390,16 @@ def editar_usuario(id):
         usuario.email = email
         usuario.rol = rol
         usuario.nombre_completo = nombre_completo
+        usuario.medico_id = (int(request.form['medico_id'])
+                             if rol == 'medico' and request.form.get('medico_id') else None)
         if password:
             usuario.password_hash = generate_password_hash(password)
-        
+
         db.session.commit()
         flash('Usuario actualizado exitosamente.', 'success')
         return redirect(url_for('usuarios'))
-    return render_template('usuarios_editar.html', usuario=usuario)
+    return render_template('usuarios_editar.html', usuario=usuario,
+                           medicos=Medico.query.order_by(Medico.apellido).all())
 
 # Ruta para eliminar usuario (solo admin)
 @app.route('/usuarios/<int:id>/eliminar', methods=['POST'])
@@ -2482,20 +2655,25 @@ def medicos():
 @login_required
 def nuevo_medico():
     if request.method == 'POST':
+        tarifa_id = request.form.get('tarifa_consulta_id') or None
         medico = Medico(
             dni=request.form['dni'],
             nombre=request.form['nombre'],
             apellido=request.form['apellido'],
             especialidad=request.form['especialidad'],
             telefono=request.form['telefono'],
-            email=request.form['email']
+            email=request.form['email'],
+            tarifa_consulta_id=int(tarifa_id) if tarifa_id else None
         )
         db.session.add(medico)
         db.session.commit()
         flash('Médico registrado exitosamente')
         return redirect(url_for('medicos'))
-    
-    return render_template('medicos/nuevo.html')
+
+    tarifas_consulta = TarifaServicio.query.filter(
+        TarifaServicio.categoria.like('consulta%'),
+        TarifaServicio.activo == True).order_by(TarifaServicio.categoria, TarifaServicio.nombre).all()
+    return render_template('medicos/nuevo.html', tarifas_consulta=tarifas_consulta)
 
 @app.route('/medicos/<int:id>/editar', methods=['GET', 'POST'])
 @login_required
@@ -2512,10 +2690,15 @@ def editar_medico(id):
         medico.especialidad = request.form['especialidad']
         medico.telefono = request.form.get('telefono', '')
         medico.email = request.form.get('email', '')
+        tarifa_id = request.form.get('tarifa_consulta_id') or None
+        medico.tarifa_consulta_id = int(tarifa_id) if tarifa_id else None
         db.session.commit()
         flash('Médico actualizado exitosamente')
         return redirect(url_for('editar_medico', id=medico.id))
-    return render_template('medicos/editar.html', medico=medico)
+    tarifas_consulta = TarifaServicio.query.filter(
+        TarifaServicio.categoria.like('consulta%'),
+        TarifaServicio.activo == True).order_by(TarifaServicio.categoria, TarifaServicio.nombre).all()
+    return render_template('medicos/editar.html', medico=medico, tarifas_consulta=tarifas_consulta)
 
 # Rutas para Insumos
 @app.route('/insumos')
@@ -2718,91 +2901,155 @@ def eliminar_honorario(id):
 @app.route('/nomina/pagos_honorarios')
 @login_required
 def pagos_honorarios():
-    medicos_list = Medico.query.all()
-    return render_template('nomina/pagos_honorarios.html', medicos=medicos_list)
+    return render_template('nomina/pagos_honorarios.html',
+                           profesionales=_lista_profesionales())
 
 @app.route('/nomina/pagos_honorarios/buscar_facturas', methods=['POST'])
 @login_required
 def buscar_facturas_medico():
-    medico_id = int(request.form['medico_id'])
-    # Buscar facturas donde el médico es el médico asignado
-    facturas = Factura.query.filter_by(medico_id=medico_id).all()
-    
-    # Filtrar facturas que ya tienen pagos de honorarios
-    facturas_sin_pagar = []
-    for factura in facturas:
-        pagos_existentes = PagoHonorario.query.filter_by(factura_id=factura.id, medico_id=medico_id).first()
-        if not pagos_existentes:
-            facturas_sin_pagar.append(factura)
-    
-    return render_template('nomina/lista_facturas.html', 
-                           facturas=facturas_sin_pagar,
-                           medico_id=medico_id,
-                           medico=Medico.query.get(medico_id))
+    # 'profesional' viene como 'M:1' / 'E:2'; compatibilidad con medico_id
+    prof = _parsear_profesional_honorario(request.form.get('profesional'))
+    if not prof and request.form.get('medico_id'):
+        prof = ('medico', int(request.form['medico_id']))
+    if not prof or not _profesional_de(*prof):
+        flash('Debe indicar un profesional válido.', 'warning')
+        return redirect(url_for('pagos_honorarios'))
+    profesional_tipo, profesional_id = prof
+    # Solo conceptos de honorario pendientes de ese profesional (honorarios_asignados)
+    asignados = HonorarioAsignado.query.filter_by(
+        profesional_tipo=profesional_tipo, estado='pendiente').all()
+    if profesional_tipo == 'enfermera':
+        asignados = [a for a in asignados if a.enfermera_id == profesional_id]
+    else:
+        asignados = [a for a in asignados if a.medico_id == profesional_id]
+    facturas_ids = sorted({a.factura_id for a in asignados})
+    facturas = Factura.query.filter(Factura.id.in_(facturas_ids))\
+        .filter(Factura.estado != 'anulada').all() if facturas_ids else []
+    por_factura = {}
+    for a in asignados:
+        por_factura.setdefault(a.factura_id, []).append(a)
+
+    return render_template('nomina/lista_facturas.html',
+                           facturas=facturas,
+                           por_factura=por_factura,
+                           profesional_tipo=profesional_tipo,
+                           profesional_id=profesional_id,
+                           profesional=_profesional_de(profesional_tipo, profesional_id))
 
 @app.route('/nomina/pagos_honorarios/<int:factura_id>/generar_pago', methods=['GET', 'POST'])
 @login_required
 def generar_pago_honorario(factura_id):
     factura = Factura.query.get_or_404(factura_id)
-    medico_id = request.args.get('medico_id', type=int)
-    
+    # 'profesional' = 'M:1'/'E:2' (o legado 'medico:1'); fallback medico_id
+    raw_prof = (request.args.get('profesional') or request.form.get('profesional')
+                or request.args.get('medico_id') or request.form.get('medico_id'))
+    if raw_prof and ':' not in str(raw_prof):
+        raw_prof = f'M:{raw_prof}'
+    prof = _parsear_profesional_honorario(raw_prof)
+    if not prof or not _profesional_de(*prof):
+        flash('Debe indicar un profesional válido.', 'warning')
+        return redirect(url_for('pagos_honorarios'))
+    profesional_tipo, profesional_id = prof
+    asignados = _pendientes_honorario(factura_id, profesional_tipo, profesional_id)
+    pendiente_total = round(sum(a.subtotal for a in asignados), 2)
+    if request.method == 'GET' and not asignados:
+        flash('No hay honorarios pendientes de este profesional en la factura.', 'info')
+
     if request.method == 'POST':
-        monto_pago = float(request.form['monto_pago'])
+        try:
+            monto_pago = float(request.form.get('monto_pago') or pendiente_total)
+        except (TypeError, ValueError):
+            monto_pago = pendiente_total
+        if monto_pago <= 0:
+            flash('No hay honorarios pendientes por pagar en esta factura.', 'warning')
+            return redirect(url_for('pagos_honorarios'))
         metodo_pago = request.form.get('metodo_pago')
         observaciones = request.form.get('observaciones', '')
-        
+
         # Crear registro de pago de honorario
         pago = PagoHonorario(
             factura_id=factura.id,
-            medico_id=medico_id,
+            medico_id=profesional_id if profesional_tipo == 'medico' else None,
+            enfermera_id=profesional_id if profesional_tipo == 'enfermera' else None,
             monto_pago=monto_pago,
             metodo_pago=metodo_pago,
             observaciones=observaciones,
             fecha_pago=datetime.utcnow()
         )
         db.session.add(pago)
+        db.session.flush()
+        # Marcar los honorarios pendientes como pagados
+        for a in asignados:
+            a.estado = 'pagado'
+            a.pago_honorario_id = pago.id
+            a.fecha_pago = pago.fecha_pago
         db.session.commit()
         flash('Pago de honorario registrado exitosamente')
         return redirect(url_for('pagos_honorarios'))
-    
-    return render_template('nomina/generar_pago.html', 
+
+    return render_template('nomina/generar_pago.html',
                            factura=factura,
-                           medico_id=medico_id,
-                           medico=Medico.query.get(medico_id))
+                           asignados=asignados,
+                           pendiente_total=pendiente_total,
+                           profesional_tipo=profesional_tipo,
+                           profesional_id=profesional_id,
+                           profesional=_profesional_de(profesional_tipo, profesional_id))
 
 @app.route('/nomina/pagos_honorarios/generar_pagos_multiple', methods=['POST'])
 @login_required
 def generar_pagos_multiple():
-    medico_id = int(request.form['medico_id'])
+    raw_prof = request.form.get('profesional') or request.form.get('medico_id')
+    if raw_prof and ':' not in str(raw_prof):
+        raw_prof = f'M:{raw_prof}'
+    prof = _parsear_profesional_honorario(raw_prof)
+    if not prof or not _profesional_de(*prof):
+        flash('Debe indicar un profesional válido.', 'warning')
+        return redirect(url_for('pagos_honorarios'))
+    profesional_tipo, profesional_id = prof
     facturas_ids = request.form.getlist('facturas[]')
     metodo_pago = request.form.get('metodo_pago')
     observaciones = request.form.get('observaciones', '')
-    
+
     if not facturas_ids:
         flash('Debe seleccionar al menos una factura', 'warning')
         return redirect(url_for('pagos_honorarios'))
-    
-    # Crear pagos para cada factura seleccionada
+
+    # Crear pagos solo por los honorarios pendientes de cada factura
     pagos_creados = []
     for factura_id in facturas_ids:
-        factura = Factura.query.get_or_404(int(factura_id))
+        asignados = _pendientes_honorario(int(factura_id), profesional_tipo, profesional_id)
+        if not asignados:
+            continue
+        monto = round(sum(a.subtotal for a in asignados), 2)
         pago = PagoHonorario(
-            factura_id=factura.id,
-            medico_id=medico_id,
-            monto_pago=factura.total,
+            factura_id=int(factura_id),
+            medico_id=profesional_id if profesional_tipo == 'medico' else None,
+            enfermera_id=profesional_id if profesional_tipo == 'enfermera' else None,
+            monto_pago=monto,
             metodo_pago=metodo_pago,
             observaciones=observaciones,
             fecha_pago=datetime.utcnow()
         )
         db.session.add(pago)
+        db.session.flush()
+        for a in asignados:
+            a.estado = 'pagado'
+            a.pago_honorario_id = pago.id
+            a.fecha_pago = pago.fecha_pago
         pagos_creados.append(pago)
-    
+
+    if not pagos_creados:
+        db.session.rollback()
+        flash('No hay honorarios pendientes en las facturas seleccionadas.', 'warning')
+        return redirect(url_for('pagos_honorarios'))
+
     db.session.commit()
-    
+
     # Generar reporte del pago
     return render_template('nomina/reporte_pago.html',
                            pagos=pagos_creados,
-                           medico=Medico.query.get(medico_id),
+                           profesional=_profesional_de(profesional_tipo, profesional_id),
+                           profesional_tipo=profesional_tipo,
                            metodo_pago=metodo_pago,
                            observaciones=observaciones,
                            total=sum(p.monto_pago for p in pagos_creados))
@@ -2811,17 +3058,21 @@ def generar_pagos_multiple():
 @login_required
 def historial_pagos_honorarios():
     # Obtener parámetros de filtro
-    medico_id = request.args.get('medico_id', type=int)
+    prof = _parsear_profesional_honorario(request.args.get('profesional'))
+    if not prof and request.args.get('medico_id'):
+        prof = ('medico', int(request.args['medico_id']))
     fecha_inicio = request.args.get('fecha_inicio')
     fecha_fin = request.args.get('fecha_fin')
-    
+
     # Query base
     query = PagoHonorario.query
-    
-    # Aplicar filtros
-    if medico_id:
-        query = query.filter_by(medico_id=medico_id)
-    
+    if prof:
+        p_tipo, p_id = prof
+        if p_tipo == 'enfermera':
+            query = query.filter_by(enfermera_id=p_id)
+        else:
+            query = query.filter_by(medico_id=p_id)
+
     if fecha_inicio:
         fecha_inicio_dt = datetime.strptime(fecha_inicio, '%Y-%m-%d')
         query = query.filter(PagoHonorario.fecha_pago >= fecha_inicio_dt)
@@ -2833,12 +3084,12 @@ def historial_pagos_honorarios():
         query = query.filter(PagoHonorario.fecha_pago <= fecha_fin_dt)
     
     pagos = query.order_by(PagoHonorario.fecha_pago.desc()).all()
-    medicos = Medico.query.all()
-    
-    return render_template('nomina/historial_pagos.html', 
+    profesionales = _lista_profesionales()
+
+    return render_template('nomina/historial_pagos.html',
                            pagos=pagos,
-                           medicos=medicos,
-                           medico_filtro=medico_id,
+                           profesionales=profesionales,
+                           profesional_filtro=prof,
                            fecha_inicio=fecha_inicio,
                            fecha_fin=fecha_fin)
 
@@ -2849,6 +3100,53 @@ def recibo_pago_honorario(pago_id):
     return render_template('nomina/recibo_pago.html', pago=pago)
 
 
+@app.route('/nomina/honorarios_medicos')
+@login_required
+def reporte_honorarios_medicos():
+    """Reporte administrativo: honorarios asignados vs pagados por profesional."""
+    prof = _parsear_profesional_honorario(request.args.get('profesional'))
+    if not prof and request.args.get('medico_id'):
+        prof = ('medico', int(request.args['medico_id']))
+    fecha_inicio = request.args.get('fecha_inicio')
+    fecha_fin = request.args.get('fecha_fin')
+
+    query = HonorarioAsignado.query
+    if prof:
+        p_tipo, p_id = prof
+        if p_tipo == 'enfermera':
+            query = query.filter_by(profesional_tipo='enfermera', enfermera_id=p_id)
+        else:
+            query = query.filter_by(profesional_tipo='medico', medico_id=p_id)
+    if fecha_inicio:
+        query = query.filter(HonorarioAsignado.fecha_registro >= datetime.strptime(fecha_inicio, '%Y-%m-%d'))
+    if fecha_fin:
+        fin = datetime.strptime(fecha_fin, '%Y-%m-%d').replace(hour=23, minute=59, second=59)
+        query = query.filter(HonorarioAsignado.fecha_registro <= fin)
+    asignados = query.order_by(HonorarioAsignado.fecha_registro.desc()).all()
+
+    # Resumen por profesional
+    resumen = {}
+    for a in asignados:
+        clave = (a.profesional_tipo or 'medico',
+                 a.enfermera_id if (a.profesional_tipo or 'medico') == 'enfermera' else a.medico_id)
+        r = resumen.setdefault(clave, {
+            'profesional': a.profesional, 'tipo': clave[0], 'asignado': 0.0,
+            'pagado': 0.0, 'pendiente': 0.0, 'cantidad': 0})
+        r['cantidad'] += 1
+        if a.estado == 'pagado':
+            r['pagado'] += a.subtotal
+        elif a.estado == 'pendiente':
+            r['pendiente'] += a.subtotal
+        if a.estado != 'anulado':
+            r['asignado'] += a.subtotal
+
+    return render_template('nomina/reporte_honorarios.html',
+                           asignados=asignados,
+                           resumen=sorted(resumen.values(), key=lambda r: -r['pagado']),
+                           profesionales=_lista_profesionales(),
+                           profesional_filtro=prof,
+                           fecha_inicio=fecha_inicio,
+                           fecha_fin=fecha_fin)
 
 
 # Rutas para Servicios Clínicos
@@ -3015,11 +3313,38 @@ def consultas():
 @login_required
 def nueva_consulta():
     if request.method == 'POST':
+        paciente_id = int(request.form['paciente_id'])
+        # Tipo de consulta y tarifa (precio en USD resuelto en servidor)
+        tipo_consulta = request.form.get('tipo_consulta') or None
+        tarifa_id = int(request.form['tarifa_id']) if request.form.get('tarifa_id') else None
+        medico_id_final = int(request.form['medico_id'])
+        # Si el usuario logueado es médico, se fuerza su ficha y su tarifa asignada
+        # por administración (no puede elegir otro médico ni otra tarifa)
+        if getattr(current_user, 'rol', None) == 'medico' and getattr(current_user, 'medico_asignado', None):
+            _med = current_user.medico_asignado
+            medico_id_final = _med.id
+            if _med.tarifa_consulta_id:
+                tarifa_id = _med.tarifa_consulta_id
+        precio_consulta = None
+        if tarifa_id:
+            tarifa = TarifaServicio.query.get(tarifa_id)
+            if tarifa:
+                tipo_consulta = tarifa.categoria
+                pac = Paciente.query.get(paciente_id)
+                if pac and pac.seguro_id and tarifa.precio_seguro:
+                    precio_consulta = tarifa.precio_seguro
+                elif pac and pac.empresa_afiliadora_id and tarifa.precio_empresa:
+                    precio_consulta = tarifa.precio_empresa
+                else:
+                    precio_consulta = tarifa.precio_base
         # Crear la consulta
         consulta = Consulta(
-            paciente_id=int(request.form['paciente_id']),
-            medico_id=int(request.form['medico_id']),
+            paciente_id=paciente_id,
+            medico_id=medico_id_final,
             motivo=request.form['motivo'],
+            tipo_consulta=tipo_consulta,
+            tarifa_id=tarifa_id,
+            precio_consulta=precio_consulta,
             examenes_realizados=request.form.get('examenes_realizados', ''),
             tratamiento_aplicado=request.form.get('tratamiento_aplicado', ''),
             observaciones=request.form['observaciones'],
@@ -3062,11 +3387,20 @@ def nueva_consulta():
     medicamentos_list = Medicamento.query.all()
     # Crear diccionario para JS
     pacientes_dict = {str(p.id): {"email": p.email, "nombre": f"{p.nombre} {p.apellido}"} for p in pacientes_list} if pacientes_list else {}
-    return render_template('consultas/nuevo.html', 
-                         pacientes=pacientes_list, 
+    # Si el usuario es médico, su ficha y tarifa quedan fijadas por administración
+    medico_fijo = None
+    tarifa_fija = None
+    if getattr(current_user, 'rol', None) == 'medico' and getattr(current_user, 'medico_asignado', None):
+        medico_fijo = current_user.medico_asignado
+        if medico_fijo.tarifa_consulta_id:
+            tarifa_fija = TarifaServicio.query.get(medico_fijo.tarifa_consulta_id)
+    return render_template('consultas/nuevo.html',
+                         pacientes=pacientes_list,
                          medicos=medicos_list,
                          medicamentos=medicamentos_list,
-                         pacientes_dict=pacientes_dict)
+                         pacientes_dict=pacientes_dict,
+                         medico_fijo=medico_fijo,
+                         tarifa_fija=tarifa_fija)
 
 @app.route('/consultas/<int:id>/editar', methods=['GET', 'POST'])
 @login_required
@@ -3080,6 +3414,23 @@ def editar_consulta(id):
         consulta.tratamiento_aplicado = request.form.get('tratamiento_aplicado', '')
         consulta.observaciones = request.form['observaciones']
         consulta.ordenes_medicas = request.form.get('ordenes_medicas', '')
+        # Actualizar tipo/tarifa/precio si vienen en el formulario
+        if 'tipo_consulta' in request.form:
+            consulta.tipo_consulta = request.form.get('tipo_consulta') or None
+            tarifa_id = int(request.form['tarifa_id']) if request.form.get('tarifa_id') else None
+            consulta.tarifa_id = tarifa_id
+            precio_consulta = None
+            if tarifa_id:
+                tarifa = TarifaServicio.query.get(tarifa_id)
+                if tarifa:
+                    pac = Paciente.query.get(consulta.paciente_id)
+                    if pac and pac.seguro_id and tarifa.precio_seguro:
+                        precio_consulta = tarifa.precio_seguro
+                    elif pac and pac.empresa_afiliadora_id and tarifa.precio_empresa:
+                        precio_consulta = tarifa.precio_empresa
+                    else:
+                        precio_consulta = tarifa.precio_base
+            consulta.precio_consulta = precio_consulta
         db.session.commit()
         flash('Consulta actualizada exitosamente')
         return redirect(url_for('consultas'))
@@ -3167,10 +3518,21 @@ def ver_consulta(id):
 @app.route('/hospitalizaciones/<int:id>/eliminar', methods=['POST'])
 @login_required
 def eliminar_hospitalizacion(id):
+    """Alta de hospitalización: marca como completada, registra egreso y libera la cama."""
     hospitalizacion = Hospitalizacion.query.get_or_404(id)
-    db.session.delete(hospitalizacion)
-    db.session.commit()
-    flash('Hospitalización eliminada exitosamente')
+    if hospitalizacion.estado == 'activa':
+        hospitalizacion.estado = 'completada'
+        hospitalizacion.fecha_egreso = datetime.utcnow()
+        if hospitalizacion.cama_id:
+            cama = Cama.query.get(hospitalizacion.cama_id)
+            if cama:
+                cama.ocupada = False
+                cama.paciente_id = None
+                cama.fecha_ocupacion = None
+        db.session.commit()
+        flash('Paciente dado de alta. La cama fue liberada.', 'success')
+    else:
+        flash('La hospitalización ya no está activa.', 'warning')
     return redirect(url_for('hospitalizaciones'))
 
 
@@ -3693,8 +4055,13 @@ def cuarto_emergencia(id):
     try:
         dias_raw = request.form.get('dias_recuperacion', '1').strip()
         dias = int(dias_raw) if dias_raw else 1
+        habitacion_id = request.form.get('habitacion_id', '').strip()
 
-        if not emergencia.hospitalizacion_id:
+        hosp = None
+        if emergencia.hospitalizacion_id:
+            hosp = Hospitalizacion.query.get(emergencia.hospitalizacion_id)
+
+        if not hosp:
             # Vino directo de la emergencia (sin hospitalización previa): se crea
             # la hospitalización con cama para que el caso quede en el módulo.
             hospitalizacion = Hospitalizacion(
@@ -3717,6 +4084,33 @@ def cuarto_emergencia(id):
             _crear_cargo(emergencia.paciente_id,
                          f'Hospitalización + cuarto ({dias} día(s)) - Emergencia #{emergencia.id}',
                          'hospitalizacion', cantidad=dias, emergencia_id=emergencia.id)
+        else:
+            hospitalizacion = hosp
+
+        # Asignar/trasladar a una cama de la habitación seleccionada (si aplica)
+        if habitacion_id:
+            try:
+                hid = int(habitacion_id)
+            except (ValueError, TypeError):
+                hid = None
+            if hid:
+                cama_hosp = Cama.query.filter_by(ocupada=False, habitacion_id=hid).first()
+                if not cama_hosp:
+                    cama_hosp = Cama.query.filter_by(ocupada=False).first()
+                if cama_hosp:
+                    # Liberar la cama anterior si el paciente ya tenía una
+                    if hospitalizacion.cama_id and hospitalizacion.cama_id != cama_hosp.id:
+                        cama_anterior = Cama.query.get(hospitalizacion.cama_id)
+                        if cama_anterior and cama_anterior.paciente_id == emergencia.paciente_id:
+                            cama_anterior.ocupada = False
+                            cama_anterior.paciente_id = None
+                            cama_anterior.fecha_ocupacion = None
+                    cama_hosp.ocupada = True
+                    cama_hosp.paciente_id = emergencia.paciente_id
+                    cama_hosp.fecha_ocupacion = datetime.utcnow()
+                    hospitalizacion.cama_id = cama_hosp.id
+                    if not hospitalizacion.emergencia_id:
+                        hospitalizacion.emergencia_id = emergencia.id
 
         _crear_cargo(emergencia.paciente_id,
                      f'Recuperación en cuarto ({dias} día(s)) - Emergencia #{emergencia.id}',
@@ -3755,9 +4149,17 @@ def dar_alta_emergencia(id):
                         cama.paciente_id = None
                         cama.fecha_ocupacion = None
 
-        _crear_cargo(emergencia.paciente_id,
-                     f'Atención de emergencia #{emergencia.id}',
-                     'emergencia', emergencia_id=emergencia.id)
+        # La atención de emergencia ya genera su cargo al registrarse la
+        # emergencia (nueva_emergencia). Solo se crea aquí si falta (p. ej.
+        # emergencias creadas por otros flujos).
+        ya_tiene_cargo = CuentaPorCobrar.query.filter(
+            CuentaPorCobrar.emergencia_id == emergencia.id,
+            CuentaPorCobrar.concepto.ilike('%Atenci%n de emergencia%')
+        ).first()
+        if not ya_tiene_cargo:
+            _crear_cargo(emergencia.paciente_id,
+                         f'Atención de emergencia #{emergencia.id}',
+                         'emergencia', emergencia_id=emergencia.id)
 
         emergencia.estado = 'dado_de_alta'
         emergencia.fecha_alta = datetime.utcnow()
@@ -3887,6 +4289,7 @@ def facturar_emergencia(id):
             )
             db.session.add(item)
             cargo.factura_id = factura.id
+            cargo.estado = 'facturado'
             cargo.fecha_vencimiento = datetime.utcnow().date() + timedelta(days=30)
 
         db.session.commit()
@@ -5399,7 +5802,8 @@ def hospitalizaciones():
     for cargo in CuentaPorCobrar.query.filter_by(factura_id=None).all():
         cargos_pendientes[cargo.paciente_id] = cargos_pendientes.get(cargo.paciente_id, 0) + 1
     cirugias_list = Cirugia.query.all()
-    return render_template('hospitalizaciones/index.html', hospitalizaciones=hospitalizaciones_list, pacientes=pacientes_list, medicos=medicos_list, enfermeras=enfermeras_list, camas=camas_list, medicamentos=medicamentos_list, insumos=insumos_list, tratamientos=tratamientos_list, cargos_pendientes=cargos_pendientes, cirugias=cirugias_list)
+    habitaciones_list = Habitacion.query.order_by(Habitacion.piso, Habitacion.numero).all()
+    return render_template('hospitalizaciones/index.html', hospitalizaciones=hospitalizaciones_list, pacientes=pacientes_list, medicos=medicos_list, enfermeras=enfermeras_list, camas=camas_list, medicamentos=medicamentos_list, insumos=insumos_list, tratamientos=tratamientos_list, cargos_pendientes=cargos_pendientes, cirugias=cirugias_list, habitaciones=habitaciones_list)
 
 # Ruta para actualizar evolución de hospitalización (modal editable)
 @app.route('/hospitalizaciones/<int:id>/evolucion', methods=['POST'])
@@ -6806,9 +7210,29 @@ def nueva_factura():
             cantidades = request.form.getlist('cantidad[]')
             precios = request.form.getlist('precio_unitario[]')
             servicios_ids = request.form.getlist('servicio_id[]')
+            # Filas con honorario: 'idx|tipo|profesional_id' enviado por JS
+            honorario_prof = {}
+            for raw in request.form.getlist('honorario_prof[]'):
+                partes = str(raw).split('|')
+                if len(partes) != 3 or not partes[0].isdigit():
+                    continue
+                prof = _parsear_profesional_honorario(f'{partes[1]}:{partes[2]}')
+                if prof:
+                    honorario_prof[int(partes[0])] = prof
+            # Compatibilidad: honorario_idx[] => honorario al médico de la factura
+            honorario_idx = {int(x) for x in request.form.getlist('honorario_idx[]') if str(x).isdigit()}
+            for i in honorario_idx:
+                if medico_id:
+                    honorario_prof.setdefault(i, ('medico', medico_id))
             if not descripciones or not any(d.strip() for d in descripciones):
                 flash('Debe agregar al menos un ítem a la factura.', 'danger')
                 return redirect(url_for('nueva_factura'))
+            if honorario_prof:
+                invalidos = [f'{t}#{pid}' for t, pid in honorario_prof.values()
+                             if not (Medico.query.get(pid) if t == 'medico' else Enfermera.query.get(pid))]
+                if invalidos:
+                    flash(f'Profesional de honorario no válido: {", ".join(invalidos)}', 'danger')
+                    return redirect(url_for('nueva_factura'))
             # Calcular totales
             subtotal = 0.0
             items_data = []
@@ -6820,7 +7244,11 @@ def nueva_factura():
                 sub = round(cant * precio, 2)
                 subtotal += sub
                 sid = int(servicios_ids[i]) if i < len(servicios_ids) and servicios_ids[i] else None
-                items_data.append({'desc': desc, 'cant': cant, 'precio': precio, 'sub': sub, 'sid': sid})
+                items_data.append({'desc': desc, 'cant': cant, 'precio': precio,
+                                   'sub': sub, 'sid': sid,
+                                   'hon': i in honorario_prof,
+                                   'htipo': honorario_prof.get(i, (None, None))[0],
+                                   'hpid': honorario_prof.get(i, (None, None))[1]})
             iva_monto = round(subtotal * (impuesto / 100), 2)
             total = round(subtotal - descuento + iva_monto, 2)
             # Crear factura
@@ -6859,9 +7287,14 @@ def nueva_factura():
                     descripcion=it['desc'],
                     cantidad=it['cant'],
                     precio_unitario=it['precio'],
-                    subtotal=it['sub']
+                    subtotal=it['sub'],
+                    es_honorario=it['hon'],
+                    honorario_tipo=it['htipo'],
+                    honorario_profesional_id=it['hpid']
                 )
                 db.session.add(item)
+            db.session.commit()
+            _sincronizar_honorarios_factura(factura)
             db.session.commit()
             # ---- Motor contable automático (módulo financiero) ----
             try:
@@ -6888,6 +7321,7 @@ def nueva_factura():
             flash(f'Error al crear la factura: {e}', 'danger')
     pacientes = Paciente.query.order_by(Paciente.apellido).all()
     medicos = Medico.query.order_by(Medico.apellido).all()
+    enfermeras = Enfermera.query.order_by(Enfermera.apellido).all()
     servicios = ServicioClinico.query.order_by(ServicioClinico.nombre).all()
     tasa_bcv = None
     serie_info = None
@@ -6899,9 +7333,51 @@ def nueva_factura():
             serie_info = _s
     except Exception as _tf:
         app.logger.error(f'Contexto fiscal para nueva_factura: {_tf}')
+    # Preselección al facturar desde otra pantalla (p.ej. /consultas)
+    prefill = {}
+    paciente_pre = None
+    medico_pre = None
+    try:
+        pid = request.args.get('paciente_id', type=int)
+        mid = request.args.get('medico_id', type=int)
+        cid = request.args.get('consulta_id', type=int)
+        if pid and Paciente.query.get(pid):
+            paciente_pre = pid
+        if mid and Medico.query.get(mid):
+            medico_pre = mid
+        if cid:
+            consulta = Consulta.query.get(cid)
+            if consulta:
+                motivo_c = (consulta.motivo or '').strip()
+                tipo_c = {'consulta_general': 'general',
+                          'consulta_especializada': 'especializada'}.get(
+                              consulta.tipo_consulta, '')
+                prefill['descripcion'] = (f'Consulta médica #{consulta.id}'
+                                          + (f' ({tipo_c})' if tipo_c else '')
+                                          + (f' - {motivo_c[:80]}' if motivo_c else ''))
+                prefill['precio'] = consulta.precio_consulta or 0
+                prefill['observaciones'] = f'Factura generada desde consulta #{consulta.id}'
+                if not paciente_pre:
+                    paciente_pre = consulta.paciente_id
+                if not medico_pre:
+                    medico_pre = consulta.medico_id
+                # Honorario médico automático según tarifario del médico
+                texto_serv = f"consulta {consulta.tipo_consulta or ''} {motivo_c}".lower()
+                hon_monto, hon_esq = _honorario_para_texto(
+                    consulta.medico_id, texto_serv, consulta.precio_consulta or 0)
+                if hon_monto:
+                    prefill['honorario'] = {
+                        'descripcion': f'Honorarios médicos - Consulta #{consulta.id}',
+                        'precio': hon_monto,
+                    }
+    except Exception as _pe:
+        app.logger.error(f'Prefill nueva_factura: {_pe}')
     return render_template('facturacion/nueva.html',
-                           pacientes=pacientes, medicos=medicos, servicios=servicios,
-                           tasa_bcv=tasa_bcv, serie_info=serie_info)
+                           pacientes=pacientes, medicos=medicos, enfermeras=enfermeras,
+                           servicios=servicios,
+                           tasa_bcv=tasa_bcv, serie_info=serie_info,
+                           paciente_pre=paciente_pre, medico_pre=medico_pre,
+                           prefill=prefill)
 
 
 @app.route('/facturacion/<int:id>')
@@ -6922,10 +7398,69 @@ def detalle_factura(id):
         cfg_fiscal = ConfiguracionFiscal.unica()
     except Exception as _tf:
         app.logger.error(f'Contexto fiscal para detalle_factura: {_tf}')
+    # Tasa a sugerir en el formulario de pago: BCV vigente o la de la factura
+    tasa_sugerida = None
+    if tasa_bcv:
+        tasa_sugerida = float(tasa_bcv.tasa)
+    elif factura.tasa_cambio_aplicada:
+        tasa_sugerida = float(factura.tasa_cambio_aplicada)
     return render_template('facturacion/detalle.html', factura=factura,
                            cajas=cajas, cuentas_bancarias=cuentas_bancarias,
                            tasa_bcv=tasa_bcv, metodos_pago=metodos_pago,
+                           tasa_sugerida=tasa_sugerida,
                            cfg_fiscal=cfg_fiscal)
+
+
+@app.route('/facturacion/<int:id>/fe-archivo/<tipo>')
+@login_required
+def fe_archivo(id, tipo):
+    """Descarga el documento electrónico (xml/json/pdf) desde TFHKA."""
+    factura = Factura.query.get_or_404(id)
+    if factura.fe_estado != 'enviada':
+        flash('La factura no tiene un documento electrónico enviado.', 'warning')
+        return redirect(url_for('detalle_factura', id=id))
+    try:
+        from facturacion_electronica_service import descargar_archivo_tfhka
+        contenido, error = descargar_archivo_tfhka(factura, tipo)
+    except Exception as exc:
+        app.logger.error(f'Descarga FE factura {id}: {exc}')
+        contenido, error = None, str(exc)
+    if error or contenido is None:
+        flash(f'No se pudo descargar el archivo FE: {error}', 'danger')
+        return redirect(url_for('detalle_factura', id=id))
+    import io
+    mimetypes = {'pdf': 'application/pdf', 'xml': 'application/xml',
+                 'json': 'application/json'}
+    ext = tipo if tipo in mimetypes else 'pdf'
+    return send_file(io.BytesIO(contenido), mimetype=mimetypes[ext],
+                     as_attachment=True,
+                     download_name=f'{factura.numero_factura}_FE.{ext}')
+
+
+@app.route('/facturacion/<int:id>/fe-estado')
+@login_required
+def fe_estado(id):
+    """Consulta el estado del documento en TFHKA y refresca fe_referencia."""
+    factura = Factura.query.get_or_404(id)
+    try:
+        from facturacion_electronica_service import consultar_estado_tfhka
+        data, error = consultar_estado_tfhka(factura)
+    except Exception as exc:
+        app.logger.error(f'Estado FE factura {id}: {exc}')
+        data, error = None, str(exc)
+    if error:
+        flash(f'No se pudo consultar el estado FE: {error}', 'danger')
+    else:
+        est = (data or {}).get('estado') or {}
+        if est.get('numeroControl'):
+            factura.fe_referencia = est['numeroControl']
+        if est.get('urlConsulta'):
+            factura.observaciones = ((factura.observaciones or '') +
+                                     f" | FE urlConsulta: {est['urlConsulta']}").strip(' |')
+        db.session.commit()
+        flash(f"Estado FE: {est.get('estadoDocumento', 'consultado')} "
+              f"(Control: {est.get('numeroControl', '—')}).", 'success')
+    return redirect(url_for('detalle_factura', id=id))
 
 
 @app.route('/facturacion/<int:id>/editar', methods=['GET', 'POST'])
@@ -6947,12 +7482,40 @@ def editar_factura(id):
             factura.impuesto = float(request.form.get('impuesto', 16) or 16)
             factura.observaciones = request.form.get('observaciones', '')
             factura.estado = request.form.get('estado', factura.estado)
+            # Anular honorarios pendientes y desligar ítems antes de borrar el detalle
+            HonorarioAsignado.query.filter(
+                HonorarioAsignado.factura_id == factura.id,
+                HonorarioAsignado.estado == 'pendiente'
+            ).update({'estado': 'anulado'}, synchronize_session=False)
+            HonorarioAsignado.query.filter(
+                HonorarioAsignado.factura_id == factura.id
+            ).update({'factura_item_id': None}, synchronize_session=False)
             # Eliminar ítems anteriores
             FacturaItem.query.filter_by(factura_id=factura.id).delete()
             descripciones = request.form.getlist('descripcion[]')
             cantidades = request.form.getlist('cantidad[]')
             precios = request.form.getlist('precio_unitario[]')
             servicios_ids = request.form.getlist('servicio_id[]')
+            # Filas con honorario: 'idx|tipo|profesional_id' enviado por JS
+            honorario_prof = {}
+            for raw in request.form.getlist('honorario_prof[]'):
+                partes = str(raw).split('|')
+                if len(partes) != 3 or not partes[0].isdigit():
+                    continue
+                prof = _parsear_profesional_honorario(f'{partes[1]}:{partes[2]}')
+                if prof:
+                    honorario_prof[int(partes[0])] = prof
+            # Compatibilidad: honorario_idx[] => honorario al médico de la factura
+            honorario_idx = {int(x) for x in request.form.getlist('honorario_idx[]') if str(x).isdigit()}
+            for i in honorario_idx:
+                if factura.medico_id:
+                    honorario_prof.setdefault(i, ('medico', factura.medico_id))
+            if honorario_prof:
+                invalidos = [f'{t}#{pid}' for t, pid in honorario_prof.values()
+                             if not (Medico.query.get(pid) if t == 'medico' else Enfermera.query.get(pid))]
+                if invalidos:
+                    flash(f'Profesional de honorario no válido: {", ".join(invalidos)}', 'danger')
+                    return redirect(url_for('editar_factura', id=factura.id))
             subtotal = 0.0
             for i, desc in enumerate(descripciones):
                 if not desc.strip():
@@ -6962,15 +7525,21 @@ def editar_factura(id):
                 sub = round(cant * precio, 2)
                 subtotal += sub
                 sid = int(servicios_ids[i]) if i < len(servicios_ids) and servicios_ids[i] else None
+                _ht, _hp = honorario_prof.get(i, (None, None))
                 item = FacturaItem(
                     factura_id=factura.id, servicio_id=sid,
                     descripcion=desc, cantidad=cant,
-                    precio_unitario=precio, subtotal=sub
+                    precio_unitario=precio, subtotal=sub,
+                    es_honorario=(i in honorario_prof),
+                    honorario_tipo=_ht,
+                    honorario_profesional_id=_hp
                 )
                 db.session.add(item)
             iva_monto = round(subtotal * (factura.impuesto / 100), 2)
             factura.subtotal = subtotal
             factura.total = round(subtotal - factura.descuento + iva_monto, 2)
+            db.session.commit()
+            _sincronizar_honorarios_factura(factura)
             db.session.commit()
             flash('Factura actualizada correctamente.', 'success')
             return redirect(url_for('detalle_factura', id=factura.id))
@@ -6979,10 +7548,11 @@ def editar_factura(id):
             flash(f'Error al actualizar: {e}', 'danger')
     pacientes = Paciente.query.order_by(Paciente.apellido).all()
     medicos = Medico.query.order_by(Medico.apellido).all()
+    enfermeras = Enfermera.query.order_by(Enfermera.apellido).all()
     servicios = ServicioClinico.query.order_by(ServicioClinico.nombre).all()
     return render_template('facturacion/editar.html',
                            factura=factura, pacientes=pacientes,
-                           medicos=medicos, servicios=servicios)
+                           medicos=medicos, enfermeras=enfermeras, servicios=servicios)
 
 
 @app.route('/facturacion/<int:id>/anular', methods=['POST'])
@@ -6994,6 +7564,8 @@ def anular_factura(id):
         flash('La factura ya está anulada.', 'warning')
     else:
         factura.estado = 'anulada'
+        db.session.commit()
+        _sincronizar_honorarios_factura(factura)
         db.session.commit()
         _log_auditoria('Anulación de factura', 'facturacion',
                        f'Factura {factura.numero_factura} anulada. Motivo: {motivo or "no indicado"}')
@@ -8472,6 +9044,9 @@ def tarifas_servicios():
             precio_base=float(request.form.get('precio_base', 0)),
             precio_seguro=float(request.form.get('precio_seguro')) if request.form.get('precio_seguro') else None,
             precio_empresa=float(request.form.get('precio_empresa')) if request.form.get('precio_empresa') else None,
+            precio_base_bs=float(request.form.get('precio_base_bs')) if request.form.get('precio_base_bs') else None,
+            precio_seguro_bs=float(request.form.get('precio_seguro_bs')) if request.form.get('precio_seguro_bs') else None,
+            precio_empresa_bs=float(request.form.get('precio_empresa_bs')) if request.form.get('precio_empresa_bs') else None,
             unidad=request.form.get('unidad', 'procedimiento'),
             creado_por_id=current_user.id
         )
@@ -8494,6 +9069,9 @@ def editar_tarifa(id):
         tarifa.precio_base = float(request.form.get('precio_base', 0))
         tarifa.precio_seguro = float(request.form.get('precio_seguro')) if request.form.get('precio_seguro') else None
         tarifa.precio_empresa = float(request.form.get('precio_empresa')) if request.form.get('precio_empresa') else None
+        tarifa.precio_base_bs = float(request.form.get('precio_base_bs')) if request.form.get('precio_base_bs') else None
+        tarifa.precio_seguro_bs = float(request.form.get('precio_seguro_bs')) if request.form.get('precio_seguro_bs') else None
+        tarifa.precio_empresa_bs = float(request.form.get('precio_empresa_bs')) if request.form.get('precio_empresa_bs') else None
         tarifa.unidad = request.form.get('unidad', 'procedimiento')
         db.session.commit()
         flash('Tarifa actualizada.', 'success')
@@ -8520,7 +9098,10 @@ def api_tarifas():
     return jsonify([{
         'id': t.id, 'nombre': t.nombre, 'unidad': t.unidad,
         'precio_base': t.precio_base, 'precio_seguro': t.precio_seguro,
-        'precio_empresa': t.precio_empresa
+        'precio_empresa': t.precio_empresa,
+        'precio_base_bs': t.precio_base_bs,
+        'precio_seguro_bs': t.precio_seguro_bs,
+        'precio_empresa_bs': t.precio_empresa_bs,
     } for t in tarifas])
 
 # ==================== MÓDULO PRESUPUESTOS ====================
@@ -8674,6 +9255,52 @@ def convertir_presupuesto_factura(id):
 with app.app_context():
     try:
         db.create_all()
+        # Columna nueva en tabla existente (create_all no altera tablas)
+        from sqlalchemy import text as _sql_text
+        with db.engine.connect() as _conn:
+            _conn.execute(_sql_text(
+                "ALTER TABLE factura_item ADD COLUMN IF NOT EXISTS es_honorario BOOLEAN DEFAULT FALSE"))
+            # Tarifas: referencia en bolívares (los precios base ahora son USD)
+            _conn.execute(_sql_text(
+                "ALTER TABLE tarifa_servicio ADD COLUMN IF NOT EXISTS precio_base_bs DOUBLE PRECISION"))
+            _conn.execute(_sql_text(
+                "ALTER TABLE tarifa_servicio ADD COLUMN IF NOT EXISTS precio_seguro_bs DOUBLE PRECISION"))
+            _conn.execute(_sql_text(
+                "ALTER TABLE tarifa_servicio ADD COLUMN IF NOT EXISTS precio_empresa_bs DOUBLE PRECISION"))
+            # Consulta: tipo de consulta, tarifa aplicada y precio congelado (USD)
+            _conn.execute(_sql_text(
+                "ALTER TABLE consulta ADD COLUMN IF NOT EXISTS tipo_consulta VARCHAR(30)"))
+            _conn.execute(_sql_text(
+                "ALTER TABLE consulta ADD COLUMN IF NOT EXISTS tarifa_id INTEGER"))
+            _conn.execute(_sql_text(
+                "ALTER TABLE consulta ADD COLUMN IF NOT EXISTS precio_consulta DOUBLE PRECISION"))
+            # Médico: tarifa de consulta asignada por administración
+            _conn.execute(_sql_text(
+                "ALTER TABLE medico ADD COLUMN IF NOT EXISTS tarifa_consulta_id INTEGER"))
+            # Usuario: vínculo con ficha de médico (rol 'medico')
+            _conn.execute(_sql_text(
+                "ALTER TABLE usuario ADD COLUMN IF NOT EXISTS medico_id INTEGER"))
+            # Usuario: vínculo con ficha de enfermera (rol 'enfermera')
+            _conn.execute(_sql_text(
+                "ALTER TABLE usuario ADD COLUMN IF NOT EXISTS enfermera_id INTEGER"))
+            # Ítem de factura: profesional que recibe el honorario
+            _conn.execute(_sql_text(
+                "ALTER TABLE factura_item ADD COLUMN IF NOT EXISTS honorario_tipo VARCHAR(10)"))
+            _conn.execute(_sql_text(
+                "ALTER TABLE factura_item ADD COLUMN IF NOT EXISTS honorario_profesional_id INTEGER"))
+            # Honorario asignado: soporta médico o enfermera
+            _conn.execute(_sql_text(
+                "ALTER TABLE honorarios_asignados ADD COLUMN IF NOT EXISTS profesional_tipo VARCHAR(10) DEFAULT 'medico'"))
+            _conn.execute(_sql_text(
+                "ALTER TABLE honorarios_asignados ADD COLUMN IF NOT EXISTS enfermera_id INTEGER"))
+            _conn.execute(_sql_text(
+                "ALTER TABLE honorarios_asignados ALTER COLUMN medico_id DROP NOT NULL"))
+            # Pago de honorario: soporta médico o enfermera
+            _conn.execute(_sql_text(
+                "ALTER TABLE pago_honorario ADD COLUMN IF NOT EXISTS enfermera_id INTEGER"))
+            _conn.execute(_sql_text(
+                "ALTER TABLE pago_honorario ALTER COLUMN medico_id DROP NOT NULL"))
+            _conn.commit()
     except Exception as _e:
         print(f"Advertencia al crear/verificar tablas: {_e}")
 
