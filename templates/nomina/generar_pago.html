@@ -31,7 +31,7 @@
                             <p><strong>Paciente:</strong> {{ factura.paciente.nombre }} {{ factura.paciente.apellido }}</p>
                         </div>
                         <div class="col-md-6">
-                            <p><strong>Médico:</strong> {{ medico.nombre }} {{ medico.apellido }}</p>
+                            <p><strong>{{ 'Enfermera' if profesional_tipo == 'enfermera' else 'Médico' }}:</strong> {{ profesional.nombre }}</p>
                             <p><strong>Total Factura:</strong> <span class="text-primary fw-bold">${{ factura.total|round(2) }}</span></p>
                             <p><strong>Estado:</strong> 
                                 <span class="badge bg-{{ 'success' if factura.estado == 'pagada' else 'warning' }}">
@@ -42,7 +42,7 @@
                     </div>
 
                     <hr>
-                    <h6 class="mb-2"><i class="fas fa-user-md me-1"></i>Honorarios pendientes del médico ({{ medico.nombre }} {{ medico.apellido }})</h6>
+                    <h6 class="mb-2"><i class="fas fa-user-md me-1"></i>Honorarios pendientes ({{ profesional.nombre }})</h6>
                     <table class="table table-sm table-bordered mb-0">
                         <thead class="table-light">
                             <tr>
@@ -88,6 +88,7 @@
                 </div>
                 <div class="card-body">
                     <form method="POST">
+                        <input type="hidden" name="profesional" value="{{ 'E' if profesional_tipo == 'enfermera' else 'M' }}:{{ profesional_id }}">
                         <div class="mb-3">
                             <label for="monto_pago" class="form-label">Monto a Pagar ($) *</label>
                             <div class="input-group">
@@ -141,9 +142,9 @@
                 <div class="card-body">
                     <p>Este pago se registrará en el sistema como:</p>
                     <ul>
-                        <li>Pago de honorario médico</li>
+                        <li>Pago de honorario profesional</li>
                         <li>Vinculado a la factura #{{ factura.numero_factura }}</li>
-                        <li>Asignado al médico {{ medico.nombre }} {{ medico.apellido }}</li>
+                        <li>Asignado a {{ profesional.nombre }}</li>
                     </ul>
                     <hr>
                     <p class="mb-0">

@@ -86,7 +86,7 @@
                     <th style="width:80px;" class="text-center">Cant.</th>
                     <th style="width:120px;" class="text-end">P. Unit.</th>
                     <th style="width:120px;" class="text-end">Subtotal</th>
-                    <th style="width:55px;" class="text-center" title="Marcar como honorario médico">MD</th>
+                    <th style="width:170px;" class="text-center" title="Profesional que recibe el honorario">Honorario</th>
                     <th style="width:50px;"></th>
                   </tr>
                 </thead>
@@ -118,7 +118,11 @@
                       <span class="subtotal-fila fw-semibold">{{ '%.2f'|format((prefill.precio or 0)) }}</span>
                     </td>
                     <td class="text-center">
-                      <input type="checkbox" class="form-check-input chk-honorario" title="Honorario médico">
+                      <select class="form-select form-select-sm sel-honorario" title="Profesional que recibe el honorario">
+                        <option value="">—</option>
+                        {% for m in medicos %}<option value="M:{{ m.id }}">Dr(a). {{ m.nombre }} {{ m.apellido }}</option>{% endfor %}
+                        {% for e in enfermeras %}<option value="E:{{ e.id }}">Enf. {{ e.nombre }} {{ e.apellido }}</option>{% endfor %}
+                      </select>
                     </td>
                     <td class="text-center">
                       <button type="button" class="btn btn-sm btn-outline-danger" onclick="eliminarFila(this)" disabled>
@@ -153,7 +157,11 @@
                       <span class="subtotal-fila fw-semibold">{{ '%.2f'|format(prefill.honorario.precio) }}</span>
                     </td>
                     <td class="text-center">
-                      <input type="checkbox" class="form-check-input chk-honorario" title="Honorario médico" checked>
+                      <select class="form-select form-select-sm sel-honorario" title="Profesional que recibe el honorario">
+                        <option value="">—</option>
+                        {% for m in medicos %}<option value="M:{{ m.id }}"{% if m.id == medico_pre %} selected{% endif %}>Dr(a). {{ m.nombre }} {{ m.apellido }}</option>{% endfor %}
+                        {% for e in enfermeras %}<option value="E:{{ e.id }}">Enf. {{ e.nombre }} {{ e.apellido }}</option>{% endfor %}
+                      </select>
                     </td>
                     <td class="text-center">
                       <button type="button" class="btn btn-sm btn-outline-danger" onclick="eliminarFila(this)">
@@ -263,8 +271,8 @@ function agregarFila() {
   });
   nueva.querySelector('.select-servicio').value = '';
   nueva.querySelector('.subtotal-fila').textContent = '0.00';
-  const chk = nueva.querySelector('.chk-honorario');
-  if (chk) chk.checked = false;
+  const selh = nueva.querySelector('.sel-honorario');
+  if (selh) selh.value = '';
   nueva.querySelector('button').disabled = false;
   nueva.querySelectorAll('input').forEach(inp => {
     inp.required = false;
@@ -321,14 +329,16 @@ function actualizarTotales() {
 // Calcular totales iniciales (prefill)
 actualizarTotales();
 
-// Enviar los índices de las filas marcadas como honorario médico
+// Enviar el profesional de honorario por fila ('idx|tipo|id')
 document.querySelector('form').addEventListener('submit', function() {
-  this.querySelectorAll('input[name="honorario_idx"]').forEach(e => e.remove());
+  this.querySelectorAll('input[name="honorario_prof"]').forEach(e => e.remove());
   document.querySelectorAll('#filasItems .fila-item').forEach((fila, i) => {
-    const chk = fila.querySelector('.chk-honorario');
-    if (chk && chk.checked) {
+    const sel = fila.querySelector('.sel-honorario');
+    if (sel && sel.value) {
+      const [t, id] = sel.value.split(':');
       const h = document.createElement('input');
-      h.type = 'hidden'; h.name = 'honorario_idx[]'; h.value = i;
+      h.type = 'hidden'; h.name = 'honorario_prof[]';
+      h.value = i + '|' + (t === 'M' ? 'medico' : 'enfermera') + '|' + id;
       this.appendChild(h);
     }
   });

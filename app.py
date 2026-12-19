@@ -1012,7 +1012,7 @@ def nueva_cirugia():
         cirugia = Cirugia(
             paciente_id=int(request.form['paciente_id']),
             medico_id=int(request.form['medico_id']),
-            enfermera_id=int(request.form['enfermera_id']),
+            enfermera_id=(_enfermera_fijada().id if _enfermera_fijada() else int(request.form['enfermera_id'])),
             fecha_cirugia=datetime.strptime(request.form['fecha_cirugia'], '%Y-%m-%dT%H:%M') if request.form.get('fecha_cirugia') else datetime.utcnow(),
             tipo_cirugia=request.form['tipo_cirugia'],
             duracion_horas=float(request.form['duracion_horas']),
@@ -1034,7 +1034,8 @@ def editar_cirugia(id):
     if request.method == 'POST':
         cirugia.paciente_id = int(request.form['paciente_id'])
         cirugia.medico_id = int(request.form['medico_id'])
-        cirugia.enfermera_id = int(request.form['enfermera_id'])
+        _enf = _enfermera_fijada()
+        cirugia.enfermera_id = _enf.id if _enf else int(request.form['enfermera_id'])
         cirugia.fecha_cirugia = datetime.strptime(request.form['fecha_cirugia'], '%Y-%m-%dT%H:%M') if request.form.get('fecha_cirugia') else cirugia.fecha_cirugia
         cirugia.tipo_cirugia = request.form['tipo_cirugia']
         cirugia.duracion_horas = float(request.form['duracion_horas'])
@@ -1446,7 +1447,8 @@ def _parsear_profesional_honorario(raw):
         return None
     t, _, pid = str(raw).partition(':')
     t = t.strip().upper()
-    tipo = 'enfermera' if t == 'E' else 'medico' if t == 'M' else None
+    tipo = ('enfermera' if t in ('E', 'ENFERMERA', 'ENF')
+            else 'medico' if t in ('M', 'MEDICO', 'DR') else None)
     try:
         pid = int(pid)
     except (TypeError, ValueError):
@@ -1469,6 +1471,15 @@ def _lista_profesionales():
 
 def _profesional_de(tipo, pid):
     return Medico.query.get(pid) if tipo == 'medico' else Enfermera.query.get(pid)
+
+
+def _enfermera_fijada():
+    """Si el usuario actual es enfermera vinculada a su ficha, la devuelve."""
+    if getattr(current_user, 'rol', None) == 'enfermera':
+        enf = getattr(current_user, 'enfermera_asignada', None)
+        if enf:
+            return enf
+    return None
 
 
 def _honorario_para_texto(medico_id, texto, base_amount):
@@ -2358,13 +2369,16 @@ def nuevo_usuario():
             password_hash=generate_password_hash(password),
             rol=rol,
             nombre_completo=nombre_completo,
-            medico_id=int(request.form['medico_id']) if rol == 'medico' and request.form.get('medico_id') else None
+            medico_id=int(request.form['medico_id']) if rol == 'medico' and request.form.get('medico_id') else None,
+            enfermera_id=int(request.form['enfermera_id']) if rol == 'enfermera' and request.form.get('enfermera_id') else None
         )
         db.session.add(user)
         db.session.commit()
         flash('Usuario creado exitosamente.', 'success')
         return redirect(url_for('usuarios'))
-    return render_template('usuarios_nuevo.html', medicos=Medico.query.order_by(Medico.apellido).all())
+    return render_template('usuarios_nuevo.html',
+                           medicos=Medico.query.order_by(Medico.apellido).all(),
+                           enfermeras=Enfermera.query.order_by(Enfermera.apellido).all())
 
 # Ruta para editar usuario (solo admin)
 @app.route('/usuarios/<int:id>/editar', methods=['GET', 'POST'])
@@ -2392,6 +2406,8 @@ def editar_usuario(id):
         usuario.nombre_completo = nombre_completo
         usuario.medico_id = (int(request.form['medico_id'])
                              if rol == 'medico' and request.form.get('medico_id') else None)
+        usuario.enfermera_id = (int(request.form['enfermera_id'])
+                                if rol == 'enfermera' and request.form.get('enfermera_id') else None)
         if password:
             usuario.password_hash = generate_password_hash(password)
 
@@ -2399,7 +2415,8 @@ def editar_usuario(id):
         flash('Usuario actualizado exitosamente.', 'success')
         return redirect(url_for('usuarios'))
     return render_template('usuarios_editar.html', usuario=usuario,
-                           medicos=Medico.query.order_by(Medico.apellido).all())
+                           medicos=Medico.query.order_by(Medico.apellido).all(),
+                           enfermeras=Enfermera.query.order_by(Enfermera.apellido).all())
 
 # Ruta para eliminar usuario (solo admin)
 @app.route('/usuarios/<int:id>/eliminar', methods=['POST'])
@@ -4511,7 +4528,7 @@ def nuevo_tratamiento():
         tratamiento = Tratamiento(
             paciente_id=int(request.form['paciente_id']),
             medico_id=int(request.form['medico_id']),
-            enfermera_id=int(request.form['enfermera_id']),
+            enfermera_id=(_enfermera_fijada().id if _enfermera_fijada() else int(request.form['enfermera_id'])),
             fecha_inicio=fecha_inicio,
             medicamentos_suministrados=medicamentos_json,
             instrumentos_utilizados=insumos_json,  # Ahora almacena los insumos
@@ -5871,7 +5888,7 @@ def nueva_hospitalizacion():
         hospitalizacion = Hospitalizacion(
             paciente_id=int(request.form['paciente_id']),
             medico_id=int(request.form['medico_id']),
-            enfermera_id=int(request.form['enfermera_id']),
+            enfermera_id=(_enfermera_fijada().id if _enfermera_fijada() else int(request.form['enfermera_id'])),
             fecha_ingreso=datetime.strptime(request.form['fecha_ingreso'], '%Y-%m-%dT%H:%M') if request.form.get('fecha_ingreso') else datetime.utcnow(),
             dias_hospitalizado=int(request.form['dias_hospitalizado']),
             observaciones=request.form['observaciones'],
@@ -5914,7 +5931,8 @@ def editar_hospitalizacion(id):
     if request.method == 'POST':
         hospitalizacion.paciente_id = int(request.form['paciente_id'])
         hospitalizacion.medico_id = int(request.form['medico_id'])
-        hospitalizacion.enfermera_id = int(request.form['enfermera_id'])
+        _enf = _enfermera_fijada()
+        hospitalizacion.enfermera_id = _enf.id if _enf else int(request.form['enfermera_id'])
         hospitalizacion.dias_hospitalizado = int(request.form['dias_hospitalizado'])
         # Procesar evoluciones dinámicas
         from datetime import datetime
@@ -8359,7 +8377,7 @@ def enfermeria_tratamientos():
     """Lista y crea administraciones de tratamientos"""
     if request.method == 'POST':
         try:
-            enfermera = Enfermera.query.first()
+            enfermera = _enfermera_fijada() or Enfermera.query.first()
             if not enfermera:
                 flash('No hay enfermeras registradas', 'warning')
                 return redirect(url_for('enfermeria_tratamientos'))
@@ -9290,11 +9308,11 @@ with app.app_context():
                 "ALTER TABLE factura_item ADD COLUMN IF NOT EXISTS honorario_profesional_id INTEGER"))
             # Honorario asignado: soporta médico o enfermera
             _conn.execute(_sql_text(
-                "ALTER TABLE honorarios_asignados ADD COLUMN IF NOT EXISTS profesional_tipo VARCHAR(10) DEFAULT 'medico'"))
+                "ALTER TABLE honorario_asignado ADD COLUMN IF NOT EXISTS profesional_tipo VARCHAR(10) DEFAULT 'medico'"))
             _conn.execute(_sql_text(
-                "ALTER TABLE honorarios_asignados ADD COLUMN IF NOT EXISTS enfermera_id INTEGER"))
+                "ALTER TABLE honorario_asignado ADD COLUMN IF NOT EXISTS enfermera_id INTEGER"))
             _conn.execute(_sql_text(
-                "ALTER TABLE honorarios_asignados ALTER COLUMN medico_id DROP NOT NULL"))
+                "ALTER TABLE honorario_asignado ALTER COLUMN medico_id DROP NOT NULL"))
             # Pago de honorario: soporta médico o enfermera
             _conn.execute(_sql_text(
                 "ALTER TABLE pago_honorario ADD COLUMN IF NOT EXISTS enfermera_id INTEGER"))

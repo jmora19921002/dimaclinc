@@ -1,12 +1,12 @@
 {% extends "base.html" %}
 
-{% block title %}Reporte de Honorarios Médicos - Nómina{% endblock %}
+{% block title %}Reporte de Honorarios - Nómina{% endblock %}
 
 {% block content %}
 <div class="container-fluid">
     <div class="d-flex justify-content-between flex-wrap flex-md-nowrap align-items-center pt-3 pb-2 mb-3 border-bottom">
         <h1 class="h2">
-            <i class="fas fa-user-md me-2"></i>Honorarios Médicos — Asignados vs Pagados
+            <i class="fas fa-user-md me-2"></i>Honorarios Profesionales — Asignados vs Pagados
         </h1>
         <div class="btn-toolbar mb-2 mb-md-0">
             <a href="{{ url_for('pagos_honorarios') }}" class="btn btn-outline-secondary">
@@ -22,12 +22,13 @@
         <div class="card-body">
             <form method="GET" class="row g-2 align-items-end">
                 <div class="col-md-4">
-                    <label class="form-label">Médico</label>
-                    <select name="medico_id" class="form-select">
+                    <label class="form-label">Profesional</label>
+                    <select name="profesional" class="form-select">
                         <option value="">Todos</option>
-                        {% for m in medicos %}
-                        <option value="{{ m.id }}" {% if medico_filtro == m.id %}selected{% endif %}>
-                            {{ m.nombre }} {{ m.apellido }}
+                        {% for p in profesionales %}
+                        <option value="{{ 'E' if p.tipo == 'enfermera' else 'M' }}:{{ p.id }}"
+                                {% if profesional_filtro and profesional_filtro[1] == p.id and (('enfermera' if p.tipo == 'enfermera' else 'medico') == profesional_filtro[0]) %}selected{% endif %}>
+                            {{ 'Enf.' if p.tipo == 'enfermera' else 'Dr(a).' }} {{ p.nombre }}{% if p.detalle %} - {{ p.detalle }}{% endif %}
                         </option>
                         {% endfor %}
                     </select>
@@ -51,14 +52,14 @@
 
     <div class="card mb-4">
         <div class="card-header">
-            <h5 class="card-title mb-0"><i class="fas fa-chart-pie me-2"></i>Resumen por Médico</h5>
+            <h5 class="card-title mb-0"><i class="fas fa-chart-pie me-2"></i>Resumen por Profesional</h5>
         </div>
         <div class="card-body p-0">
             <div class="table-responsive">
                 <table class="table table-striped mb-0">
                     <thead class="table-dark">
                         <tr>
-                            <th>Médico</th>
+                            <th>Profesional</th>
                             <th class="text-center">Conceptos</th>
                             <th class="text-end">Asignado</th>
                             <th class="text-end">Pagado</th>
@@ -68,7 +69,7 @@
                     <tbody>
                         {% for r in resumen %}
                         <tr>
-                            <td><strong>Dr(a). {{ r.medico.nombre }} {{ r.medico.apellido }}</strong></td>
+                            <td><strong>{{ 'Enf.' if r.tipo == 'enfermera' else 'Dr(a).' }} {{ r.profesional.nombre }} {{ r.profesional.apellido }}</strong></td>
                             <td class="text-center">{{ r.cantidad }}</td>
                             <td class="text-end">${{ r.asignado|round(2) }}</td>
                             <td class="text-end text-success"><strong>${{ r.pagado|round(2) }}</strong></td>
@@ -109,7 +110,7 @@
                     <thead class="table-dark">
                         <tr>
                             <th>Fecha</th>
-                            <th>Médico</th>
+                            <th>Profesional</th>
                             <th>Factura</th>
                             <th>Paciente</th>
                             <th>Concepto</th>
@@ -124,7 +125,7 @@
                         {% for a in asignados %}
                         <tr>
                             <td>{{ a.fecha_registro.strftime('%d/%m/%Y') }}</td>
-                            <td>Dr(a). {{ a.medico.nombre }} {{ a.medico.apellido }}</td>
+                            <td>{{ 'Enf.' if (a.profesional_tipo or 'medico') == 'enfermera' else 'Dr(a).' }} {{ a.profesional.nombre }} {{ a.profesional.apellido }}</td>
                             <td>
                                 <strong>{{ a.factura.numero_factura }}</strong><br>
                                 <small class="text-muted">#{{ a.factura.id }}</small>

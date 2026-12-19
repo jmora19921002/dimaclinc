@@ -23,21 +23,31 @@
             <div class="card">
                 <div class="card-header">
                     <h5 class="card-title mb-0">
-                        <i class="fas fa-search me-2"></i>Buscar Médico
+                        <i class="fas fa-search me-2"></i>Buscar Profesional
                     </h5>
                 </div>
                 <div class="card-body">
                     <form method="POST" action="{{ url_for('buscar_facturas_medico') }}">
                         <div class="mb-3">
-                            <label for="medico_id" class="form-label">Seleccione el Médico *</label>
-                            <select class="form-select" id="medico_id" name="medico_id" required>
-                                <option value="">Seleccione un médico...</option>
-                                {% for medico in medicos %}
-                                <option value="{{ medico.id }}">
-                                    {{ medico.nombre }} {{ medico.apellido }} - {{ medico.especialidad }}
+                            <label for="profesional" class="form-label">Seleccione el Profesional *</label>
+                            <select class="form-select" id="profesional" name="profesional" required>
+                                <option value="">Seleccione médico o enfermera...</option>
+                                <optgroup label="Médicos">
+                                {% for p in profesionales if p.tipo == 'medico' %}
+                                <option value="M:{{ p.id }}">
+                                    {{ p.nombre }}{% if p.detalle %} - {{ p.detalle }}{% endif %}
                                 </option>
                                 {% endfor %}
+                                </optgroup>
+                                <optgroup label="Enfermeras">
+                                {% for p in profesionales if p.tipo == 'enfermera' %}
+                                <option value="E:{{ p.id }}">
+                                    {{ p.nombre }}{% if p.detalle %} - {{ p.detalle }}{% endif %}
+                                </option>
+                                {% endfor %}
+                                </optgroup>
                             </select>
+                            <div class="form-text">Los honorarios se asignan por ítem de factura a un médico o enfermera.</div>
                         </div>
                         <div class="d-grid">
                             <button type="submit" class="btn btn-primary">

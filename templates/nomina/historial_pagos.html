@@ -25,12 +25,13 @@
         <div class="card-body">
             <form method="GET" class="row g-3">
                 <div class="col-md-3">
-                    <label for="medico_id" class="form-label">Médico</label>
-                    <select class="form-select" id="medico_id" name="medico_id">
-                        <option value="">Todos los médicos</option>
-                        {% for medico in medicos %}
-                        <option value="{{ medico.id }}" {% if medico_filtro == medico.id %}selected{% endif %}>
-                            {{ medico.nombre }} {{ medico.apellido }}
+                    <label for="profesional" class="form-label">Profesional</label>
+                    <select class="form-select" id="profesional" name="profesional">
+                        <option value="">Todos</option>
+                        {% for p in profesionales %}
+                        <option value="{{ 'E' if p.tipo == 'enfermera' else 'M' }}:{{ p.id }}"
+                                {% if profesional_filtro and profesional_filtro == ('enfermera' if p.tipo == 'enfermera' else 'medico', p.id) %}selected{% endif %}>
+                            {{ 'Enf.' if p.tipo == 'enfermera' else 'Dr(a).' }} {{ p.nombre }}
                         </option>
                         {% endfor %}
                     </select>
@@ -83,7 +84,7 @@
                         {% for pago in pagos %}
                         <tr>
                             <td>{{ pago.fecha_pago.strftime('%d/%m/%Y %H:%M') }}</td>
-                            <td>{{ pago.medico.nombre }} {{ pago.medico.apellido }}</td>
+                            <td>{{ 'Enf. ' if pago.enfermera_id else 'Dr(a). ' }}{{ pago.profesional.nombre }} {{ pago.profesional.apellido }}</td>
                             <td><strong>{{ pago.factura.numero_factura }}</strong></td>
                             <td>{{ pago.factura.paciente.nombre }} {{ pago.factura.paciente.apellido }}</td>
                             <td class="text-end"><strong>${{ pago.monto_pago|round(2) }}</strong></td>

@@ -60,6 +60,18 @@
                             </select>
                             <small class="text-muted">Vincula este usuario con la ficha del médico: al registrar consultas saldrá su nombre y su tarifa asignada automáticamente.</small>
                         </div>
+                        <div class="mb-3" id="bloqueEnfermera" style="display:none;">
+                            <label for="enfermera_id" class="form-label">Enfermera asignada *</label>
+                            <select class="form-select" id="enfermera_id" name="enfermera_id">
+                                <option value="">— Seleccione la enfermera —</option>
+                                {% for e in enfermeras %}
+                                <option value="{{ e.id }}" {% if usuario.enfermera_id == e.id %}selected{% endif %}>
+                                    {{ e.nombre }} {{ e.apellido }}{% if e.especialidad %} — {{ e.especialidad }}{% endif %}
+                                </option>
+                                {% endfor %}
+                            </select>
+                            <small class="text-muted">Vincula este usuario con la ficha de la enfermera: al registrar tratamientos, hospitalizaciones o cirugías se usará su ID automáticamente.</small>
+                        </div>
                         <div class="d-flex justify-content-between">
                             <a href="{{ url_for('usuarios') }}" class="btn btn-outline-secondary"><i class="fas fa-arrow-left me-1"></i> Volver</a>
                             <button type="submit" class="btn btn-primary"><i class="fas fa-save me-1"></i> Guardar Cambios</button>
@@ -72,9 +84,13 @@
 </div>
 <script>
 function toggleMedico() {
-    const esMed = document.getElementById('rol').value === 'medico';
+    const rol = document.getElementById('rol').value;
+    const esMed = rol === 'medico';
+    const esEnf = rol === 'enfermera';
     document.getElementById('bloqueMedico').style.display = esMed ? 'block' : 'none';
     document.getElementById('medico_id').required = esMed;
+    document.getElementById('bloqueEnfermera').style.display = esEnf ? 'block' : 'none';
+    document.getElementById('enfermera_id').required = esEnf;
 }
 document.getElementById('rol').addEventListener('change', toggleMedico);
 toggleMedico();

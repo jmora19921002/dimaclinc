@@ -1181,7 +1181,13 @@ def api_pizarra_suministrar(tratamiento_id):
             paciente_id=tratamiento.paciente_id, estado='activa').first()
 
     enfermera_id = data.get('enfermera_id')
-    enfermera = Enfermera.query.get(int(enfermera_id)) if enfermera_id else Enfermera.query.first()
+    enfermera = None
+    if getattr(current_user, 'rol', None) == 'enfermera' and getattr(current_user, 'enfermera_asignada', None):
+        enfermera = current_user.enfermera_asignada
+    elif enfermera_id:
+        enfermera = Enfermera.query.get(int(enfermera_id))
+    if enfermera is None:
+        enfermera = Enfermera.query.first()
     if not enfermera:
         return api_resp(False, error='No hay personal de enfermería registrado en el sistema. '
                                      'Registre al menos una enfermera para suministrar tratamientos.')
@@ -1227,7 +1233,11 @@ def api_pizarra_balance(hospitalizacion_id):
         prueba = claves_numericas(data, ['cantidad_ml'])
         if 'cantidad_ml' not in prueba or prueba['cantidad_ml'] <= 0:
             return api_resp(False, error='Cantidad (mL) inválida.')
-        enfermera = Enfermera.query.first()
+        enfermera = None
+        if getattr(current_user, 'rol', None) == 'enfermera' and getattr(current_user, 'enfermera_asignada', None):
+            enfermera = current_user.enfermera_asignada
+        if enfermera is None:
+            enfermera = Enfermera.query.first()
         try:
             registro = BalanceHidrico(
                 hospitalizacion_id=hospitalizacion.id,

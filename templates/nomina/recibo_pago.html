@@ -57,10 +57,10 @@
 
             <div class="row mb-4">
                 <div class="col-6">
-                    <p><strong>Médico:</strong></p>
-                    <p>{{ pago.medico.nombre }} {{ pago.medico.apellido }}</p>
-                    <p>Especialidad: {{ pago.medico.especialidad }}</p>
-                    <p>Cédula: {{ pago.medico.cedula }}</p>
+                    <p><strong>{{ 'Enfermera' if pago.enfermera_id else 'Médico' }}:</strong></p>
+                    <p>{{ pago.profesional.nombre }} {{ pago.profesional.apellido }}</p>
+                    <p>Especialidad: {{ pago.profesional.especialidad or '—' }}</p>
+                    <p>Documento: {{ pago.profesional.dni or pago.profesional.rif or '—' }}</p>
                 </div>
                 <div class="col-6">
                     <p><strong>Factura:</strong></p>

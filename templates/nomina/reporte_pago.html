@@ -27,9 +27,9 @@
         <div class="card-body">
             <div class="row">
                 <div class="col-md-6">
-                    <p><strong>Médico:</strong> {{ medico.nombre }} {{ medico.apellido }}</p>
-                    <p><strong>Especialidad:</strong> {{ medico.especialidad }}</p>
-                    <p><strong>Cédula:</strong> {{ medico.cedula }}</p>
+                    <p><strong>{{ 'Enfermera' if profesional_tipo == 'enfermera' else 'Médico' }}:</strong> {{ profesional.nombre }} {{ profesional.apellido }}</p>
+                    <p><strong>Especialidad:</strong> {{ profesional.especialidad or '—' }}</p>
+                    <p><strong>Documento:</strong> {{ profesional.dni or profesional.rif or '—' }}</p>
                 </div>
                 <div class="col-md-6">
                     <p><strong>Fecha de Pago:</strong> {{ pagos[0].fecha_pago.strftime('%d/%m/%Y %H:%M') }}</p>
