@@ -9275,49 +9275,67 @@ with app.app_context():
         db.create_all()
         # Columna nueva en tabla existente (create_all no altera tablas)
         from sqlalchemy import text as _sql_text
+        _es_sqlite = db.engine.dialect.name == 'sqlite'
+
+        def _columnas(tabla):
+            with db.engine.connect() as c:
+                if _es_sqlite:
+                    return {r[1] for r in c.execute(
+                        _sql_text(f'PRAGMA table_info({tabla})'))}
+                return {r[0] for r in c.execute(_sql_text(
+                    "SELECT column_name FROM information_schema.columns WHERE table_name = :t"),
+                    {'t': tabla})}
+
+        _cols_cache = {}
+        def _tiene_columna(tabla, columna):
+            if tabla not in _cols_cache:
+                try:
+                    _cols_cache[tabla] = _columnas(tabla)
+                except Exception:
+                    _cols_cache[tabla] = set()
+            return columna in _cols_cache[tabla]
+
+        def _add_columna(tabla, columna, ddl):
+            """Agrega columna si no existe. ddl = 'TYPE ...' (sin nombre)."""
+            if _tiene_columna(tabla, columna):
+                return
+            if _es_sqlite:
+                sql = f'ALTER TABLE {tabla} ADD COLUMN {columna} {ddl}'
+            else:
+                sql = f'ALTER TABLE {tabla} ADD COLUMN IF NOT EXISTS {columna} {ddl}'
+            with db.engine.connect() as _c:
+                _c.execute(_sql_text(sql))
+                _c.commit()
+
         with db.engine.connect() as _conn:
-            _conn.execute(_sql_text(
-                "ALTER TABLE factura_item ADD COLUMN IF NOT EXISTS es_honorario BOOLEAN DEFAULT FALSE"))
+            _add_columna('factura_item', 'es_honorario', 'BOOLEAN DEFAULT FALSE')
             # Tarifas: referencia en bolívares (los precios base ahora son USD)
-            _conn.execute(_sql_text(
-                "ALTER TABLE tarifa_servicio ADD COLUMN IF NOT EXISTS precio_base_bs DOUBLE PRECISION"))
-            _conn.execute(_sql_text(
-                "ALTER TABLE tarifa_servicio ADD COLUMN IF NOT EXISTS precio_seguro_bs DOUBLE PRECISION"))
-            _conn.execute(_sql_text(
-                "ALTER TABLE tarifa_servicio ADD COLUMN IF NOT EXISTS precio_empresa_bs DOUBLE PRECISION"))
+            _add_columna('tarifa_servicio', 'precio_base_bs', 'DOUBLE PRECISION')
+            _add_columna('tarifa_servicio', 'precio_seguro_bs', 'DOUBLE PRECISION')
+            _add_columna('tarifa_servicio', 'precio_empresa_bs', 'DOUBLE PRECISION')
             # Consulta: tipo de consulta, tarifa aplicada y precio congelado (USD)
-            _conn.execute(_sql_text(
-                "ALTER TABLE consulta ADD COLUMN IF NOT EXISTS tipo_consulta VARCHAR(30)"))
-            _conn.execute(_sql_text(
-                "ALTER TABLE consulta ADD COLUMN IF NOT EXISTS tarifa_id INTEGER"))
-            _conn.execute(_sql_text(
-                "ALTER TABLE consulta ADD COLUMN IF NOT EXISTS precio_consulta DOUBLE PRECISION"))
+            _add_columna('consulta', 'tipo_consulta', 'VARCHAR(30)')
+            _add_columna('consulta', 'tarifa_id', 'INTEGER')
+            _add_columna('consulta', 'precio_consulta', 'DOUBLE PRECISION')
             # Médico: tarifa de consulta asignada por administración
-            _conn.execute(_sql_text(
-                "ALTER TABLE medico ADD COLUMN IF NOT EXISTS tarifa_consulta_id INTEGER"))
+            _add_columna('medico', 'tarifa_consulta_id', 'INTEGER')
             # Usuario: vínculo con ficha de médico (rol 'medico')
-            _conn.execute(_sql_text(
-                "ALTER TABLE usuario ADD COLUMN IF NOT EXISTS medico_id INTEGER"))
+            _add_columna('usuario', 'medico_id', 'INTEGER')
             # Usuario: vínculo con ficha de enfermera (rol 'enfermera')
-            _conn.execute(_sql_text(
-                "ALTER TABLE usuario ADD COLUMN IF NOT EXISTS enfermera_id INTEGER"))
+            _add_columna('usuario', 'enfermera_id', 'INTEGER')
             # Ítem de factura: profesional que recibe el honorario
-            _conn.execute(_sql_text(
-                "ALTER TABLE factura_item ADD COLUMN IF NOT EXISTS honorario_tipo VARCHAR(10)"))
-            _conn.execute(_sql_text(
-                "ALTER TABLE factura_item ADD COLUMN IF NOT EXISTS honorario_profesional_id INTEGER"))
+            _add_columna('factura_item', 'honorario_tipo', 'VARCHAR(10)')
+            _add_columna('factura_item', 'honorario_profesional_id', 'INTEGER')
             # Honorario asignado: soporta médico o enfermera
-            _conn.execute(_sql_text(
-                "ALTER TABLE honorario_asignado ADD COLUMN IF NOT EXISTS profesional_tipo VARCHAR(10) DEFAULT 'medico'"))
-            _conn.execute(_sql_text(
-                "ALTER TABLE honorario_asignado ADD COLUMN IF NOT EXISTS enfermera_id INTEGER"))
-            _conn.execute(_sql_text(
-                "ALTER TABLE honorario_asignado ALTER COLUMN medico_id DROP NOT NULL"))
-            # Pago de honorario: soporta médico o enfermera
-            _conn.execute(_sql_text(
-                "ALTER TABLE pago_honorario ADD COLUMN IF NOT EXISTS enfermera_id INTEGER"))
-            _conn.execute(_sql_text(
-                "ALTER TABLE pago_honorario ALTER COLUMN medico_id DROP NOT NULL"))
+            _add_columna('honorario_asignado', 'profesional_tipo', "VARCHAR(10) DEFAULT 'medico'")
+            _add_columna('honorario_asignado', 'enfermera_id', 'INTEGER')
+            _add_columna('pago_honorario', 'enfermera_id', 'INTEGER')
+            if not _es_sqlite:
+                # SQLite no permite ALTER COLUMN; en bases nuevas la columna ya nace nullable
+                _conn.execute(_sql_text(
+                    "ALTER TABLE honorario_asignado ALTER COLUMN medico_id DROP NOT NULL"))
+                _conn.execute(_sql_text(
+                    "ALTER TABLE pago_honorario ALTER COLUMN medico_id DROP NOT NULL"))
             _conn.commit()
     except Exception as _e:
         print(f"Advertencia al crear/verificar tablas: {_e}")
