@@ -1,0 +1,114 @@
+{% extends 'base.html' %}
+{% block title %}Reporte de Consumo — Convenios{% endblock %}
+
+{% block content %}
+<div class="container-fluid px-4 py-3">
+  <div class="d-flex justify-content-between align-items-center mb-4">
+    <div>
+      <h1 class="h3 fw-bold mb-0" style="color:#667eea;">
+        <i class="fas fa-chart-bar me-2"></i>Consumo por Empresa
+      </h1>
+      <p class="text-muted mb-0 small">Facturación consolidada de pacientes afiliados a la empresa</p>
+    </div>
+    <div class="d-flex gap-2">
+      {% if empresa %}
+      <a href="{{ url_for('estado_cuenta', empresa_afiliadora_id=empresa.id) }}" target="_blank" class="btn btn-outline-secondary">
+        <i class="fas fa-file-alt me-1"></i>Estado de cuenta
+      </a>
+      {% endif %}
+      <a href="{{ url_for('convenios') }}" class="btn btn-outline-primary">
+        <i class="fas fa-arrow-left me-2"></i>Convenios
+      </a>
+    </div>
+  </div>
+
+  <div class="card border-0 shadow-sm mb-3" style="border-radius:12px;">
+    <div class="card-body">
+      <form method="GET" class="row g-2 align-items-end">
+        <div class="col-md-4">
+          <label class="form-label small fw-semibold">Empresa afiliadora</label>
+          <select name="empresa_id" class="form-select form-select-sm" required>
+            <option value="">— Seleccione —</option>
+            {% for e in empresas %}
+            <option value="{{ e.id }}" {% if empresa and empresa.id == e.id %}selected{% endif %}>{{ e.nombre }}</option>
+            {% endfor %}
+          </select>
+        </div>
+        <div class="col-md-3">
+          <label class="form-label small fw-semibold">Desde</label>
+          <input type="date" name="desde" class="form-control form-control-sm" value="{{ desde }}">
+        </div>
+        <div class="col-md-3">
+          <label class="form-label small fw-semibold">Hasta</label>
+          <input type="date" name="hasta" class="form-control form-control-sm" value="{{ hasta }}">
+        </div>
+        <div class="col-md-2">
+          <button class="btn btn-primary btn-sm w-100"><i class="fas fa-search me-1"></i>Consultar</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  {% if empresa %}
+  <div class="row g-3 mb-3">
+    <div class="col-md-4">
+      <div class="card border-0 shadow-sm" style="border-left:4px solid #667eea; border-radius:12px;">
+        <div class="card-body">
+          <div class="text-muted small">Facturas</div>
+          <div class="fw-bold fs-4">{{ facturas|length }}</div>
+        </div>
+      </div>
+    </div>
+    <div class="col-md-4">
+      <div class="card border-0 shadow-sm" style="border-left:4px solid #28a745; border-radius:12px;">
+        <div class="card-body">
+          <div class="text-muted small">Total facturado</div>
+          <div class="fw-bold fs-4 text-success">${{ '{:,.2f}'.format(total) }}</div>
+        </div>
+      </div>
+    </div>
+    <div class="col-md-4">
+      <div class="card border-0 shadow-sm" style="border-left:4px solid #dc3545; border-radius:12px;">
+        <div class="card-body">
+          <div class="text-muted small">Por cobrar</div>
+          <div class="fw-bold fs-4 text-danger">${{ '{:,.2f}'.format(facturas|selectattr('saldo_pendiente')|map(attribute='saldo_pendiente')|sum) }}</div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="card border-0 shadow-sm" style="border-radius:12px;">
+    <div class="card-body p-0">
+      {% if facturas %}
+      <div class="table-responsive">
+        <table class="table table-hover align-middle mb-0">
+          <thead style="background:linear-gradient(135deg,#667eea,#764ba2); color:#fff;">
+            <tr>
+              <th class="px-3 py-2">Factura</th><th>Fecha</th><th>Paciente</th>
+              <th class="text-end">Total</th><th class="text-end">Pagado</th>
+              <th class="text-end">Saldo</th><th class="text-center">Estado</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for f in facturas %}
+            <tr>
+              <td class="px-3"><a href="{{ url_for('detalle_factura', id=f.id) }}" class="fw-semibold text-decoration-none" style="color:#667eea;">{{ f.numero_factura }}</a></td>
+              <td>{{ f.fecha_emision.strftime('%d/%m/%Y') }}</td>
+              <td>{{ f.paciente.apellido }}, {{ f.paciente.nombre }}</td>
+              <td class="text-end">{{ '{:,.2f}'.format(f.total_ajustado) }}</td>
+              <td class="text-end text-success">{{ '{:,.2f}'.format(f.monto_pagado) }}</td>
+              <td class="text-end fw-bold {% if f.saldo_pendiente > 0 %}text-danger{% endif %}">{{ '{:,.2f}'.format(f.saldo_pendiente) }}</td>
+              <td class="text-center"><span class="badge rounded-pill {{ 'bg-success' if f.estado=='pagada' else ('bg-warning text-dark' if f.estado=='parcial' else 'bg-primary') }}">{{ f.estado|capitalize }}</span></td>
+            </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+      {% else %}
+      <div class="text-center text-muted py-5">No hay facturas para esta empresa en el período.</div>
+      {% endif %}
+    </div>
+  </div>
+  {% endif %}
+</div>
+{% endblock %}

@@ -1,0 +1,183 @@
+{% extends 'base.html' %}
+{% block title %}Anticipos / Abonos — Medisoft{% endblock %}
+
+{% block content %}
+<div class="container-fluid px-4 py-3">
+  <div class="d-flex justify-content-between align-items-center mb-4">
+    <div>
+      <h1 class="h3 fw-bold mb-0" style="color:#667eea;">
+        <i class="fas fa-hand-holding-usd me-2"></i>Anticipos y Abonos
+      </h1>
+      <p class="text-muted mb-0 small">Abonos de pacientes aplicables a facturas futuras</p>
+    </div>
+    <a href="{{ url_for('cuentas_por_cobrar') }}" class="btn btn-outline-primary">
+      <i class="fas fa-arrow-left me-2"></i>Cuentas por Cobrar
+    </a>
+  </div>
+
+  <div class="row g-3">
+    <!-- Formulario nuevo anticipo -->
+    <div class="col-lg-4">
+      <div class="card border-0 shadow-sm" style="border-radius:12px;">
+        <div class="card-header fw-bold" style="background:linear-gradient(135deg,#667eea,#764ba2); color:#fff; border-radius:12px 12px 0 0;">
+          <i class="fas fa-plus me-2"></i>Registrar Anticipo
+        </div>
+        <div class="card-body">
+          <form method="POST">
+            <input type="hidden" name="accion" value="crear">
+            <div class="mb-2">
+              <label class="form-label small fw-semibold">Paciente *</label>
+              <select name="paciente_id" class="form-select form-select-sm" required>
+                <option value="">— Seleccione —</option>
+                {% for p in pacientes %}
+                <option value="{{ p.id }}" {% if filtro_paciente == p.id %}selected{% endif %}>
+                  {{ p.apellido }}, {{ p.nombre }} ({{ p.dni }})
+                </option>
+                {% endfor %}
+              </select>
+            </div>
+            <div class="mb-2">
+              <label class="form-label small fw-semibold">Monto (USD) *</label>
+              <input type="number" name="monto" class="form-control form-control-sm" step="0.01" min="0.01" required>
+            </div>
+            <div class="row g-2 mb-2">
+              <div class="col-6">
+                <label class="form-label small fw-semibold">Método de pago</label>
+                <select name="metodo_pago" class="form-select form-select-sm" id="metodoAnticipo">
+                  <option value="efectivo">Efectivo</option>
+                  <option value="transferencia">Transferencia</option>
+                  <option value="pago_movil">Pago Móvil</option>
+                  <option value="tarjeta">Punto de Venta</option>
+                  <option value="divisas">Divisas</option>
+                </select>
+              </div>
+              <div class="col-6">
+                <label class="form-label small fw-semibold">Referencia</label>
+                <input type="text" name="referencia" class="form-control form-control-sm" placeholder="N° ref.">
+              </div>
+            </div>
+            <div class="mb-2 destino-anticipo">
+              <label class="form-label small fw-semibold">Caja destino</label>
+              <select name="caja_id" class="form-select form-select-sm">
+                <option value="">— Automática —</option>
+                {% for c in cajas %}<option value="{{ c.id }}">{{ c.nombre }} ({{ c.moneda }})</option>{% endfor %}
+              </select>
+            </div>
+            <div class="mb-2 destino-anticipo" style="display:none;">
+              <label class="form-label small fw-semibold">Cuenta bancaria</label>
+              <select name="cuenta_bancaria_id" class="form-select form-select-sm">
+                <option value="">— Automática —</option>
+                {% for cb in cuentas_bancarias %}<option value="{{ cb.id }}">{{ cb.banco.nombre }} — {{ cb.numero_cuenta }}</option>{% endfor %}
+              </select>
+            </div>
+            <div class="mb-3">
+              <label class="form-label small fw-semibold">Observaciones</label>
+              <input type="text" name="observaciones" class="form-control form-control-sm">
+            </div>
+            <button type="submit" class="btn btn-primary btn-sm w-100">
+              <i class="fas fa-save me-1"></i>Registrar anticipo
+            </button>
+          </form>
+        </div>
+      </div>
+    </div>
+
+    <!-- Lista de anticipos -->
+    <div class="col-lg-8">
+      <div class="card border-0 shadow-sm" style="border-radius:12px;">
+        <div class="card-body p-0">
+          <form method="GET" class="p-3 border-bottom d-flex gap-2">
+            <input type="text" name="q" class="form-control form-control-sm" placeholder="Buscar por nombre o cédula..." value="{{ q }}">
+            <button class="btn btn-sm btn-outline-primary"><i class="fas fa-search"></i></button>
+            {% if q or filtro_paciente %}<a href="{{ url_for('anticipos') }}" class="btn btn-sm btn-outline-secondary">Limpiar</a>{% endif %}
+          </form>
+          {% if anticipos %}
+          <div class="table-responsive">
+            <table class="table table-hover align-middle mb-0">
+              <thead style="background:linear-gradient(135deg,#667eea,#764ba2); color:#fff;">
+                <tr>
+                  <th class="px-3 py-2">#</th>
+                  <th>Paciente</th>
+                  <th>Fecha</th>
+                  <th>Método</th>
+                  <th class="text-end">Monto</th>
+                  <th class="text-end">Aplicado</th>
+                  <th class="text-end">Saldo</th>
+                  <th class="text-center">Estado</th>
+                  <th class="text-center">Acciones</th>
+                </tr>
+              </thead>
+              <tbody>
+                {% for a in anticipos %}
+                <tr>
+                  <td class="px-3 fw-semibold">{{ a.id }}</td>
+                  <td>
+                    <span class="fw-semibold">{{ a.paciente.apellido }}, {{ a.paciente.nombre }}</span>
+                    <div class="small text-muted">{{ a.paciente.dni }}</div>
+                  </td>
+                  <td class="small">{{ a.fecha.strftime('%d/%m/%Y') }}</td>
+                  <td><span class="badge bg-info-subtle text-info text-capitalize">{{ a.metodo_pago.replace('_',' ') }}</span></td>
+                  <td class="text-end">{{ '{:,.2f}'.format(a.monto) }}</td>
+                  <td class="text-end text-success">{{ '{:,.2f}'.format(a.monto_aplicado or 0) }}</td>
+                  <td class="text-end fw-bold {% if a.saldo > 0 %}text-primary{% else %}text-muted{% endif %}">{{ '{:,.2f}'.format(a.saldo) }}</td>
+                  <td class="text-center">
+                    <span class="badge rounded-pill {% if a.estado=='disponible' and a.saldo>0 %}bg-success{% elif a.estado=='agotado' or a.saldo<=0 %}bg-secondary{% else %}bg-danger{% endif %}">
+                      {{ 'Disponible' if a.estado=='disponible' and a.saldo>0 else ('Agotado' if a.saldo<=0 else 'Anulado') }}
+                    </span>
+                  </td>
+                  <td class="text-center">
+                    {% if a.estado == 'disponible' and (a.monto_aplicado or 0) == 0 %}
+                    <form method="POST" class="d-inline" onsubmit="return confirm('¿Anular el anticipo #{{ a.id }}?');">
+                      <input type="hidden" name="accion" value="anular">
+                      <input type="hidden" name="anticipo_id" value="{{ a.id }}">
+                      <button class="btn btn-sm btn-outline-danger" title="Anular"><i class="fas fa-ban"></i></button>
+                    </form>
+                    {% elif a.aplicaciones %}
+                    <button class="btn btn-sm btn-outline-secondary" data-bs-toggle="collapse" data-bs-target="#aplic{{ a.id }}" title="Ver aplicaciones">
+                      <i class="fas fa-list"></i>
+                    </button>
+                    {% endif %}
+                  </td>
+                </tr>
+                {% if a.aplicaciones %}
+                <tr class="collapse" id="aplic{{ a.id }}">
+                  <td colspan="9" class="bg-light small">
+                    <strong>Aplicaciones:</strong>
+                    {% for ap in a.aplicaciones %}
+                      Factura <a href="{{ url_for('detalle_factura', id=ap.factura_id) }}">{{ ap.factura.numero_factura }}</a>
+                      — {{ '{:,.2f}'.format(ap.monto) }} el {{ ap.fecha.strftime('%d/%m/%Y') }}{% if not loop.last %};{% endif %}
+                    {% endfor %}
+                  </td>
+                </tr>
+                {% endif %}
+                {% endfor %}
+              </tbody>
+            </table>
+          </div>
+          {% else %}
+          <div class="text-center py-5 text-muted">
+            <i class="fas fa-hand-holding-usd fa-3x mb-3 opacity-25"></i>
+            <p>No hay anticipos registrados{% if q %} para la búsqueda{% endif %}.</p>
+          </div>
+          {% endif %}
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+(function () {
+  var sel = document.getElementById('metodoAnticipo');
+  var cajas = document.querySelectorAll('.destino-anticipo');
+  function toggle() {
+    var m = sel.value;
+    // efectivo/divisas -> caja; resto -> banco
+    cajas[0].style.display = (m === 'efectivo' || m === 'divisas') ? '' : 'none';
+    cajas[1].style.display = (m === 'efectivo' || m === 'divisas') ? 'none' : '';
+  }
+  sel.addEventListener('change', toggle);
+  toggle();
+})();
+</script>
+{% endblock %}

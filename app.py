@@ -685,6 +685,41 @@ class Pago(db.Model):
     registrado_por = db.relationship('Usuario', backref='pagos_registrados')
 
 
+class Anticipo(db.Model):
+    """Abono/anticipo de un paciente, aplicable a facturas futuras."""
+    id = db.Column(db.Integer, primary_key=True)
+    paciente_id = db.Column(db.Integer, db.ForeignKey('paciente.id'), nullable=False)
+    monto = db.Column(db.Float, nullable=False)
+    monto_aplicado = db.Column(db.Float, default=0.0)
+    fecha = db.Column(db.DateTime, default=datetime.utcnow)
+    metodo_pago = db.Column(db.String(50), default='efectivo')
+    referencia = db.Column(db.String(100))
+    observaciones = db.Column(db.Text)
+    estado = db.Column(db.String(20), default='disponible')   # disponible | agotado | anulado
+    creado_por_id = db.Column(db.Integer, db.ForeignKey('usuario.id'), nullable=True)
+    paciente = db.relationship('Paciente', backref='anticipos')
+    creado_por = db.relationship('Usuario', backref='anticipos_creados')
+    aplicaciones = db.relationship('AnticipoAplicacion', backref='anticipo',
+                                   lazy=True, cascade='all, delete-orphan')
+
+    @property
+    def saldo(self):
+        return round((self.monto or 0) - (self.monto_aplicado or 0), 2)
+
+
+class AnticipoAplicacion(db.Model):
+    """Aplicación de un anticipo contra una factura."""
+    id = db.Column(db.Integer, primary_key=True)
+    anticipo_id = db.Column(db.Integer, db.ForeignKey('anticipo.id'), nullable=False)
+    factura_id = db.Column(db.Integer, db.ForeignKey('factura.id'), nullable=False)
+    pago_id = db.Column(db.Integer, db.ForeignKey('pago.id'), nullable=True)
+    monto = db.Column(db.Float, nullable=False)
+    fecha = db.Column(db.DateTime, default=datetime.utcnow)
+    usuario_id = db.Column(db.Integer, db.ForeignKey('usuario.id'), nullable=True)
+    factura = db.relationship('Factura', backref='aplicaciones_anticipo')
+    pago = db.relationship('Pago', backref='aplicacion_anticipo')
+
+
 class NotaAjuste(db.Model):
     """Nota de crédito o débito que ajusta el monto de una factura."""
     id = db.Column(db.Integer, primary_key=True)
@@ -1498,6 +1533,95 @@ def _honorario_para_texto(medico_id, texto, base_amount):
             if h.tipo == 'porcentaje':
                 return round(float(base_amount or 0) * float(h.valor or 0) / 100.0, 2), h
             return float(h.valor or 0), h
+
+
+class PaqueteServicio(db.Model):
+    """Paquete comercial de servicios (ej. Check-up ejecutivo) con precio cerrado."""
+    id = db.Column(db.Integer, primary_key=True)
+    nombre = db.Column(db.String(150), nullable=False)
+    descripcion = db.Column(db.Text)
+    precio = db.Column(db.Float, default=0.0)          # precio total del paquete (USD)
+    activo = db.Column(db.Boolean, default=True)
+    fecha_creacion = db.Column(db.DateTime, default=datetime.utcnow)
+    items = db.relationship('PaqueteItem', backref='paquete', lazy=True,
+                            cascade='all, delete-orphan', order_by='PaqueteItem.id')
+
+    @property
+    def total_items(self):
+        return round(sum(i.cantidad * i.precio_unitario for i in self.items), 2)
+
+
+class PaqueteItem(db.Model):
+    id = db.Column(db.Integer, primary_key=True)
+    paquete_id = db.Column(db.Integer, db.ForeignKey('paquete_servicio.id'), nullable=False)
+    descripcion = db.Column(db.String(200), nullable=False)
+    cantidad = db.Column(db.Float, default=1.0)
+    precio_unitario = db.Column(db.Float, default=0.0)
+    servicio_id = db.Column(db.Integer, db.ForeignKey('servicio_clinico.id'), nullable=True)
+
+
+class PlanSuscripcion(db.Model):
+    """Plan de membresía/suscripción mensual para pacientes."""
+    id = db.Column(db.Integer, primary_key=True)
+    nombre = db.Column(db.String(150), nullable=False)
+    descripcion = db.Column(db.Text)
+    precio_mensual = db.Column(db.Float, default=0.0)   # USD
+    beneficios = db.Column(db.Text)                     # qué incluye el plan
+    activo = db.Column(db.Boolean, default=True)
+    fecha_creacion = db.Column(db.DateTime, default=datetime.utcnow)
+    suscripciones = db.relationship('SuscripcionPaciente', backref='plan', lazy=True)
+
+
+class SuscripcionPaciente(db.Model):
+    """Suscripción de un paciente a un plan, con cobro mensual."""
+    id = db.Column(db.Integer, primary_key=True)
+    paciente_id = db.Column(db.Integer, db.ForeignKey('paciente.id'), nullable=False)
+    plan_id = db.Column(db.Integer, db.ForeignKey('plan_suscripcion.id'), nullable=False)
+    fecha_inicio = db.Column(db.Date, nullable=False)
+    proximo_cobro = db.Column(db.Date, nullable=False)
+    estado = db.Column(db.String(20), default='activa')  # activa | vencida | cancelada
+    observaciones = db.Column(db.Text)
+    fecha_registro = db.Column(db.DateTime, default=datetime.utcnow)
+    paciente = db.relationship('Paciente', backref='suscripciones')
+
+    @property
+    def dias_para_cobro(self):
+        return (self.proximo_cobro - date.today()).days if self.proximo_cobro else None
+
+
+class ConvenioEmpresa(db.Model):
+    """Convenio comercial con una empresa afiliadora: descuento y tarifario especial."""
+    id = db.Column(db.Integer, primary_key=True)
+    empresa_afiliadora_id = db.Column(db.Integer, db.ForeignKey('empresa_afiliadora.id'), nullable=False)
+    nombre = db.Column(db.String(150), nullable=False)
+    descuento_porcentaje = db.Column(db.Float, default=0.0)  # % sobre precio_empresa/base
+    fecha_inicio = db.Column(db.Date, nullable=False)
+    fecha_fin = db.Column(db.Date, nullable=True)            # None = indefinido
+    activo = db.Column(db.Boolean, default=True)
+    observaciones = db.Column(db.Text)
+    fecha_creacion = db.Column(db.DateTime, default=datetime.utcnow)
+    empresa = db.relationship('EmpresaAfiliadora', backref='convenios')
+    tarifas = db.relationship('ConvenioTarifa', backref='convenio', lazy=True,
+                              cascade='all, delete-orphan')
+
+    def vigente_hoy(self):
+        hoy = date.today()
+        if not self.activo:
+            return False
+        if self.fecha_inicio and self.fecha_inicio > hoy:
+            return False
+        if self.fecha_fin and self.fecha_fin < hoy:
+            return False
+        return True
+
+
+class ConvenioTarifa(db.Model):
+    """Precio especial de una tarifa dentro de un convenio."""
+    id = db.Column(db.Integer, primary_key=True)
+    convenio_id = db.Column(db.Integer, db.ForeignKey('convenio_empresa.id'), nullable=False)
+    tarifa_id = db.Column(db.Integer, db.ForeignKey('tarifa_servicio.id'), nullable=False)
+    precio_convenio = db.Column(db.Float, nullable=False)   # USD
+    tarifa = db.relationship('TarifaServicio')
 
 
 class ServicioClinico(db.Model):
@@ -3256,6 +3380,82 @@ def eliminar_servicio(id):
     flash('Servicio eliminado exitosamente')
     return redirect(url_for('servicios'))
 
+# ==================== PAQUETES DE SERVICIOS ====================
+@app.route('/paquetes')
+@login_required
+def paquetes():
+    lista = PaqueteServicio.query.order_by(PaqueteServicio.nombre).all()
+    return render_template('paquetes/index.html', paquetes=lista)
+
+
+def _guardar_paquete(paquete, form):
+    """Persiste un PaqueteServicio con sus ítems desde el formulario."""
+    paquete.nombre = (form.get('nombre') or '').strip()
+    paquete.descripcion = (form.get('descripcion') or '').strip() or None
+    paquete.precio = float(form.get('precio') or 0)
+    paquete.activo = bool(form.get('activo'))
+    # Ítems dinámicos: descripcion[], cantidad[], precio_unitario[]
+    if paquete.id:
+        PaqueteItem.query.filter_by(paquete_id=paquete.id).delete()
+    descs = form.getlist('item_descripcion[]')
+    cans = form.getlist('item_cantidad[]')
+    precs = form.getlist('item_precio[]')
+    for i, d in enumerate(descs):
+        if not (d or '').strip():
+            continue
+        cant = float(cans[i]) if i < len(cans) and cans[i] else 1.0
+        precio = float(precs[i]) if i < len(precs) and precs[i] else 0.0
+        paquete.items.append(PaqueteItem(descripcion=d.strip(),
+                                         cantidad=cant, precio_unitario=precio))
+
+
+@app.route('/paquetes/nuevo', methods=['GET', 'POST'])
+@login_required
+def nuevo_paquete():
+    if request.method == 'POST':
+        paquete = PaqueteServicio()
+        _guardar_paquete(paquete, request.form)
+        db.session.add(paquete)
+        db.session.commit()
+        flash(f'Paquete "{paquete.nombre}" creado exitosamente.')
+        return redirect(url_for('paquetes'))
+    servicios = ServicioClinico.query.order_by(ServicioClinico.nombre).all()
+    return render_template('paquetes/form.html', paquete=None, servicios=servicios)
+
+
+@app.route('/paquetes/<int:id>/editar', methods=['GET', 'POST'])
+@login_required
+def editar_paquete(id):
+    paquete = PaqueteServicio.query.get_or_404(id)
+    if request.method == 'POST':
+        _guardar_paquete(paquete, request.form)
+        db.session.commit()
+        flash(f'Paquete "{paquete.nombre}" actualizado exitosamente.')
+        return redirect(url_for('paquetes'))
+    servicios = ServicioClinico.query.order_by(ServicioClinico.nombre).all()
+    return render_template('paquetes/form.html', paquete=paquete, servicios=servicios)
+
+
+@app.route('/paquetes/<int:id>/eliminar', methods=['POST'])
+@login_required
+def eliminar_paquete(id):
+    paquete = PaqueteServicio.query.get_or_404(id)
+    db.session.delete(paquete)
+    db.session.commit()
+    flash('Paquete eliminado exitosamente.')
+    return redirect(url_for('paquetes'))
+
+
+@app.route('/paquetes/<int:id>/facturar')
+@login_required
+def facturar_paquete(id):
+    """Abre el formulario de nueva factura con los ítems del paquete precargados."""
+    paquete = PaqueteServicio.query.get_or_404(id)
+    if not paquete.items:
+        flash('El paquete no tiene ítems.', 'warning')
+        return redirect(url_for('paquetes'))
+    return redirect(url_for('nueva_factura', paquete_id=paquete.id))
+
 # Rutas para Enfermeras
 @app.route('/enfermeras')
 @login_required
@@ -3389,12 +3589,7 @@ def nueva_consulta():
             if tarifa:
                 tipo_consulta = tarifa.categoria
                 pac = Paciente.query.get(paciente_id)
-                if pac and pac.seguro_id and tarifa.precio_seguro:
-                    precio_consulta = tarifa.precio_seguro
-                elif pac and pac.empresa_afiliadora_id and tarifa.precio_empresa:
-                    precio_consulta = tarifa.precio_empresa
-                else:
-                    precio_consulta = tarifa.precio_base
+                precio_consulta = _precio_tarifa_para_paciente(tarifa, pac)
         # Crear la consulta
         consulta = Consulta(
             paciente_id=paciente_id,
@@ -3482,12 +3677,7 @@ def editar_consulta(id):
                 tarifa = TarifaServicio.query.get(tarifa_id)
                 if tarifa:
                     pac = Paciente.query.get(consulta.paciente_id)
-                    if pac and pac.seguro_id and tarifa.precio_seguro:
-                        precio_consulta = tarifa.precio_seguro
-                    elif pac and pac.empresa_afiliadora_id and tarifa.precio_empresa:
-                        precio_consulta = tarifa.precio_empresa
-                    else:
-                        precio_consulta = tarifa.precio_base
+                    precio_consulta = _precio_tarifa_para_paciente(tarifa, pac)
             consulta.precio_consulta = precio_consulta
         db.session.commit()
         flash('Consulta actualizada exitosamente')
@@ -7392,18 +7582,31 @@ def nueva_factura():
             serie_info = _s
     except Exception as _tf:
         app.logger.error(f'Contexto fiscal para nueva_factura: {_tf}')
-    # Preselección al facturar desde otra pantalla (p.ej. /consultas)
+    # Preselección al facturar desde otra pantalla (p.ej. /consultas, /paquetes)
     prefill = {}
+    prefill_items = []
     paciente_pre = None
     medico_pre = None
     try:
         pid = request.args.get('paciente_id', type=int)
         mid = request.args.get('medico_id', type=int)
         cid = request.args.get('consulta_id', type=int)
+        pack_id = request.args.get('paquete_id', type=int)
         if pid and Paciente.query.get(pid):
             paciente_pre = pid
         if mid and Medico.query.get(mid):
             medico_pre = mid
+        if pack_id:
+            paquete = PaqueteServicio.query.get(pack_id)
+            if paquete and paquete.items:
+                for it in paquete.items:
+                    prefill_items.append({
+                        'descripcion': it.descripcion,
+                        'cantidad': it.cantidad or 1,
+                        'precio': it.precio_unitario or 0,
+                    })
+                prefill['observaciones'] = (f'Factura generada desde paquete: {paquete.nombre}'
+                                            + (f' — {paquete.descripcion}' if paquete.descripcion else ''))
         if cid:
             consulta = Consulta.query.get(cid)
             if consulta:
@@ -7429,6 +7632,16 @@ def nueva_factura():
                         'descripcion': f'Honorarios médicos - Consulta #{consulta.id}',
                         'precio': hon_monto,
                     }
+        # Ítems de consulta (solo si no vino un paquete)
+        if cid and not prefill_items and prefill.get('descripcion'):
+            prefill_items.append({'descripcion': prefill['descripcion'],
+                                  'precio': prefill.get('precio') or 0})
+            if prefill.get('honorario'):
+                prefill_items.append({
+                    'descripcion': prefill['honorario']['descripcion'],
+                    'precio': prefill['honorario']['precio'],
+                    'honorario': f'M:{medico_pre}' if medico_pre else '',
+                })
     except Exception as _pe:
         app.logger.error(f'Prefill nueva_factura: {_pe}')
     return render_template('facturacion/nueva.html',
@@ -7436,7 +7649,7 @@ def nueva_factura():
                            servicios=servicios,
                            tasa_bcv=tasa_bcv, serie_info=serie_info,
                            paciente_pre=paciente_pre, medico_pre=medico_pre,
-                           prefill=prefill)
+                           prefill=prefill, prefill_items=prefill_items)
 
 
 @app.route('/facturacion/<int:id>')
@@ -7463,7 +7676,12 @@ def detalle_factura(id):
         tasa_sugerida = float(tasa_bcv.tasa)
     elif factura.tasa_cambio_aplicada:
         tasa_sugerida = float(factura.tasa_cambio_aplicada)
+    anticipos_disponibles = []
+    if factura.estado not in ('pagada', 'anulada') and factura.saldo_pendiente > 0:
+        anticipos_disponibles = [a for a in factura.paciente.anticipos
+                                 if a.estado == 'disponible' and a.saldo > 0]
     return render_template('facturacion/detalle.html', factura=factura,
+                           anticipos=anticipos_disponibles,
                            cajas=cajas, cuentas_bancarias=cuentas_bancarias,
                            tasa_bcv=tasa_bcv, metodos_pago=metodos_pago,
                            tasa_sugerida=tasa_sugerida,
@@ -7892,6 +8110,155 @@ def cuentas_por_cobrar():
                            hoy=hoy)
 
 
+@app.route('/facturacion/anticipos', methods=['GET', 'POST'])
+@login_required
+def anticipos():
+    """Lista y registro de anticipos/abonos de pacientes."""
+    if request.method == 'POST':
+        accion = request.form.get('accion', 'crear')
+        if accion == 'anular':
+            anticipo = Anticipo.query.get_or_404(request.form.get('anticipo_id', type=int))
+            if anticipo.monto_aplicado > 0:
+                flash('No se puede anular un anticipo con saldo ya aplicado.', 'danger')
+            else:
+                anticipo.estado = 'anulado'
+                db.session.commit()
+                flash(f'Anticipo #{anticipo.id} anulado.', 'info')
+            return redirect(url_for('anticipos'))
+        try:
+            paciente = Paciente.query.get_or_404(request.form.get('paciente_id', type=int))
+            monto = float(request.form['monto'])
+            if monto <= 0:
+                flash('El monto debe ser mayor a cero.', 'danger')
+                return redirect(url_for('anticipos'))
+            anticipo = Anticipo(
+                paciente_id=paciente.id, monto=round(monto, 2),
+                metodo_pago=request.form.get('metodo_pago', 'efectivo'),
+                referencia=request.form.get('referencia', ''),
+                observaciones=request.form.get('observaciones', ''),
+                creado_por_id=current_user.id)
+            db.session.add(anticipo)
+            db.session.flush()
+            # Ingreso a tesorería (caja/banco) según método de pago
+            try:
+                from routes.financiero import (_resolver_destino, _origen_de,
+                                               registrar_movimiento_caja,
+                                               registrar_movimiento_banco)
+                destino, instancia = _resolver_destino(anticipo.metodo_pago,
+                                                       request.form.get('cuenta_bancaria_id') or None,
+                                                       request.form.get('caja_id') or None)
+                concepto = f'Anticipo paciente {paciente.apellido}, {paciente.nombre}'
+                if destino == 'caja' and instancia:
+                    registrar_movimiento_caja(instancia, 'Ingreso', _origen_de(anticipo.metodo_pago),
+                                              anticipo.monto, referencia=anticipo.referencia,
+                                              concepto=concepto)
+                elif destino == 'banco' and instancia:
+                    registrar_movimiento_banco(instancia, 'Ingreso', _origen_de(anticipo.metodo_pago),
+                                               anticipo.monto, referencia=anticipo.referencia,
+                                               concepto=concepto)
+            except Exception as _fe:
+                app.logger.error(f"Movimiento tesorería anticipo: {_fe}")
+            db.session.commit()
+            flash(f'Anticipo de {monto:,.2f} registrado para {paciente.nombre} {paciente.apellido}.', 'success')
+        except Exception as e:
+            db.session.rollback()
+            flash(f'Error al registrar anticipo: {e}', 'danger')
+        return redirect(url_for('anticipos'))
+
+    paciente_id = request.args.get('paciente_id', type=int)
+    q = request.args.get('q', '').strip()
+    query = Anticipo.query
+    if paciente_id:
+        query = query.filter_by(paciente_id=paciente_id)
+    if q:
+        query = query.join(Paciente).filter(
+            db.or_(Paciente.nombre.ilike(f'%{q}%'),
+                   Paciente.apellido.ilike(f'%{q}%'),
+                   Paciente.dni.ilike(f'%{q}%')))
+    anticipos_lista = query.order_by(Anticipo.fecha.desc()).limit(300).all()
+    pacientes = Paciente.query.order_by(Paciente.apellido, Paciente.nombre).all()
+    from routes.financiero import Caja, CuentaBancaria, Banco
+    cajas = Caja.query.filter_by(activo=True).all()
+    cuentas_bancarias = (CuentaBancaria.query.filter_by(activo=True)
+                         .join(Banco).order_by(Banco.nombre).all())
+    return render_template('facturacion/anticipos.html',
+                           anticipos=anticipos_lista, pacientes=pacientes,
+                           cajas=cajas, cuentas_bancarias=cuentas_bancarias,
+                           filtro_paciente=paciente_id, q=q)
+
+
+@app.route('/facturacion/<int:id>/aplicar_anticipo', methods=['POST'])
+@login_required
+def aplicar_anticipo(id):
+    """Aplica el saldo de un anticipo del paciente contra el saldo de la factura."""
+    factura = Factura.query.get_or_404(id)
+    anticipo = Anticipo.query.get_or_404(request.form.get('anticipo_id', type=int))
+    if factura.estado in ('pagada', 'anulada'):
+        flash('La factura no admite más pagos.', 'warning')
+        return redirect(url_for('detalle_factura', id=id))
+    if anticipo.paciente_id != factura.paciente_id:
+        flash('El anticipo no pertenece al paciente de la factura.', 'danger')
+        return redirect(url_for('detalle_factura', id=id))
+    if anticipo.estado != 'disponible' or anticipo.saldo <= 0:
+        flash('El anticipo no tiene saldo disponible.', 'warning')
+        return redirect(url_for('detalle_factura', id=id))
+    monto = round(min(anticipo.saldo, factura.saldo_pendiente), 2)
+    pago = Pago(
+        factura_id=factura.id, monto=monto, metodo_pago='anticipo',
+        referencia=f'ANT-{anticipo.id}',
+        observaciones=f'Aplicación de anticipo #{anticipo.id}',
+        registrado_por_id=current_user.id)
+    db.session.add(pago)
+    db.session.flush()
+    db.session.add(AnticipoAplicacion(
+        anticipo_id=anticipo.id, factura_id=factura.id, pago_id=pago.id,
+        monto=monto, usuario_id=current_user.id))
+    anticipo.monto_aplicado = round((anticipo.monto_aplicado or 0) + monto, 2)
+    if anticipo.saldo <= 0.004:
+        anticipo.estado = 'agotado'
+    factura.monto_pagado = round(factura.monto_pagado + monto, 2)
+    if factura.monto_pagado >= factura.total_ajustado - 0.004:
+        factura.estado = 'pagada'
+    elif factura.monto_pagado > 0:
+        factura.estado = 'parcial'
+    db.session.commit()
+    flash(f'Anticipo aplicado: {monto:,.2f}. Saldo del anticipo: {anticipo.saldo:,.2f}.', 'success')
+    return redirect(url_for('detalle_factura', id=id))
+
+
+@app.route('/estado_cuenta')
+@login_required
+def estado_cuenta():
+    """Estado de cuenta imprimible por paciente o por empresa afiliadora."""
+    paciente_id = request.args.get('paciente_id', type=int)
+    empresa_id = request.args.get('empresa_afiliadora_id', type=int)
+    paciente = None
+    empresa = None
+    facturas = []
+    pacientes = []
+    empresas = []
+    if paciente_id:
+        paciente = Paciente.query.get_or_404(paciente_id)
+        facturas = (Factura.query.filter_by(paciente_id=paciente.id)
+                    .filter(Factura.estado != 'anulada')
+                    .order_by(Factura.fecha_emision).all())
+    elif empresa_id:
+        empresa = EmpresaAfiliadora.query.get_or_404(empresa_id)
+        pids = [p.id for p in Paciente.query.filter_by(empresa_afiliadora_id=empresa.id).all()]
+        if pids:
+            facturas = (Factura.query.filter(Factura.paciente_id.in_(pids))
+                        .filter(Factura.estado != 'anulada')
+                        .order_by(Factura.fecha_emision).all())
+    else:
+        pacientes = Paciente.query.order_by(Paciente.apellido, Paciente.nombre).limit(500).all()
+        empresas = EmpresaAfiliadora.query.order_by(EmpresaAfiliadora.nombre).all()
+    from datetime import date
+    return render_template('facturacion/estado_cuenta.html',
+                           paciente=paciente, empresa=empresa, facturas=facturas,
+                           pacientes=pacientes, empresas=empresas,
+                           fecha_hoy=date.today())
+
+
 @app.route('/facturacion/api/servicios')
 @login_required
 def api_servicios_factura():
@@ -7901,6 +8268,256 @@ def api_servicios_factura():
         'id': s.id, 'nombre': s.nombre,
         'precio': s.precio, 'categoria': s.categoria
     } for s in servicios])
+
+def _convenio_activo_paciente(paciente):
+    """Devuelve el convenio vigente del paciente (vía su empresa afiliadora), si existe."""
+    if not paciente or not paciente.empresa_afiliadora_id:
+        return None
+    convenios = (ConvenioEmpresa.query
+                 .filter_by(empresa_afiliadora_id=paciente.empresa_afiliadora_id, activo=True)
+                 .all())
+    for c in convenios:
+        if c.vigente_hoy():
+            return c
+    return None
+
+
+def _precio_tarifa_para_paciente(tarifa, paciente):
+    """Resuelve el precio USD de una tarifa según el financiamiento del paciente.
+    Prioridad: seguro > convenio empresa (tarifa especial o % descuento) > empresa > base."""
+    if paciente and paciente.seguro_id and tarifa.precio_seguro:
+        return tarifa.precio_seguro
+    precio = tarifa.precio_base
+    if paciente and paciente.empresa_afiliadora_id:
+        if tarifa.precio_empresa:
+            precio = tarifa.precio_empresa
+        convenio = _convenio_activo_paciente(paciente)
+        if convenio:
+            ct = ConvenioTarifa.query.filter_by(convenio_id=convenio.id,
+                                                tarifa_id=tarifa.id).first()
+            if ct:
+                return ct.precio_convenio
+            if convenio.descuento_porcentaje:
+                precio = round(precio * (1 - convenio.descuento_porcentaje / 100.0), 2)
+    return precio
+
+
+# ==================== MÓDULO SUSCRIPCIONES / MEMBRESÍAS ====================
+
+@app.route('/suscripciones')
+@login_required
+def suscripciones():
+    planes = PlanSuscripcion.query.order_by(PlanSuscripcion.nombre).all()
+    subs = (SuscripcionPaciente.query
+            .order_by(SuscripcionPaciente.estado, SuscripcionPaciente.proximo_cobro)
+            .all())
+    pacientes = Paciente.query.order_by(Paciente.apellido, Paciente.nombre).all()
+    hoy = date.today()
+    for s in subs:
+        if s.estado == 'activa' and s.proximo_cobro and s.proximo_cobro < hoy:
+            s.estado = 'vencida'
+    db.session.commit()
+    return render_template('suscripciones/index.html',
+                           planes=planes, suscripciones=subs, pacientes=pacientes, hoy=hoy)
+
+
+@app.route('/suscripciones/plan/guardar', methods=['POST'])
+@login_required
+def guardar_plan_suscripcion():
+    plan_id = request.form.get('plan_id', type=int)
+    plan = PlanSuscripcion.query.get(plan_id) if plan_id else PlanSuscripcion()
+    plan.nombre = request.form['nombre'].strip()
+    plan.descripcion = request.form.get('descripcion', '').strip()
+    plan.precio_mensual = float(request.form.get('precio_mensual') or 0)
+    plan.beneficios = request.form.get('beneficios', '').strip()
+    plan.activo = 'activo' in request.form
+    db.session.add(plan)
+    db.session.commit()
+    flash(f'Plan "{plan.nombre}" guardado.', 'success')
+    return redirect(url_for('suscripciones'))
+
+
+@app.route('/suscripciones/asignar', methods=['POST'])
+@login_required
+def asignar_suscripcion():
+    paciente = Paciente.query.get_or_404(request.form.get('paciente_id', type=int))
+    plan = PlanSuscripcion.query.get_or_404(request.form.get('plan_id', type=int))
+    try:
+        f_inicio = datetime.strptime(request.form['fecha_inicio'], '%Y-%m-%d').date()
+    except Exception:
+        f_inicio = date.today()
+    # Evitar duplicar suscripción activa al mismo plan
+    existe = SuscripcionPaciente.query.filter_by(
+        paciente_id=paciente.id, plan_id=plan.id, estado='activa').first()
+    if existe:
+        flash('El paciente ya tiene una suscripción activa a este plan.', 'warning')
+        return redirect(url_for('suscripciones'))
+    sub = SuscripcionPaciente(
+        paciente_id=paciente.id, plan_id=plan.id,
+        fecha_inicio=f_inicio, proximo_cobro=f_inicio,
+        observaciones=request.form.get('observaciones', '').strip())
+    db.session.add(sub)
+    db.session.commit()
+    flash(f'Suscripción de {plan.nombre} asignada a {paciente.nombre} {paciente.apellido}.', 'success')
+    return redirect(url_for('suscripciones'))
+
+
+@app.route('/suscripciones/<int:id>/cancelar', methods=['POST'])
+@login_required
+def cancelar_suscripcion(id):
+    sub = SuscripcionPaciente.query.get_or_404(id)
+    sub.estado = 'cancelada'
+    db.session.commit()
+    flash('Suscripción cancelada.', 'info')
+    return redirect(url_for('suscripciones'))
+
+
+@app.route('/suscripciones/<int:id>/cobrar', methods=['POST'])
+@login_required
+def cobrar_suscripcion(id):
+    """Genera la factura de la cuota mensual y avanza el próximo cobro un mes."""
+    sub = SuscripcionPaciente.query.get_or_404(id)
+    if sub.estado != 'activa':
+        flash('La suscripción no está activa.', 'warning')
+        return redirect(url_for('suscripciones'))
+    plan = sub.plan
+    paciente = sub.paciente
+    numero, control = _generar_numero_factura()
+    subtotal = round(plan.precio_mensual or 0, 2)
+    factura = Factura(
+        numero_factura=numero, numero_control=control, moneda='USD',
+        paciente_id=paciente.id, medico_id=None,
+        fecha_vencimiento=sub.proximo_cobro,
+        subtotal=subtotal, descuento=0.0, impuesto=0.0, total=subtotal,
+        monto_pagado=0.0, metodo_pago='credito', estado='emitida',
+        observaciones=f'Cuota mensual — Plan {plan.nombre} (suscripción #{sub.id})',
+        creado_por_id=current_user.id)
+    db.session.add(factura)
+    db.session.flush()
+    db.session.add(FacturaItem(
+        factura_id=factura.id,
+        descripcion=f'Cuota mensual — Plan {plan.nombre}',
+        cantidad=1, precio_unitario=subtotal, subtotal=subtotal))
+    # Avanzar próximo cobro un mes
+    mes = sub.proximo_cobro.month % 12 + 1
+    anio = sub.proximo_cobro.year + (1 if sub.proximo_cobro.month == 12 else 0)
+    dia = min(sub.proximo_cobro.day, [31, 29 if anio % 4 == 0 and (anio % 100 != 0 or anio % 400 == 0) else 28,
+                                      31, 30, 31, 30, 31, 31, 30, 31, 30, 31][mes - 1])
+    sub.proximo_cobro = date(anio, mes, dia)
+    db.session.commit()
+    try:
+        from routes.financiero import financiar_factura_emitida
+        financiar_factura_emitida(factura)
+    except Exception as _fe:
+        app.logger.error(f"Asiento factura suscripción {numero}: {_fe}")
+    flash(f'Factura {numero} generada por cuota de {plan.nombre} ({subtotal:,.2f}).', 'success')
+    return redirect(url_for('detalle_factura', id=factura.id))
+
+
+# ==================== CONVENIOS EMPRESARIALES ====================
+
+@app.route('/convenios')
+@login_required
+def convenios():
+    convs = (ConvenioEmpresa.query
+             .order_by(ConvenioEmpresa.activo.desc(), ConvenioEmpresa.nombre)
+             .all())
+    empresas = EmpresaAfiliadora.query.order_by(EmpresaAfiliadora.nombre).all()
+    tarifas = TarifaServicio.query.filter_by(activo=True).order_by(TarifaServicio.nombre).all()
+    return render_template('convenios/index.html',
+                           convenios=convs, empresas=empresas, tarifas=tarifas, hoy=date.today())
+
+
+@app.route('/convenios/guardar', methods=['POST'])
+@login_required
+def guardar_convenio():
+    conv_id = request.form.get('convenio_id', type=int)
+    conv = ConvenioEmpresa.query.get(conv_id) if conv_id else ConvenioEmpresa()
+    conv.empresa_afiliadora_id = int(request.form['empresa_afiliadora_id'])
+    conv.nombre = request.form['nombre'].strip()
+    conv.descuento_porcentaje = float(request.form.get('descuento_porcentaje') or 0)
+    try:
+        conv.fecha_inicio = datetime.strptime(request.form['fecha_inicio'], '%Y-%m-%d').date()
+    except Exception:
+        conv.fecha_inicio = date.today()
+    ff = request.form.get('fecha_fin', '').strip()
+    conv.fecha_fin = datetime.strptime(ff, '%Y-%m-%d').date() if ff else None
+    conv.activo = 'activo' in request.form
+    conv.observaciones = request.form.get('observaciones', '').strip()
+    db.session.add(conv)
+    db.session.commit()
+    flash(f'Convenio "{conv.nombre}" guardado.', 'success')
+    return redirect(url_for('convenios'))
+
+
+@app.route('/convenios/<int:id>/eliminar', methods=['POST'])
+@login_required
+def eliminar_convenio(id):
+    conv = ConvenioEmpresa.query.get_or_404(id)
+    db.session.delete(conv)
+    db.session.commit()
+    flash('Convenio eliminado.', 'info')
+    return redirect(url_for('convenios'))
+
+
+@app.route('/convenios/<int:id>/tarifa/agregar', methods=['POST'])
+@login_required
+def agregar_tarifa_convenio(id):
+    conv = ConvenioEmpresa.query.get_or_404(id)
+    tarifa = TarifaServicio.query.get_or_404(request.form.get('tarifa_id', type=int))
+    precio = float(request.form.get('precio_convenio') or 0)
+    ct = ConvenioTarifa.query.filter_by(convenio_id=conv.id, tarifa_id=tarifa.id).first()
+    if ct:
+        ct.precio_convenio = precio
+    else:
+        db.session.add(ConvenioTarifa(convenio_id=conv.id, tarifa_id=tarifa.id,
+                                      precio_convenio=precio))
+    db.session.commit()
+    flash(f'Tarifa especial de "{tarifa.nombre}" agregada al convenio.', 'success')
+    return redirect(url_for('convenios'))
+
+
+@app.route('/convenios/tarifa/<int:id>/eliminar', methods=['POST'])
+@login_required
+def eliminar_tarifa_convenio(id):
+    ct = ConvenioTarifa.query.get_or_404(id)
+    db.session.delete(ct)
+    db.session.commit()
+    flash('Tarifa especial eliminada.', 'info')
+    return redirect(url_for('convenios'))
+
+
+@app.route('/convenios/reporte')
+@login_required
+def reporte_convenio():
+    """Consumo consolidado de una empresa: facturas de todos sus pacientes afiliados."""
+    empresa_id = request.args.get('empresa_id', type=int)
+    desde = request.args.get('desde', '').strip()
+    hasta = request.args.get('hasta', '').strip()
+    empresas = EmpresaAfiliadora.query.order_by(EmpresaAfiliadora.nombre).all()
+    empresa = EmpresaAfiliadora.query.get(empresa_id) if empresa_id else None
+    facturas = []
+    total = 0.0
+    if empresa:
+        pids = [p.id for p in Paciente.query.filter_by(empresa_afiliadora_id=empresa.id).all()]
+        q = Factura.query.filter(Factura.paciente_id.in_(pids or [0])).filter(
+            Factura.estado != 'anulada')
+        if desde:
+            try:
+                q = q.filter(Factura.fecha_emision >= datetime.strptime(desde, '%Y-%m-%d'))
+            except Exception:
+                pass
+        if hasta:
+            try:
+                q = q.filter(Factura.fecha_emision <= datetime.strptime(hasta, '%Y-%m-%d') + timedelta(days=1))
+            except Exception:
+                pass
+        facturas = q.order_by(Factura.fecha_emision).all()
+        total = round(sum(f.total_ajustado for f in facturas), 2)
+    return render_template('convenios/reporte.html',
+                           empresas=empresas, empresa=empresa, facturas=facturas,
+                           total=total, desde=desde, hasta=hasta)
+
 
 # ==================== FIN MÓDULO DE FACTURACIÓN ====================
 
@@ -9375,6 +9992,8 @@ with app.app_context():
             _add_columna('paciente', 'alergias_ninguna', 'BOOLEAN DEFAULT FALSE')
             _add_columna('paciente', 'antecedentes_medicos', 'TEXT')
             _add_columna('paciente', 'alertas_medicas', 'TEXT')
+            # Paquetes de servicios
+            _add_columna('paquete_servicio', 'precio', 'DOUBLE PRECISION DEFAULT 0')
             if not _es_sqlite:
                 # SQLite no permite ALTER COLUMN; en bases nuevas la columna ya nace nullable
                 _conn.execute(_sql_text(

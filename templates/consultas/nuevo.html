@@ -306,13 +306,19 @@ const pacientesData = {};
 
     // Alerta rápida de antecedentes/alertas del paciente seleccionado
     const alertaPc = document.getElementById('alertaPacienteConsulta');
+    window.pacienteFinanciamiento = 'particular';
     function cargarAlertaPaciente() {
         const pid = document.getElementById('paciente_id').value;
         alertaPc.innerHTML = '';
-        if (!pid) return;
+        window.pacienteFinanciamiento = 'particular';
+        if (!pid) { mostrarPrecioTarifa(); return; }
         fetch(`/pacientes/${pid}/detalle`)
             .then(r => r.json())
             .then(p => {
+                if (p.afiliacion && p.afiliacion.tipo) {
+                    window.pacienteFinanciamiento = p.afiliacion.tipo.toLowerCase();
+                }
+                mostrarPrecioTarifa();
                 let html = '';
                 if (p.alergias) html += `<div class="alert alert-warning alert-sm py-1 px-2 mt-2 mb-0"><i class="fas fa-allergies me-1"></i><strong>Alergias:</strong> ${p.alergias}</div>`;
                 else if (p.alergias_ninguna) html += `<div class="alert alert-success alert-sm py-1 px-2 mt-2 mb-0"><i class="fas fa-check me-1"></i>Alergias: ninguna conocida</div>`;
@@ -1325,8 +1331,19 @@ function mostrarPrecioTarifa() {
     const hint = document.getElementById('precioTarifaHint');
     const disp = document.getElementById('precio_consulta_display');
     if (!opt || !opt.value) { hint.textContent=''; disp.value=''; return; }
-    hint.textContent = opt.dataset.bs || '';
-    disp.value = opt.dataset.base || '';
+    const base = parseFloat(opt.dataset.base) || 0;
+    const seguro = (opt.dataset.seguro !== '' && opt.dataset.seguro !== undefined) ? parseFloat(opt.dataset.seguro) : base;
+    const empresa = (opt.dataset.empresa !== '' && opt.dataset.empresa !== undefined) ? parseFloat(opt.dataset.empresa) : base;
+    const fin = window.pacienteFinanciamiento || 'particular';
+    const precios = {particular: base, seguro: seguro, empresa: empresa};
+    const precio = precios[fin] !== undefined ? precios[fin] : base;
+    disp.value = precio ? precio.toFixed(2) : '';
+    const fmt = v => (v && v > 0) ? '$' + v.toFixed(2) : '—';
+    const etiquetas = {particular: 'Particular', seguro: 'Seguro', empresa: 'Empresa'};
+    let html = `Particular ${fmt(base)} · Seguro ${fmt(seguro)} · Empresa ${fmt(empresa)}`;
+    html += ` — <strong class="text-success">${etiquetas[fin] || 'Particular'}: ${fmt(precio)}</strong>`;
+    if (opt.dataset.bs) html += ` <span class="text-muted">${opt.dataset.bs}</span>`;
+    hint.innerHTML = html;
 }
 
 function prepararFormulario() {

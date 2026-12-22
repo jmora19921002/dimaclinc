@@ -1,0 +1,162 @@
+{% extends 'base.html' %}
+{% block title %}Convenios Empresariales — Medisoft{% endblock %}
+
+{% block content %}
+<div class="container-fluid px-4 py-3">
+  <div class="d-flex justify-content-between align-items-center mb-4">
+    <div>
+      <h1 class="h3 fw-bold mb-0" style="color:#667eea;">
+        <i class="fas fa-file-signature me-2"></i>Convenios Empresariales
+      </h1>
+      <p class="text-muted mb-0 small">Tarifarios especiales y descuentos por empresa afiliadora</p>
+    </div>
+    <a href="{{ url_for('reporte_convenio') }}" class="btn btn-outline-primary">
+      <i class="fas fa-chart-bar me-2"></i>Reporte de Consumo
+    </a>
+  </div>
+
+  <div class="row g-3">
+    <div class="col-lg-5">
+      <div class="card border-0 shadow-sm" style="border-radius:12px;">
+        <div class="card-header fw-bold" style="background:linear-gradient(135deg,#667eea,#764ba2); color:#fff;">
+          <i class="fas fa-handshake me-2"></i>Convenios
+        </div>
+        <div class="card-body p-0">
+          {% if convenios %}
+          {% for c in convenios %}
+          <div class="border-bottom p-3">
+            <div class="d-flex justify-content-between align-items-start">
+              <div>
+                <strong>{{ c.nombre }}</strong>
+                <div class="small text-muted">{{ c.empresa.nombre }} · {{ c.fecha_inicio.strftime('%d/%m/%Y') }} → {{ c.fecha_fin.strftime('%d/%m/%Y') if c.fecha_fin else 'indefinido' }}</div>
+                {% if c.descuento_porcentaje %}<span class="badge bg-info-subtle text-info">{{ c.descuento_porcentaje }}% dto.</span>{% endif %}
+                <span class="badge rounded-pill {{ 'bg-success' if c.vigente_hoy() else 'bg-secondary' }}">{{ 'Vigente' if c.vigente_hoy() else ('Inactivo' if not c.activo else 'Fuera de fecha') }}</span>
+              </div>
+              <div class="d-flex gap-1">
+                <button class="btn btn-sm btn-outline-primary" data-bs-toggle="modal" data-bs-target="#modalConv{{ c.id }}"><i class="fas fa-edit"></i></button>
+                <form method="POST" action="{{ url_for('eliminar_convenio', id=c.id) }}" class="d-inline" onsubmit="return confirm('¿Eliminar convenio {{ c.nombre }}?');">
+                  <button class="btn btn-sm btn-outline-danger"><i class="fas fa-trash"></i></button>
+                </form>
+              </div>
+            </div>
+            {% if c.tarifas %}
+            <div class="mt-2 small">
+              <strong>Tarifas especiales:</strong>
+              {% for ct in c.tarifas %}
+              <span class="badge bg-light text-dark border me-1">
+                {{ ct.tarifa.nombre }}: ${{ '{:,.2f}'.format(ct.precio_convenio) }}
+                <form method="POST" action="{{ url_for('eliminar_tarifa_convenio', id=ct.id) }}" class="d-inline" onsubmit="return confirm('¿Quitar tarifa especial?');">
+                  <button class="btn btn-sm p-0 ms-1 text-danger border-0" style="line-height:1;"><i class="fas fa-times"></i></button>
+                </form>
+              </span>
+              {% endfor %}
+            </div>
+            {% endif %}
+            <!-- Agregar tarifa especial -->
+            <form method="POST" action="{{ url_for('agregar_tarifa_convenio', id=c.id) }}" class="row g-1 mt-2 align-items-end">
+              <div class="col-7">
+                <select name="tarifa_id" class="form-select form-select-sm" required>
+                  <option value="">— Tarifa —</option>
+                  {% for t in tarifas %}<option value="{{ t.id }}">{{ t.nombre }}</option>{% endfor %}
+                </select>
+              </div>
+              <div class="col-3">
+                <input type="number" name="precio_convenio" class="form-control form-control-sm" step="0.01" min="0" placeholder="Precio $" required>
+              </div>
+              <div class="col-2">
+                <button class="btn btn-sm btn-outline-success w-100"><i class="fas fa-plus"></i></button>
+              </div>
+            </form>
+          </div>
+          {% endfor %}
+          {% else %}
+          <div class="text-center text-muted py-4">No hay convenios registrados.</div>
+          {% endif %}
+        </div>
+      </div>
+
+      <!-- Nuevo convenio -->
+      <div class="card border-0 shadow-sm" style="border-radius:12px;">
+        <div class="card-header fw-bold" style="background:linear-gradient(135deg,#28a745,#20c997); color:#fff;">
+          <i class="fas fa-plus me-2"></i>Nuevo Convenio
+        </div>
+        <div class="card-body">
+          <form method="POST" action="{{ url_for('guardar_convenio') }}">
+            <div class="mb-2"><label class="form-label small fw-semibold">Empresa afiliadora *</label>
+              <select name="empresa_afiliadora_id" class="form-select form-select-sm" required>
+                <option value="">— Seleccione —</option>
+                {% for e in empresas %}<option value="{{ e.id }}">{{ e.nombre }}</option>{% endfor %}
+              </select></div>
+            <div class="mb-2"><label class="form-label small fw-semibold">Nombre del convenio *</label>
+              <input type="text" name="nombre" class="form-control form-control-sm" required placeholder="Ej. Convenio Manufactura 2025"></div>
+            <div class="row g-2 mb-2">
+              <div class="col-4"><label class="form-label small fw-semibold">Inicio *</label>
+                <input type="date" name="fecha_inicio" class="form-control form-control-sm" value="{{ hoy.isoformat() }}" required></div>
+              <div class="col-4"><label class="form-label small fw-semibold">Fin</label>
+                <input type="date" name="fecha_fin" class="form-control form-control-sm"></div>
+              <div class="col-4"><label class="form-label small fw-semibold">% Descuento</label>
+                <input type="number" name="descuento_porcentaje" class="form-control form-control-sm" step="0.01" min="0" max="100" value="0"></div>
+            </div>
+            <div class="mb-2"><label class="form-label small fw-semibold">Observaciones</label>
+              <input type="text" name="observaciones" class="form-control form-control-sm"></div>
+            <div class="form-check mb-3"><input class="form-check-input" type="checkbox" name="activo" id="activoConv" checked>
+              <label class="form-check-label small" for="activoConv">Activo</label></div>
+            <button class="btn btn-success btn-sm w-100"><i class="fas fa-save me-1"></i>Crear convenio</button>
+          </form>
+        </div>
+      </div>
+    </div>
+
+    <div class="col-lg-7">
+      <div class="card border-0 shadow-sm" style="border-radius:12px;">
+        <div class="card-body">
+          <h6 class="fw-bold mb-2"><i class="fas fa-info-circle me-2"></i>Cómo funciona</h6>
+          <ul class="small text-muted mb-0">
+            <li>Los pacientes afiliados a la empresa del convenio reciben automáticamente el <strong>precio de convenio</strong> o el <strong>% de descuento</strong> al registrar consultas con tarifa.</li>
+            <li>Las <strong>tarifas especiales</strong> tienen prioridad sobre el descuento porcentual.</li>
+            <li>El <strong>estado de cuenta por empresa</strong> (Facturación → Estado de Cuenta) consolida todas las facturas de los pacientes afiliados — sirve como facturación mensual al convenio.</li>
+            <li>El <strong>Reporte de Consumo</strong> muestra el detalle de facturas por empresa y período.</li>
+          </ul>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+{% for c in convenios %}
+<div class="modal fade" id="modalConv{{ c.id }}" tabindex="-1">
+  <div class="modal-dialog">
+    <div class="modal-content">
+      <form method="POST" action="{{ url_for('guardar_convenio') }}">
+        <div class="modal-header" style="background:linear-gradient(135deg,#667eea,#764ba2); color:#fff;">
+          <h6 class="modal-title">Editar Convenio</h6>
+          <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+        </div>
+        <div class="modal-body">
+          <input type="hidden" name="convenio_id" value="{{ c.id }}">
+          <div class="mb-2"><label class="form-label small fw-semibold">Empresa afiliadora</label>
+            <select name="empresa_afiliadora_id" class="form-select form-select-sm" required>
+              {% for e in empresas %}<option value="{{ e.id }}" {% if e.id == c.empresa_afiliadora_id %}selected{% endif %}>{{ e.nombre }}</option>{% endfor %}
+            </select></div>
+          <div class="mb-2"><label class="form-label small fw-semibold">Nombre</label>
+            <input type="text" name="nombre" class="form-control form-control-sm" value="{{ c.nombre }}" required></div>
+          <div class="row g-2 mb-2">
+            <div class="col-4"><label class="form-label small fw-semibold">Inicio</label>
+              <input type="date" name="fecha_inicio" class="form-control form-control-sm" value="{{ c.fecha_inicio.isoformat() if c.fecha_inicio else '' }}" required></div>
+            <div class="col-4"><label class="form-label small fw-semibold">Fin</label>
+              <input type="date" name="fecha_fin" class="form-control form-control-sm" value="{{ c.fecha_fin.isoformat() if c.fecha_fin else '' }}"></div>
+            <div class="col-4"><label class="form-label small fw-semibold">% Descuento</label>
+              <input type="number" name="descuento_porcentaje" class="form-control form-control-sm" step="0.01" min="0" max="100" value="{{ c.descuento_porcentaje }}"></div>
+          </div>
+          <div class="mb-2"><label class="form-label small fw-semibold">Observaciones</label>
+            <input type="text" name="observaciones" class="form-control form-control-sm" value="{{ c.observaciones or '' }}"></div>
+          <div class="form-check"><input class="form-check-input" type="checkbox" name="activo" id="actC{{ c.id }}" {% if c.activo %}checked{% endif %}>
+            <label class="form-check-label small" for="actC{{ c.id }}">Activo</label></div>
+        </div>
+        <div class="modal-footer"><button class="btn btn-primary btn-sm">Guardar</button></div>
+      </form>
+    </div>
+  </div>
+</div>
+{% endfor %}
+{% endblock %}

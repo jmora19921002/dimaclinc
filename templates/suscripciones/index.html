@@ -1,0 +1,182 @@
+{% extends 'base.html' %}
+{% block title %}Suscripciones y Membresías — Medisoft{% endblock %}
+
+{% block content %}
+<div class="container-fluid px-4 py-3">
+  <div class="d-flex justify-content-between align-items-center mb-4">
+    <div>
+      <h1 class="h3 fw-bold mb-0" style="color:#667eea;">
+        <i class="fas fa-id-card me-2"></i>Suscripciones y Membresías
+      </h1>
+      <p class="text-muted mb-0 small">Planes mensuales con cobro recurrente por paciente</p>
+    </div>
+  </div>
+
+  <div class="row g-3">
+    <!-- Planes -->
+    <div class="col-lg-5">
+      <div class="card border-0 shadow-sm mb-3" style="border-radius:12px;">
+        <div class="card-header fw-bold" style="background:linear-gradient(135deg,#667eea,#764ba2); color:#fff;">
+          <i class="fas fa-tags me-2"></i>Planes
+        </div>
+        <div class="card-body p-0">
+          {% if planes %}
+          <table class="table table-sm align-middle mb-0">
+            <thead class="table-light">
+              <tr><th class="px-3">Nombre</th><th class="text-end">$/mes</th><th class="text-center">Estado</th><th></th></tr>
+            </thead>
+            <tbody>
+              {% for p in planes %}
+              <tr>
+                <td class="px-3">
+                  <strong>{{ p.nombre }}</strong>
+                  {% if p.beneficios %}<div class="small text-muted">{{ p.beneficios[:80] }}{% if p.beneficios|length > 80 %}…{% endif %}</div>{% endif %}
+                </td>
+                <td class="text-end fw-semibold">{{ '{:,.2f}'.format(p.precio_mensual) }}</td>
+                <td class="text-center"><span class="badge rounded-pill {{ 'bg-success' if p.activo else 'bg-secondary' }}">{{ 'Activo' if p.activo else 'Inactivo' }}</span></td>
+                <td class="text-end">
+                  <button class="btn btn-sm btn-outline-primary" data-bs-toggle="modal" data-bs-target="#modalPlan{{ p.id }}">
+                    <i class="fas fa-edit"></i>
+                  </button>
+                </td>
+              </tr>
+              {% endfor %}
+            </tbody>
+          </table>
+          {% else %}
+          <div class="text-center text-muted py-4">No hay planes registrados.</div>
+          {% endif %}
+        </div>
+      </div>
+
+      <!-- Nuevo plan -->
+      <div class="card border-0 shadow-sm" style="border-radius:12px;">
+        <div class="card-header fw-bold" style="background:linear-gradient(135deg,#28a745,#20c997); color:#fff;">
+          <i class="fas fa-plus me-2"></i>Nuevo Plan
+        </div>
+        <div class="card-body">
+          <form method="POST" action="{{ url_for('guardar_plan_suscripcion') }}">
+            <div class="mb-2"><label class="form-label small fw-semibold">Nombre *</label>
+              <input type="text" name="nombre" class="form-control form-control-sm" required placeholder="Ej. Plan Premium"></div>
+            <div class="mb-2"><label class="form-label small fw-semibold">Precio mensual (USD)</label>
+              <input type="number" name="precio_mensual" class="form-control form-control-sm" step="0.01" min="0" value="0"></div>
+            <div class="mb-2"><label class="form-label small fw-semibold">Beneficios</label>
+              <textarea name="beneficios" class="form-control form-control-sm" rows="2" placeholder="Consultas ilimitadas, exámenes, etc."></textarea></div>
+            <div class="mb-2"><label class="form-label small fw-semibold">Descripción</label>
+              <input type="text" name="descripcion" class="form-control form-control-sm"></div>
+            <div class="form-check mb-3"><input class="form-check-input" type="checkbox" name="activo" id="activoPlan" checked>
+              <label class="form-check-label small" for="activoPlan">Activo</label></div>
+            <button class="btn btn-success btn-sm w-100"><i class="fas fa-save me-1"></i>Crear plan</button>
+          </form>
+        </div>
+      </div>
+    </div>
+
+    <!-- Suscripciones activas -->
+    <div class="col-lg-7">
+      <div class="card border-0 shadow-sm" style="border-radius:12px;">
+        <div class="card-header fw-bold" style="background:linear-gradient(135deg,#667eea,#764ba2); color:#fff;">
+          <i class="fas fa-user-check me-2"></i>Suscripciones de Pacientes
+        </div>
+        <div class="card-body">
+          <!-- Asignar -->
+          <form method="POST" action="{{ url_for('asignar_suscripcion') }}" class="row g-2 mb-3 align-items-end border-bottom pb-3">
+            <div class="col-md-4"><label class="form-label small fw-semibold">Paciente</label>
+              <select name="paciente_id" class="form-select form-select-sm" required>
+                <option value="">— Seleccione —</option>
+                {% for p in pacientes %}<option value="{{ p.id }}">{{ p.apellido }}, {{ p.nombre }}</option>{% endfor %}
+              </select></div>
+            <div class="col-md-3"><label class="form-label small fw-semibold">Plan</label>
+              <select name="plan_id" class="form-select form-select-sm" required>
+                {% for p in planes if p.activo %}<option value="{{ p.id }}">{{ p.nombre }} (${{ '{:,.2f}'.format(p.precio_mensual) }})</option>{% endfor %}
+              </select></div>
+            <div class="col-md-2"><label class="form-label small fw-semibold">Inicio</label>
+              <input type="date" name="fecha_inicio" class="form-control form-control-sm" value="{{ hoy.isoformat() }}" required></div>
+            <div class="col-md-3"><button class="btn btn-primary btn-sm w-100"><i class="fas fa-user-plus me-1"></i>Asignar</button></div>
+          </form>
+
+          {% if suscripciones %}
+          <div class="table-responsive">
+            <table class="table table-sm table-hover align-middle mb-0">
+              <thead class="table-light">
+                <tr>
+                  <th>Paciente</th><th>Plan</th><th>Inicio</th><th>Próx. cobro</th>
+                  <th class="text-end">$/mes</th><th class="text-center">Estado</th><th class="text-center">Acciones</th>
+                </tr>
+              </thead>
+              <tbody>
+                {% for s in suscripciones %}
+                <tr class="{% if s.estado == 'vencida' %}table-warning{% endif %}">
+                  <td><strong>{{ s.paciente.apellido }}, {{ s.paciente.nombre }}</strong></td>
+                  <td>{{ s.plan.nombre }}</td>
+                  <td>{{ s.fecha_inicio.strftime('%d/%m/%Y') }}</td>
+                  <td>
+                    {{ s.proximo_cobro.strftime('%d/%m/%Y') if s.proximo_cobro else '—' }}
+                    {% if s.dias_para_cobro is not none and s.estado == 'activa' %}
+                      <div class="small {% if s.dias_para_cobro <= 3 %}text-danger{% else %}text-muted{% endif %}">
+                        {% if s.dias_para_cobro < 0 %}vencida hace {{ -s.dias_para_cobro }}d{% else %}en {{ s.dias_para_cobro }}d{% endif %}
+                      </div>
+                    {% endif %}
+                  </td>
+                  <td class="text-end">{{ '{:,.2f}'.format(s.plan.precio_mensual) }}</td>
+                  <td class="text-center">
+                    <span class="badge rounded-pill {% if s.estado=='activa' %}bg-success{% elif s.estado=='vencida' %}bg-warning text-dark{% else %}bg-secondary{% endif %}">
+                      {{ s.estado|capitalize }}
+                    </span>
+                  </td>
+                  <td class="text-center text-nowrap">
+                    {% if s.estado == 'activa' %}
+                    <form method="POST" action="{{ url_for('cobrar_suscripcion', id=s.id) }}" class="d-inline"
+                          onsubmit="return confirm('¿Generar factura de la cuota mensual?');">
+                      <button class="btn btn-sm btn-outline-success" title="Generar cobro mensual"><i class="fas fa-file-invoice-dollar"></i></button>
+                    </form>
+                    <form method="POST" action="{{ url_for('cancelar_suscripcion', id=s.id) }}" class="d-inline"
+                          onsubmit="return confirm('¿Cancelar la suscripción?');">
+                      <button class="btn btn-sm btn-outline-danger" title="Cancelar"><i class="fas fa-ban"></i></button>
+                    </form>
+                    {% endif %}
+                  </td>
+                </tr>
+                {% endfor %}
+              </tbody>
+            </table>
+          </div>
+          {% else %}
+          <div class="text-center text-muted py-4">No hay suscripciones registradas.</div>
+          {% endif %}
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Modales editar plan -->
+{% for p in planes %}
+<div class="modal fade" id="modalPlan{{ p.id }}" tabindex="-1">
+  <div class="modal-dialog">
+    <div class="modal-content">
+      <form method="POST" action="{{ url_for('guardar_plan_suscripcion') }}">
+        <div class="modal-header" style="background:linear-gradient(135deg,#667eea,#764ba2); color:#fff;">
+          <h6 class="modal-title">Editar Plan</h6>
+          <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+        </div>
+        <div class="modal-body">
+          <input type="hidden" name="plan_id" value="{{ p.id }}">
+          <div class="mb-2"><label class="form-label small fw-semibold">Nombre</label>
+            <input type="text" name="nombre" class="form-control form-control-sm" value="{{ p.nombre }}" required></div>
+          <div class="mb-2"><label class="form-label small fw-semibold">Precio mensual (USD)</label>
+            <input type="number" name="precio_mensual" class="form-control form-control-sm" step="0.01" min="0" value="{{ p.precio_mensual }}"></div>
+          <div class="mb-2"><label class="form-label small fw-semibold">Beneficios</label>
+            <textarea name="beneficios" class="form-control form-control-sm" rows="2">{{ p.beneficios or '' }}</textarea></div>
+          <div class="mb-2"><label class="form-label small fw-semibold">Descripción</label>
+            <input type="text" name="descripcion" class="form-control form-control-sm" value="{{ p.descripcion or '' }}"></div>
+          <div class="form-check"><input class="form-check-input" type="checkbox" name="activo" id="actP{{ p.id }}" {% if p.activo %}checked{% endif %}>
+            <label class="form-check-label small" for="actP{{ p.id }}">Activo</label></div>
+        </div>
+        <div class="modal-footer"><button class="btn btn-primary btn-sm">Guardar</button></div>
+      </form>
+    </div>
+  </div>
+</div>
+{% endfor %}
+{% endblock %}

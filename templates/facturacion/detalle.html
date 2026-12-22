@@ -394,6 +394,28 @@
             <span class="text-danger fw-bold">{{ '{:,.2f}'.format(factura.saldo_pendiente) }}</span>
           </div>
 
+          {% if anticipos %}
+          <div class="mb-3">
+            <label class="text-muted small mb-1">
+              <i class="fas fa-hand-holding-usd me-1"></i>Anticipos del paciente
+            </label>
+            {% for a in anticipos %}
+            <form method="POST" action="{{ url_for('aplicar_anticipo', id=factura.id) }}"
+                  class="d-flex justify-content-between align-items-center border rounded px-2 py-1 mb-1">
+              <input type="hidden" name="anticipo_id" value="{{ a.id }}">
+              <span class="small">Anticipo #{{ a.id }} — saldo <strong>{{ '{:,.2f}'.format(a.saldo) }}</strong></span>
+              <button type="submit" class="btn btn-sm btn-outline-success"
+                      onclick="return confirm('¿Aplicar el anticipo #{{ a.id }} a esta factura? Se usará hasta cubrir el saldo pendiente.');">
+                <i class="fas fa-check me-1"></i>Aplicar
+              </button>
+            </form>
+            {% endfor %}
+            <a href="{{ url_for('anticipos', paciente_id=factura.paciente_id) }}" class="small">
+              <i class="fas fa-cog me-1"></i>Gestionar anticipos
+            </a>
+          </div>
+          {% endif %}
+
           {% if factura.estado in ('borrador','emitida','parcial') %}
           <button class="btn btn-success w-100" data-bs-toggle="modal" data-bs-target="#modalPago">
             <i class="fas fa-dollar-sign me-2"></i>Registrar Pago

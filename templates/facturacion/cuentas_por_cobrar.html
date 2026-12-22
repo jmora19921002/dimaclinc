@@ -110,8 +110,12 @@
                 </span>
               </td>
               <td class="text-center">
-                <a href="{{ url_for('detalle_factura', id=f.id) }}" class="btn btn-sm btn-outline-primary">
+                <a href="{{ url_for('detalle_factura', id=f.id) }}" class="btn btn-sm btn-outline-primary me-1">
                   <i class="fas fa-dollar-sign me-1"></i>Pagar
+                </a>
+                <a href="{{ url_for('estado_cuenta', paciente_id=f.paciente_id) }}" target="_blank"
+                   class="btn btn-sm btn-outline-secondary" title="Estado de cuenta del paciente">
+                  <i class="fas fa-file-alt me-1"></i>Estado de cuenta
                 </a>
               </td>
             </tr>
