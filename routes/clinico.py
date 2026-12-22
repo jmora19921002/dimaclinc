@@ -530,6 +530,9 @@ def api_crear_paciente():
         direccion=(datos.get('direccion') or '').strip(),
         grupo_sanguineo=(datos.get('grupo_sanguineo') or '').strip() or None,
         alergias=(datos.get('alergias') or '').strip() or None,
+        alergias_ninguna=bool(datos.get('alergias_ninguna')),
+        antecedentes_medicos=(datos.get('antecedentes_medicos') or '').strip() or None,
+        alertas_medicas=(datos.get('alertas_medicas') or '').strip() or None,
     )
     try:
         db.session.add(paciente)

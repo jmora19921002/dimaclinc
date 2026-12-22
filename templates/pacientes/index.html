@@ -227,7 +227,9 @@ function verPaciente(id) {
                     </div>
                 </div>
                 ${p.direccion ? `<p><strong>Dirección:</strong> ${p.direccion}</p>` : ''}
-                ${p.alergias ? `<div class="alert alert-warning py-2"><strong>Alergias:</strong> ${p.alergias}</div>` : ''}
+                ${p.alergias ? `<div class="alert alert-warning py-2"><strong>Alergias:</strong> ${p.alergias}</div>` : (p.alergias_ninguna ? `<div class="alert alert-success py-2"><strong>Alergias:</strong> Ninguna conocida</div>` : '')}
+                ${p.alertas_medicas ? `<div class="alert alert-danger py-2"><strong><i class="fas fa-exclamation-triangle me-1"></i>Alerta médica:</strong> ${p.alertas_medicas}</div>` : ''}
+                ${p.antecedentes_medicos ? `<div class="alert alert-secondary py-2"><strong>Antecedentes:</strong> ${p.antecedentes_medicos}</div>` : ''}
             `;
         })
         .catch(() => {

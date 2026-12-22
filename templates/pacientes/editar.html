@@ -35,7 +35,7 @@
                                 <div class="mb-3">
                                     <label for="dni" class="form-label">Cédula/RIF *</label>
                                     <input type="text" class="form-control" id="dni" name="dni" required 
-                                           pattern="[0-9]{8}" maxlength="8" placeholder="12345678"
+                                           maxlength="12" placeholder="V-12345678"
                                            value="{{ paciente.dni }}">
                                     <div class="form-text">Ingrese el Cédula/RIF sin puntos ni espacios</div>
                                 </div>
@@ -101,21 +101,48 @@
                                     <label for="grupo_sanguineo" class="form-label">Grupo Sanguíneo</label>
                                     <select class="form-select" id="grupo_sanguineo" name="grupo_sanguineo">
                                         <option value="">Seleccione...</option>
-                                        <option value="A+">A+</option>
-                                        <option value="A-">A-</option>
-                                        <option value="B+">B+</option>
-                                        <option value="B-">B-</option>
-                                        <option value="AB+">AB+</option>
-                                        <option value="AB-">AB-</option>
-                                        <option value="O+">O+</option>
-                                        <option value="O-">O-</option>
+                                        <option value="A+"{% if paciente.grupo_sanguineo == 'A+' %}selected{% endif %}>A+</option>
+                                        <option value="A-"{% if paciente.grupo_sanguineo == 'A-' %}selected{% endif %}>A-</option>
+                                        <option value="B+"{% if paciente.grupo_sanguineo == 'B+' %}selected{% endif %}>B+</option>
+                                        <option value="B-"{% if paciente.grupo_sanguineo == 'B-' %}selected{% endif %}>B-</option>
+                                        <option value="AB+"{% if paciente.grupo_sanguineo == 'AB+' %}selected{% endif %}>AB+</option>
+                                        <option value="AB-"{% if paciente.grupo_sanguineo == 'AB-' %}selected{% endif %}>AB-</option>
+                                        <option value="O+"{% if paciente.grupo_sanguineo == 'O+' %}selected{% endif %}>O+</option>
+                                        <option value="O-"{% if paciente.grupo_sanguineo == 'O-' %}selected{% endif %}>O-</option>
                                     </select>
                                 </div>
 
                                 <div class="mb-3">
                                     <label for="alergias" class="form-label">Alergias</label>
-                                    <textarea class="form-control" id="alergias" name="alergias" rows="2" 
-                                              placeholder="Liste las alergias conocidas"></textarea>
+                                    <textarea class="form-control" id="alergias" name="alergias" rows="2"
+                                              placeholder="Medicamentos, alimentos, látex, etc.">{{ paciente.alergias or '' }}</textarea>
+                                    <div class="form-check mt-1">
+                                        <input class="form-check-input" type="checkbox" id="alergias_ninguna" name="alergias_ninguna" value="1" {% if paciente.alergias_ninguna %}checked{% endif %}>
+                                        <label class="form-check-label" for="alergias_ninguna">Ninguna conocida</label>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- Antecedentes y Alertas Médicas -->
+                        <div class="row mt-2">
+                            <div class="col-12">
+                                <div class="border border-danger border-opacity-25 rounded p-3 bg-danger bg-opacity-10">
+                                    <h6 class="text-danger mb-3">
+                                        <i class="fas fa-exclamation-circle me-2"></i>Antecedentes y Alertas Médicas
+                                    </h6>
+                                    <div class="row">
+                                        <div class="col-md-6 mb-3">
+                                            <label for="antecedentes_medicos" class="form-label">Antecedentes médicos / patológicos</label>
+                                            <textarea class="form-control" id="antecedentes_medicos" name="antecedentes_medicos" rows="3"
+                                                      placeholder="Enfermedades crónicas, cirugías previas, condiciones especiales...">{{ paciente.antecedentes_medicos or '' }}</textarea>
+                                        </div>
+                                        <div class="col-md-6 mb-3">
+                                            <label for="alertas_medicas" class="form-label">Alertas de conocimiento obligatorio</label>
+                                            <textarea class="form-control border-danger" id="alertas_medicas" name="alertas_medicas" rows="3"
+                                                      placeholder="Lo que el médico o enfermero DEBE saber antes de atenderlo...">{{ paciente.alertas_medicas or '' }}</textarea>
+                                        </div>
+                                    </div>
                                 </div>
                             </div>
                         </div>
@@ -198,9 +225,9 @@ document.getElementById('pacienteForm').addEventListener('submit', function(e) {
     const fechaNacimiento = document.getElementById('fecha_nacimiento').value;
     const genero = document.getElementById('genero').value;
 
-    // Validar Cédula/RIF
-    if (!/^\d{8}$/.test(dni)) {
-        alert('El Cédula/RIF debe tener exactamente 8 dígitos numéricos');
+    // Validar formato de cédula/RIF (prefijo opcional)
+    if (!/^[VJEGPC]-?\d{5,9}$|^\d{6,9}$/.test(dni.trim())) {
+        alert('La cédula/RIF no tiene un formato válido (ej. V-12345678)');
         e.preventDefault();
         return;
     }
@@ -265,12 +292,22 @@ document.querySelectorAll('input[name="tipo_afiliacion"]').forEach(radio => {
     });
 });
 
-// Validación en tiempo real del Cédula/RIF
-document.getElementById('dni').addEventListener('input', function() {
-    this.value = this.value.replace(/\D/g, ''); // Solo números
-    if (this.value.length > 8) {
-        this.value = this.value.slice(0, 8);
-    }
+// Normalizar la cédula: mayúsculas y prefijo con guion
+(function() {
+    const inp = document.getElementById('dni');
+    inp.addEventListener('input', function() {
+        let v = this.value.toUpperCase().replace(/\s+/g, '');
+        v = v.replace(/^([VJEGPC])[-\s]?(\d)/, '$1-$2');
+        v = v.replace(/[^VJEGPC\d\-]/g, '');
+        this.value = v.slice(0, 12);
+    });
+})();
+
+// "Ninguna conocida" limpia/deshabilita alergias
+document.getElementById('alergias_ninguna').addEventListener('change', function() {
+    const ta = document.getElementById('alergias');
+    if (this.checked) { ta.value=''; ta.disabled=true; }
+    else { ta.disabled=false; }
 });
 
 // Validación en tiempo real del teléfono

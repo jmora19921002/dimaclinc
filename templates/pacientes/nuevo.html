@@ -34,9 +34,27 @@
                                 
                                 <div class="mb-3">
                                     <label for="dni" class="form-label">Cédula/RIF *</label>
-                                    <input type="text" class="form-control" id="dni" name="dni" required 
-                                           pattern="[0-9]{8}" maxlength="8" placeholder="12345678">
-                                    <div class="form-text">Ingrese el Cédula/RIF sin puntos ni espacios</div>
+                                    <div class="input-group">
+                                        <input type="text" class="form-control" id="dni" name="dni" required
+                                               maxlength="12" placeholder="V-12345678">
+                                        <button type="button" class="btn btn-outline-primary" id="btnVerificarDni">
+                                            <i class="fas fa-check-double me-1"></i>Verificar
+                                        </button>
+                                    </div>
+                                    <div class="form-text">Ingrese la cédula/RIF (ej. V-12345678). Se verifica que no exista un paciente registrado.</div>
+                                    <div id="estadoDni" class="mt-1"></div>
+                                </div>
+                                <div id="alertaDuplicado" class="alert alert-danger d-none">
+                                    <i class="fas fa-exclamation-triangle me-2"></i>
+                                    <span id="textoDuplicado"></span>
+                                    <div class="mt-2">
+                                        <a href="#" id="linkFichaPaciente" class="btn btn-sm btn-outline-danger me-2">
+                                            <i class="fas fa-id-card me-1"></i>Ver ficha
+                                        </a>
+                                        <a href="{{ url_for('pacientes') }}" class="btn btn-sm btn-outline-secondary">
+                                            <i class="fas fa-list me-1"></i>Ir al listado
+                                        </a>
+                                    </div>
                                 </div>
 
                                 <div class="mb-3">
@@ -110,8 +128,36 @@
 
                                 <div class="mb-3">
                                     <label for="alergias" class="form-label">Alergias</label>
-                                    <textarea class="form-control" id="alergias" name="alergias" rows="2" 
-                                              placeholder="Liste las alergias conocidas"></textarea>
+                                    <textarea class="form-control" id="alergias" name="alergias" rows="2"
+                                              placeholder="Medicamentos, alimentos, látex, etc."></textarea>
+                                    <div class="form-check mt-1">
+                                        <input class="form-check-input" type="checkbox" id="alergias_ninguna" name="alergias_ninguna" value="1">
+                                        <label class="form-check-label" for="alergias_ninguna">Ninguna conocida</label>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- Antecedentes y Alertas Médicas -->
+                        <div class="row mt-2">
+                            <div class="col-12">
+                                <div class="border border-danger border-opacity-25 rounded p-3 bg-danger bg-opacity-10">
+                                    <h6 class="text-danger mb-3">
+                                        <i class="fas fa-exclamation-circle me-2"></i>Antecedentes y Alertas Médicas
+                                        <small class="text-muted fw-normal">(obligatorio revisar antes de la primera atención)</small>
+                                    </h6>
+                                    <div class="row">
+                                        <div class="col-md-6 mb-3">
+                                            <label for="antecedentes_medicos" class="form-label">Antecedentes médicos / patológicos</label>
+                                            <textarea class="form-control" id="antecedentes_medicos" name="antecedentes_medicos" rows="3"
+                                                      placeholder="Enfermedades crónicas (hipertensión, diabetes, asma...), cirugías previas, condiciones especiales..."></textarea>
+                                        </div>
+                                        <div class="col-md-6 mb-3">
+                                            <label for="alertas_medicas" class="form-label">Alertas de conocimiento obligatorio</label>
+                                            <textarea class="form-control border-danger" id="alertas_medicas" name="alertas_medicas" rows="3"
+                                                      placeholder="Lo que el médico o enfermero DEBE saber antes de atenderlo: tratamientos actuales, discapacidades, observaciones críticas..."></textarea>
+                                        </div>
+                                    </div>
                                 </div>
                             </div>
                         </div>
@@ -189,17 +235,117 @@
 </div>
 
 <script>
+// ===== Verificación de cédula (evitar duplicados) =====
+const inputDni = document.getElementById('dni');
+const btnVerificar = document.getElementById('btnVerificarDni');
+const estadoDni = document.getElementById('estadoDni');
+const alertaDup = document.getElementById('alertaDuplicado');
+const form = document.getElementById('pacienteForm');
+let cedulaVerificada = null;   // valor de cédula que pasó la verificación
+let cedulaDisponible = false;  // true si la cédula NO existe y el form está habilitado
+
+function controlesDelForm() {
+    return form.querySelectorAll('input, select, textarea, button');
+}
+
+function bloquearRestooForm() {
+    controlesDelForm().forEach(el => {
+        if (el === inputDni || el === btnVerificar) return;
+        if (alertaDup.contains(el)) return;
+        el.disabled = true;
+    });
+}
+
+function habilitarRestoForm() {
+    controlesDelForm().forEach(el => {
+        if (el === inputDni || el === btnVerificar) return;
+        el.disabled = false;
+    });
+    // Respetar "Ninguna conocida" si sigue marcado
+    if (document.getElementById('alergias_ninguna').checked) {
+        document.getElementById('alergias').disabled = true;
+    }
+}
+
+function marcarEstado(html, tipo) {
+    estadoDni.innerHTML = html
+        ? `<span class="badge bg-${tipo}">${html}</span>` : '';
+}
+
+async function verificarCedula() {
+    const cedula = inputDni.value.trim();
+    alertaDup.classList.add('d-none');
+    if (!cedula) {
+        marcarEstado('', 'secondary');
+        bloquearRestooForm();
+        cedulaVerificada = null; cedulaDisponible = false;
+        return;
+    }
+    btnVerificar.disabled = true;
+    marcarEstado('<i class="fas fa-spinner fa-spin"></i> Verificando...', 'info');
+    try {
+        const r = await fetch(`/api/pacientes/verificar?cedula=${encodeURIComponent(cedula)}`);
+        const data = await r.json();
+        if (data.exists) {
+            const p = data.paciente;
+            document.getElementById('textoDuplicado').innerHTML =
+                `Ya existe un paciente registrado con la cédula <strong>${p.dni}</strong>: ` +
+                `<strong>${p.nombre_completo}</strong>${p.fecha_registro ? ` (registrado el ${p.fecha_registro})` : ''}. ` +
+                `No se puede crear un registro duplicado.`;
+            document.getElementById('linkFichaPaciente').href = `/pacientes/${p.id}/editar`;
+            alertaDup.classList.remove('d-none');
+            marcarEstado('Cédula ya registrada', 'danger');
+            bloquearRestooForm();
+            cedulaVerificada = cedula; cedulaDisponible = false;
+        } else {
+            alertaDup.classList.add('d-none');
+            marcarEstado('Cédula disponible — complete el registro', 'success');
+            habilitarRestoForm();
+            cedulaVerificada = cedula; cedulaDisponible = true;
+        }
+    } catch (e) {
+        marcarEstado('No se pudo verificar la cédula', 'warning');
+        bloquearRestooForm();
+        cedulaDisponible = false;
+    } finally {
+        btnVerificar.disabled = false;
+    }
+}
+
+btnVerificar.addEventListener('click', verificarCedula);
+inputDni.addEventListener('blur', function() {
+    if (this.value.trim().length >= 4) verificarCedula();
+});
+// Si cambia la cédula tras verificar, se invalida la verificación previa
+inputDni.addEventListener('input', function() {
+    if (cedulaDisponible && this.value.trim() !== cedulaVerificada) {
+        alertaDup.classList.add('d-none');
+        marcarEstado('', 'secondary');
+        bloquearRestooForm();
+        cedulaDisponible = false;
+    }
+});
+
+// Estado inicial: solo la cédula está habilitada
+bloquearRestooForm();
+
 // Validación del formulario
 document.getElementById('pacienteForm').addEventListener('submit', function(e) {
-    const dni = document.getElementById('dni').value;
+    // Exigir verificación previa de cédula
+    if (!cedulaDisponible || inputDni.value.trim() !== cedulaVerificada) {
+        e.preventDefault();
+        verificarCedula();
+        return;
+    }
+    const dni = inputDni.value.trim();
     const nombre = document.getElementById('nombre').value;
     const apellido = document.getElementById('apellido').value;
     const fechaNacimiento = document.getElementById('fecha_nacimiento').value;
     const genero = document.getElementById('genero').value;
 
-    // Validar Cédula/RIF
-    if (!/^\d{8}$/.test(dni)) {
-        alert('El Cédula/RIF debe tener exactamente 8 dígitos numéricos');
+    // Validar formato de cédula/RIF (acepta prefijo V/J/E/G/P/C o solo números)
+    if (!/^[VJEGPC]-?\d{5,9}$|^\d{6,9}$/.test(dni)) {
+        alert('La cédula/RIF no tiene un formato válido (ej. V-12345678)');
         e.preventDefault();
         return;
     }
@@ -264,11 +410,24 @@ document.querySelectorAll('input[name="tipo_afiliacion"]').forEach(radio => {
     });
 });
 
-// Validación en tiempo real del Cédula/RIF
-document.getElementById('dni').addEventListener('input', function() {
-    this.value = this.value.replace(/\D/g, ''); // Solo números
-    if (this.value.length > 8) {
-        this.value = this.value.slice(0, 8);
+// Normalizar la cédula: mayúsculas y un solo guion tras el prefijo
+inputDni.addEventListener('input', function() {
+    let v = this.value.toUpperCase().replace(/\s+/g, '');
+    v = v.replace(/^([VJEGPC])[-\s]?(\d)/, '$1-$2');
+    v = v.replace(/[^VJEGPC\d\-]/g, '');
+    this.value = v.slice(0, 12);
+});
+
+// Si marca "Ninguna conocida", limpia y deshabilita el campo de alergias
+document.getElementById('alergias_ninguna').addEventListener('change', function() {
+    const ta = document.getElementById('alergias');
+    if (this.checked) {
+        ta.value = '';
+        ta.disabled = true;
+        ta.placeholder = 'Marcado como "Ninguna conocida"';
+    } else {
+        ta.disabled = false;
+        ta.placeholder = 'Medicamentos, alimentos, látex, etc.';
     }
 });
 
@@ -280,7 +439,14 @@ document.getElementById('telefono').addEventListener('input', function() {
 // Función para limpiar el formulario
 function limpiarFormulario() {
     if (confirm('¿Está seguro de que desea limpiar todos los campos?')) {
-        document.getElementById('pacienteForm').reset();
+        form.reset();
+        // Reiniciar estado de verificación de cédula
+        cedulaVerificada = null;
+        cedulaDisponible = false;
+        alertaDup.classList.add('d-none');
+        marcarEstado('', 'secondary');
+        document.getElementById('alergias').disabled = false;
+        bloquearRestooForm();
     }
 }
 

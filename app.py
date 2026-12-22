@@ -1176,7 +1176,7 @@ class LogAuditoria(db.Model):
 
 class Paciente(db.Model):
     id = db.Column(db.Integer, primary_key=True)
-    dni = db.Column(db.String(20), unique=True, nullable=False)
+    dni = db.Column(db.String(20), unique=True, index=True, nullable=False)
     nombre = db.Column(db.String(100), nullable=False)
     apellido = db.Column(db.String(100), nullable=False)
     fecha_nacimiento = db.Column(db.Date, nullable=False)
@@ -1189,6 +1189,10 @@ class Paciente(db.Model):
     uuid_token = db.Column(db.String(64), unique=True)
     grupo_sanguineo = db.Column(db.String(10))
     alergias = db.Column(db.Text)
+    alergias_ninguna = db.Column(db.Boolean, default=False)
+    # Antecedentes críticos capturados en el registro inicial
+    antecedentes_medicos = db.Column(db.Text)   # enfermedades crónicas, cirugías previas, etc.
+    alertas_medicas = db.Column(db.Text)       # observaciones críticas que el personal debe saber
     # Afiliación (exclusiva: seguro O empresa)
     seguro_id = db.Column(db.Integer, db.ForeignKey('seguro.id'), nullable=True)
     empresa_afiliadora_id = db.Column(db.Integer, db.ForeignKey('empresa_afiliadora.id'), nullable=True)
@@ -2567,11 +2571,37 @@ def permisos():
 def auditoria():
     return render_template('auditoria/index.html')
 
+@app.route('/api/pacientes/verificar')
+@login_required
+def api_verificar_paciente():
+    """Verifica si una cédula/RIF ya está registrada. Usado por el formulario
+de nuevo paciente para evitar duplicados antes de habilitar el registro."""
+    cedula = (request.args.get('cedula') or '').strip()
+    if not cedula:
+        return jsonify({'exists': False, 'paciente': None})
+    p = Paciente.query.filter_by(dni=cedula).first()
+    if not p:
+        return jsonify({'exists': False, 'paciente': None})
+    return jsonify({
+        'exists': True,
+        'paciente': {
+            'id': p.id,
+            'dni': p.dni,
+            'nombre': p.nombre,
+            'apellido': p.apellido,
+            'nombre_completo': f'{p.nombre} {p.apellido}',
+            'telefono': p.telefono or '',
+            'email': p.email or '',
+            'fecha_registro': p.fecha_registro.strftime('%d/%m/%Y') if p.fecha_registro else '',
+        }
+    })
+
+
 @app.route('/pacientes/nuevo', methods=['GET', 'POST'])
 @login_required
 def nuevo_paciente():
     if request.method == 'POST':
-        dni = request.form['dni']
+        dni = request.form['dni'].strip()
         if Paciente.query.filter_by(dni=dni).first():
             flash('Ya existe un paciente con ese Cédula/RIF.', 'danger')
             return render_template('pacientes/nuevo.html',
@@ -2589,13 +2619,17 @@ def nuevo_paciente():
             email=request.form.get('email', ''),
             direccion=request.form.get('direccion', ''),
             seguro_id=seguro_id,
-            empresa_afiliadora_id=empresa_id
+            empresa_afiliadora_id=empresa_id,
+            alergias=(request.form.get('alergias') or '').strip() or None,
+            alergias_ninguna=bool(request.form.get('alergias_ninguna')),
+            antecedentes_medicos=(request.form.get('antecedentes_medicos') or '').strip() or None,
+            alertas_medicas=(request.form.get('alertas_medicas') or '').strip() or None,
         )
         db.session.add(paciente)
         db.session.commit()
         flash('Paciente registrado exitosamente')
         return redirect(url_for('pacientes'))
-    
+
     return render_template('pacientes/nuevo.html',
                            seguros=Seguro.query.all(), empresas=EmpresaAfiliadora.query.all())
 
@@ -2620,6 +2654,10 @@ def editar_paciente(id):
         paciente.direccion = request.form.get('direccion', '')
         paciente.seguro_id = int(request.form['seguro_id']) if tipo_afiliacion == 'seguro' and request.form.get('seguro_id') else None
         paciente.empresa_afiliadora_id = int(request.form['empresa_afiliadora_id']) if tipo_afiliacion == 'empresa' and request.form.get('empresa_afiliadora_id') else None
+        paciente.alergias = (request.form.get('alergias') or '').strip() or None
+        paciente.alergias_ninguna = bool(request.form.get('alergias_ninguna'))
+        paciente.antecedentes_medicos = (request.form.get('antecedentes_medicos') or '').strip() or None
+        paciente.alertas_medicas = (request.form.get('alertas_medicas') or '').strip() or None
         db.session.commit()
         flash('Paciente actualizado exitosamente')
         return redirect(url_for('pacientes'))
@@ -2649,6 +2687,9 @@ def detalle_paciente(id):
         'direccion': paciente.direccion or '',
         'grupo_sanguineo': paciente.grupo_sanguineo or '',
         'alergias': paciente.alergias or '',
+        'alergias_ninguna': bool(paciente.alergias_ninguna),
+        'antecedentes_medicos': paciente.antecedentes_medicos or '',
+        'alertas_medicas': paciente.alertas_medicas or '',
         'afiliacion': afiliacion,
         'fecha_registro': paciente.fecha_registro.strftime('%d/%m/%Y') if paciente.fecha_registro else ''
     })
@@ -9330,6 +9371,10 @@ with app.app_context():
             _add_columna('honorario_asignado', 'profesional_tipo', "VARCHAR(10) DEFAULT 'medico'")
             _add_columna('honorario_asignado', 'enfermera_id', 'INTEGER')
             _add_columna('pago_honorario', 'enfermera_id', 'INTEGER')
+            # Paciente: antecedentes médicos y alertas críticas (registro inicial)
+            _add_columna('paciente', 'alergias_ninguna', 'BOOLEAN DEFAULT FALSE')
+            _add_columna('paciente', 'antecedentes_medicos', 'TEXT')
+            _add_columna('paciente', 'alertas_medicas', 'TEXT')
             if not _es_sqlite:
                 # SQLite no permite ALTER COLUMN; en bases nuevas la columna ya nace nullable
                 _conn.execute(_sql_text(

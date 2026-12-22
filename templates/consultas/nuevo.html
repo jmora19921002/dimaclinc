@@ -39,6 +39,7 @@
                                 <div class="invalid-feedback">
                                     Por favor selecciona un paciente.
                                 </div>
+                                <div id="alertaPacienteConsulta"></div>
                             </div>
 
                             <!-- Selección de Médico -->
@@ -302,6 +303,30 @@ const pacientesData = {};
     }
     document.getElementById('paciente_id').addEventListener('change', actualizarCamposCorreo);
     window.addEventListener('DOMContentLoaded', actualizarCamposCorreo);
+
+    // Alerta rápida de antecedentes/alertas del paciente seleccionado
+    const alertaPc = document.getElementById('alertaPacienteConsulta');
+    function cargarAlertaPaciente() {
+        const pid = document.getElementById('paciente_id').value;
+        alertaPc.innerHTML = '';
+        if (!pid) return;
+        fetch(`/pacientes/${pid}/detalle`)
+            .then(r => r.json())
+            .then(p => {
+                let html = '';
+                if (p.alergias) html += `<div class="alert alert-warning alert-sm py-1 px-2 mt-2 mb-0"><i class="fas fa-allergies me-1"></i><strong>Alergias:</strong> ${p.alergias}</div>`;
+                else if (p.alergias_ninguna) html += `<div class="alert alert-success alert-sm py-1 px-2 mt-2 mb-0"><i class="fas fa-check me-1"></i>Alergias: ninguna conocida</div>`;
+                if (p.alertas_medicas) html += `<div class="alert alert-danger alert-sm py-1 px-2 mt-2 mb-0"><i class="fas fa-exclamation-triangle me-1"></i><strong>Alerta:</strong> ${p.alertas_medicas}</div>`;
+                if (p.antecedentes_medicos) html += `<div class="alert alert-secondary alert-sm py-1 px-2 mt-2 mb-0"><i class="fas fa-notes-medical me-1"></i><strong>Antecedentes:</strong> ${p.antecedentes_medicos}</div>`;
+                alertaPc.innerHTML = html;
+            })
+            .catch(() => {});
+    }
+    document.getElementById('paciente_id').addEventListener('change', cargarAlertaPaciente);
+    // Re-evaluar cuando el modal de nuevo paciente seleccione uno
+    const _obs = new MutationObserver(cargarAlertaPaciente);
+    _obs.observe(alertaPc, { childList: false });
+    window.pacienteCreadoCallback = function() { setTimeout(cargarAlertaPaciente, 100); };
 // Modal y lógica para enviar orden de exámenes a laboratorio tras guardar consulta
 function mostrarModalOrdenLaboratorio(callback) {
     let modalHtml = `
