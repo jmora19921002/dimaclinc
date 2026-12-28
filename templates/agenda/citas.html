@@ -23,6 +23,7 @@
                         <option value="programada">Programada</option>
                         <option value="confirmada">Confirmada</option>
                         <option value="completada">Completada</option>
+                        <option value="no_show">No se presentó</option>
                         <option value="cancelada">Cancelada</option>
                     </select>
                 </div>
@@ -57,11 +58,50 @@
                             <td>{{ c.motivo or '-' }}</td>
                             <td><span class="badge bg-info">{{ c.tipo }}</span></td>
                             <td>
-                                <span class="badge {% if c.estado == 'programada' %}bg-warning{% elif c.estado == 'confirmada' %}bg-success{% elif c.estado == 'completada' %}bg-primary{% else %}bg-secondary{% endif %}">
-                                    {{ c.estado }}
+                                <span class="badge {% if c.estado == 'programada' %}bg-warning{% elif c.estado == 'confirmada' %}bg-success{% elif c.estado == 'completada' %}bg-primary{% elif c.estado == 'no_show' %}bg-danger{% else %}bg-secondary{% endif %}">
+                                    {{ c.estado.replace('_',' ') }}
                                 </span>
+                                {% if c.en_espera %}<span class="badge bg-info text-dark" title="En lista de espera"><i class="fas fa-hourglass-half"></i></span>{% endif %}
                             </td>
-                            <td>
+                            <td class="text-nowrap">
+                                {% if c.estado == 'programada' %}
+                                <form method="POST" action="{{ url_for('cambiar_estado_cita', id=c.id) }}" class="d-inline">
+                                    <input type="hidden" name="estado" value="confirmada">
+                                    <button type="submit" class="btn btn-sm btn-success" title="Marcar como confirmada"><i class="fas fa-check"></i></button>
+                                </form>
+                                {% endif %}
+                                {% if c.estado in ('programada','confirmada') %}
+                                <form method="POST" action="{{ url_for('cambiar_estado_cita', id=c.id) }}" class="d-inline">
+                                    <input type="hidden" name="estado" value="completada">
+                                    <button type="submit" class="btn btn-sm btn-primary" title="Marcar como atendida"><i class="fas fa-stethoscope"></i></button>
+                                </form>
+                                <form method="POST" action="{{ url_for('cambiar_estado_cita', id=c.id) }}" class="d-inline">
+                                    <input type="hidden" name="estado" value="no_show">
+                                    <button type="submit" class="btn btn-sm btn-outline-danger" title="No se presentó"><i class="fas fa-user-times"></i></button>
+                                </form>
+                                {% endif %}
+                                {% if c.estado == 'no_show' %}
+                                <form method="POST" action="{{ url_for('cambiar_estado_cita', id=c.id) }}" class="d-inline">
+                                    <input type="hidden" name="estado" value="programada">
+                                    <button type="submit" class="btn btn-sm btn-outline-warning" title="Reagendar como programada"><i class="fas fa-undo"></i></button>
+                                </form>
+                                {% endif %}
+                                {% set tel = (c.paciente.telefono or '')|replace(' ','')|replace('-','')|replace('.','')|replace('(','')|replace(')','') %}
+                                {% if tel %}
+                                {% if tel.startswith('0') %}{% set tel = '58' ~ tel[1:] %}{% elif not tel.startswith('58') %}{% set tel = '58' ~ tel %}{% endif %}
+                                {% set msg = 'Hola ' ~ c.paciente.nombre ~ ', le recordamos su cita médica el ' ~ c.fecha_hora.strftime('%d/%m/%Y') ~ ' a las ' ~ c.fecha_hora.strftime('%H:%M') ~ ' con el Dr(a). ' ~ c.medico.apellido ~ '. Por favor confirme su asistencia.' %}
+                                <a href="https://wa.me/{{ tel }}?text={{ msg|urlencode }}" target="_blank" class="btn btn-sm btn-outline-success"
+                                   title="Enviar recordatorio por WhatsApp"
+                                   onclick="fetch('{{ url_for('recordatorio_cita', id=c.id) }}', {method:'POST'});">
+                                    <i class="fab fa-whatsapp"></i>
+                                </a>
+                                {% endif %}
+                                <form method="POST" action="{{ url_for('toggle_espera_cita', id=c.id) }}" class="d-inline">
+                                    <button type="submit" class="btn btn-sm {% if c.en_espera %}btn-info{% else %}btn-outline-info{% endif %}"
+                                            title="{{ 'Quitar de' if c.en_espera else 'Agregar a' }} lista de espera">
+                                        <i class="fas fa-hourglass-half"></i>
+                                    </button>
+                                </form>
                                 <button class="btn btn-sm btn-warning" onclick="abrirReagendar({{ c.id }}, '{{ c.fecha_hora.strftime("%Y-%m-%dT%H:%M") }}')" title="Reagendar">
                                     <i class="fas fa-calendar-plus"></i>
                                 </button>

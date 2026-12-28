@@ -22,28 +22,11 @@ def create_tables():
         print("[OK] Tablas creadas exitosamente")
 
 def create_admin_user():
-    """Crear usuario administrador inicial"""
-    print("Creando usuario administrador...")
-    with app.app_context():
-        # Verificar si ya existe un usuario admin
-        admin = Usuario.query.filter_by(username='admin').first()
-        if admin:
-            print("✓ Usuario administrador ya existe")
-            return
-        
-        # Crear usuario administrador
-        admin_user = Usuario(
-            username='admin',
-            email='admin@medisoft.com',
-            password_hash=generate_password_hash('admin123'),
-            rol='administrador'
-        )
-        
-        db.session.add(admin_user)
-        db.session.commit()
-        print("✓ Usuario administrador creado")
-        print("  Usuario: admin")
-        print("  Contraseña: admin123")
+    """NO crear usuario admin por defecto (seguridad).
+    Los usuarios iniciales se crean con la herramienta del vendor (vendor_tool.py),
+    que genera el usuario 'soporte' con contraseña aleatoria."""
+    print("Creación de usuario admin deshabilitada por seguridad.")
+    print("Use vendor_tool.py para crear el usuario de soporte.")
 
 def create_sample_data():
     """Crear datos de ejemplo"""

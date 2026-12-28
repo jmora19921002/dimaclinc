@@ -3,149 +3,432 @@
 {% block title %}Recepción{% endblock %}
 
 {% block content %}
-<div class="container-fluid mt-4">
-    <div class="d-flex justify-content-between align-items-center mb-3">
-        <h2><i class="fas fa-clinic-medical"></i> Recepción de Pacientes</h2>
-        <a href="{{ url_for('registrar_recepcion') }}" class="btn btn-primary">
-            <i class="fas fa-user-plus"></i> Registrar Llegada
-        </a>
+<link rel="stylesheet" href="{{ url_for('static', filename='css/clinc-modern.css') }}">
+
+<div class="main">
+    <div class="topbar">
+        <div class="topbar__search">
+            <i class="fas fa-search"></i>
+            <input type="text" id="searchInput" placeholder="Buscar por paciente, médico o motivo...">
+        </div>
+        <div class="flex items-center gap-4">
+            <a href="{{ url_for('registrar_recepcion') }}" class="button button--primary">
+                <i class="fas fa-user-plus"></i>
+                Registrar Llegada
+            </a>
+        </div>
     </div>
 
-    <div class="row">
-        <div class="col-lg-7 mb-4">
-            <div class="card shadow-sm">
-                <div class="card-header bg-warning">
-                    <h5 class="mb-0"><i class="fas fa-hourglass-half me-2"></i>Cola de Espera ({{ cola|length }})</h5>
-                </div>
-                <div class="card-body">
-                    {% if cola %}
-                    <div class="table-responsive">
-                        <table class="table table-hover">
-                            <thead>
-                                <tr>
-                                    <th>Prioridad</th>
-                                    <th>Paciente</th>
-                                    <th>Llegada</th>
-                                    <th>Motivo</th>
-                                    <th>Acciones</th>
-                                </tr>
-                            </thead>
-                            <tbody>
-                                {% for r in cola %}
-                                <tr>
-                                    <td>
-                                        {% if r.prioridad == 'urgente' %}
-                                            <span class="badge bg-danger">Urgente</span>
-                                        {% elif r.prioridad == 'alta' %}
-                                            <span class="badge bg-warning">Alta</span>
-                                        {% elif r.prioridad == 'normal' %}
-                                            <span class="badge bg-info">Normal</span>
-                                        {% else %}
-                                            <span class="badge bg-secondary">Baja</span>
-                                        {% endif %}
-                                    </td>
-                                    <td>{{ r.paciente.nombre }} {{ r.paciente.apellido }}</td>
-                                    <td>{{ r.fecha_llegada.strftime('%H:%M') }}</td>
-                                    <td>{{ r.motivo }}</td>
-                                    <td>
-                                        <form method="POST" action="{{ url_for('atender_recepcion', id=r.id) }}" class="d-inline">
-                                            <button type="submit" class="btn btn-sm btn-success" title="Pasar a atención">
-                                                <i class="fas fa-user-md"></i> Atender
-                                            </button>
-                                        </form>
-                                    </td>
-                                </tr>
-                                {% endfor %}
-                            </tbody>
-                        </table>
-                    </div>
-                    {% else %}
-                    <div class="alert alert-info mb-0">
-                        <i class="fas fa-check-circle"></i> No hay pacientes en espera.
-                    </div>
-                    {% endif %}
-                </div>
+    <div style="padding: 2rem;">
+        <!-- Page Head -->
+        <div class="page-head">
+            <span class="eyebrow">Atención al Paciente</span>
+            <h1>Recepción</h1>
+            <p>Gestiona la llegada de pacientes y deriva cada caso a su área de atención</p>
+            <div class="page-head__meta">
+                <span class="badge badge--warning">{{ cola|length }} en espera</span>
+                <span class="badge badge--primary">{{ por_destino.values()|map('length')|sum }} derivados</span>
+                <span class="badge badge--success">{{ atendidos_hoy }} atendidos hoy</span>
             </div>
         </div>
 
-        <div class="col-lg-5">
-            <div class="card shadow-sm">
-                <div class="card-header bg-primary text-white">
-                    <h5 class="mb-0"><i class="fas fa-stethoscope me-2"></i>En Atención ({{ en_atencion|length }})</h5>
-                </div>
-                <div class="card-body">
-                    {% if en_atencion %}
-                        {% for r in en_atencion %}
-                        <div class="border rounded p-3 mb-3">
-                            <div class="d-flex justify-content-between">
-                                <div>
-                                    <strong>{{ r.paciente.nombre }} {{ r.paciente.apellido }}</strong><br>
-                                    <small>{{ r.motivo }}</small><br>
-                                    <small class="text-muted">
-                                        {% if r.medico_asignado %}Médico: {{ r.medico_asignado.nombre }} {{ r.medico_asignado.apellido }}{% endif %}
-                                    </small>
-                                </div>
-                                <form method="POST" action="{{ url_for('completar_recepcion', id=r.id) }}">
-                                    <button type="submit" class="btn btn-sm btn-success">
-                                        <i class="fas fa-check"></i> Completar
-                                    </button>
-                                </form>
-                            </div>
-                        </div>
-                        {% endfor %}
-                    {% else %}
-                    <div class="alert alert-info mb-0">
-                        <i class="fas fa-info-circle"></i> No hay pacientes en atención actualmente.
-                    </div>
-                    {% endif %}
+        <!-- KPI Cards -->
+        <div class="grid grid--4" style="margin-bottom: 2rem;">
+            <div class="kpi-card" style="--kpi-color: var(--color-amber); --kpi-tint: var(--color-amber-soft);">
+                <div class="kpi-card__icon"><i class="fas fa-hourglass-half"></i></div>
+                <div class="kpi-card__value">{{ cola|length }}</div>
+                <div class="kpi-card__label">En Espera</div>
+                <div class="kpi-card__trend"><span>Cola de recepción</span></div>
+            </div>
+            <div class="kpi-card" style="--kpi-color: var(--color-blue); --kpi-tint: var(--color-blue-soft);">
+                <div class="kpi-card__icon"><i class="fas fa-share"></i></div>
+                <div class="kpi-card__value">{{ por_destino.values()|map('length')|sum }}</div>
+                <div class="kpi-card__label">Derivados Pendientes</div>
+                <div class="kpi-card__trend"><span>En sus áreas</span></div>
+            </div>
+            <div class="kpi-card" style="--kpi-color: var(--color-green); --kpi-tint: var(--color-green-soft);">
+                <div class="kpi-card__icon"><i class="fas fa-check-circle"></i></div>
+                <div class="kpi-card__value">{{ atendidos_hoy }}</div>
+                <div class="kpi-card__label">Atendidos Hoy</div>
+                <div class="kpi-card__trend kpi-card__trend--up"><i class="fas fa-arrow-up"></i><span>Hoy</span></div>
+            </div>
+            <div class="kpi-card" style="--kpi-color: var(--color-teal); --kpi-tint: var(--color-teal-soft);">
+                <div class="kpi-card__icon"><i class="fas fa-bed"></i></div>
+                <div class="kpi-card__value">{{ camas_ocupadas }}/{{ camas|length }}</div>
+                <div class="kpi-card__label">Camas Ocupadas</div>
+                <div class="kpi-card__trend"><span>Hospitalización</span></div>
+            </div>
+        </div>
+
+        <!-- Tabs por área -->
+        <div class="card">
+            <div class="card__head">
+                <div>
+                    <h2>Pacientes por Área de Atención</h2>
+                    <p>Selecciona el área para ver los pacientes pendientes</p>
                 </div>
             </div>
+            <div style="padding: 1rem 1.5rem 0; display:flex; gap:.5rem; flex-wrap:wrap;" id="tabsRecepcion">
+                <button class="button button--primary button--sm tab-btn active" data-tab="cola">
+                    <i class="fas fa-hourglass-half"></i> Cola de Espera
+                    <span class="badge bg-warning text-dark ms-1">{{ cola|length }}</span>
+                </button>
+                {% for key, info in destinos.items() %}
+                <button class="button button--ghost button--sm tab-btn" data-tab="{{ key }}">
+                    <i class="fas {{ info.icon }}"></i> {{ info.label }}
+                    <span class="badge bg-secondary ms-1">{{ por_destino[key]|length }}</span>
+                </button>
+                {% endfor %}
+                <button class="button button--ghost button--sm tab-btn" data-tab="camas">
+                    <i class="fas fa-bed"></i> Hospitalización (Camas)
+                    <span class="badge bg-success ms-1">{{ camas_ocupadas }}/{{ camas|length }}</span>
+                </button>
+            </div>
 
-            <div class="card shadow-sm mt-4">
-                <div class="card-header bg-success text-white">
-                    <h5 class="mb-0"><i class="fas fa-bed me-2"></i>Estado de Camas</h5>
-                </div>
-                <div class="card-body">
-                    {% if camas %}
-                    <div class="row">
-                        {% for cama in camas %}
-                        <div class="col-6 mb-2">
-                            <div class="card {% if cama.ocupada %}border-danger{% else %}border-success{% endif %} py-2">
-                                <div class="card-body py-1 text-center">
-                                    <div class="h6 mb-1">{{ cama.numero }}</div>
+            <div class="card__body" style="padding: 0;">
+                <!-- ============ COLA DE ESPERA ============ -->
+                <div class="tab-panel" id="panel-cola">
+                    {% if cola %}
+                    <div style="max-height: 600px; overflow-y: auto;">
+                        {% for r in cola %}
+                        <div class="patient-card recep-card" style="margin:0; border-bottom:1px solid var(--color-gray-200); border-radius:0; padding:1.5rem;"
+                             data-search="{{ (r.paciente.nombre ~ ' ' ~ r.paciente.apellido ~ ' ' ~ (r.motivo or '') ~ ' ' ~ (r.medico_asignado.nombre ~ ' ' ~ r.medico_asignado.apellido if r.medico_asignado else '') ~ ' ' ~ r.prioridad)|lower }}">
+                            <div class="patient-card__avatar">{{ r.paciente.nombre[0] }}{{ r.paciente.apellido[0] }}</div>
+                            <div class="patient-card__info" style="flex:1;">
+                                <div class="flex justify-between items-center">
                                     <div>
-                                        <span class="badge {% if cama.ocupada %}bg-danger{% else %}bg-success{% endif %} badge-sm">
-                                            {{ 'Ocupada' if cama.ocupada else 'Disponible' }}
+                                        <strong>{{ r.paciente.nombre }} {{ r.paciente.apellido }}</strong>
+                                        <span class="text-muted" style="margin-left:1rem;">{{ r.paciente.dni }}</span>
+                                    </div>
+                                    <div class="flex gap-2">
+                                        {% if r.prioridad == 'urgente' %}<span class="badge badge--danger">Urgente</span>
+                                        {% elif r.prioridad == 'alta' %}<span class="badge badge--warning">Alta</span>
+                                        {% elif r.prioridad == 'normal' %}<span class="badge badge--primary">Normal</span>
+                                        {% else %}<span class="badge badge--gray">Baja</span>{% endif %}
+                                    </div>
+                                </div>
+                                <div class="flex justify-between items-center" style="margin-top:.5rem;">
+                                    <div>
+                                        <span class="text-muted" style="margin-right:1rem;">
+                                            <i class="fas fa-clock"></i> Llegada {{ r.fecha_llegada.strftime('%H:%M') if r.fecha_llegada }}
+                                        </span>
+                                        <span class="text-muted">
+                                            <i class="fas fa-user-md"></i> {{ r.medico_asignado.nombre ~ ' ' ~ r.medico_asignado.apellido if r.medico_asignado else 'Sin médico pref.' }}
                                         </span>
                                     </div>
-                                    {% if cama.ocupada and cama.paciente %}
-                                    <small class="d-block text-muted mt-1">
-                                        {{ cama.paciente.nombre }} {{ cama.paciente.apellido }}
-                                    </small>
-                                    {% endif %}
+                                </div>
+                                <div style="margin-top:.75rem; padding:.75rem; background:var(--color-gray-100); border-radius:var(--radius-lg);">
+                                    <small class="text-muted"><strong>Motivo:</strong> {{ r.motivo or '—' }}</small>
+                                </div>
+                            </div>
+                            <div style="align-self:center;">
+                                <button class="button button--primary button--sm" onclick="abrirDerivar({{ r.id }}, '{{ r.paciente.nombre }} {{ r.paciente.apellido }}', '{{ r.motivo|e }}')">
+                                    <i class="fas fa-share"></i> Derivar
+                                </button>
+                            </div>
+                        </div>
+                        {% endfor %}
+                    </div>
+                    {% else %}
+                    <div class="empty">
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6">
+                            <path d="M20 6 9 17l-5-5"/>
+                        </svg>
+                        <strong>Cola vacía</strong>
+                        <p>No hay pacientes esperando en recepción</p>
+                    </div>
+                    {% endif %}
+                </div>
+
+                <!-- ============ ÁREAS DE ATENCIÓN ============ -->
+                {% for key, info in destinos.items() %}
+                <div class="tab-panel" id="panel-{{ key }}" style="display:none;">
+                    {% if por_destino[key] %}
+                    <div style="max-height: 600px; overflow-y: auto;">
+                        {% for r in por_destino[key] %}
+                        <div class="patient-card recep-card" style="margin:0; border-bottom:1px solid var(--color-gray-200); border-radius:0; padding:1.5rem;"
+                             data-search="{{ (r.paciente.nombre ~ ' ' ~ r.paciente.apellido ~ ' ' ~ (r.motivo or '') ~ ' ' ~ (r.medico_asignado.nombre ~ ' ' ~ r.medico_asignado.apellido if r.medico_asignado else ''))|lower }}">
+                            <div class="patient-card__avatar">{{ r.paciente.nombre[0] }}{{ r.paciente.apellido[0] }}</div>
+                            <div class="patient-card__info" style="flex:1;">
+                                <div class="flex justify-between items-center">
+                                    <div>
+                                        <strong>{{ r.paciente.nombre }} {{ r.paciente.apellido }}</strong>
+                                        <span class="badge badge--{{ info.color }} ms-2">{{ info.label }}</span>
+                                        <span class="text-muted" style="margin-left:1rem;">{{ r.paciente.dni }}</span>
+                                    </div>
+                                </div>
+                                <div class="flex justify-between items-center" style="margin-top:.5rem;">
+                                    <div>
+                                        <span class="text-muted" style="margin-right:1rem;">
+                                            <i class="fas fa-share"></i> Derivado {{ r.fecha_atencion.strftime('%d/%m %H:%M') if r.fecha_atencion }}
+                                        </span>
+                                        <span class="text-muted">
+                                            <i class="fas fa-user-md"></i> {{ r.medico_asignado.nombre ~ ' ' ~ r.medico_asignado.apellido if r.medico_asignado else '—' }}
+                                        </span>
+                                    </div>
+                                    <form method="POST" action="{{ url_for('completar_recepcion', id=r.id) }}" class="d-inline">
+                                        <button class="button button--ghost button--sm" title="Marcar como atendido">
+                                            <i class="fas fa-check"></i> Atendido
+                                        </button>
+                                    </form>
+                                </div>
+                                <div style="margin-top:.75rem; padding:.75rem; background:var(--color-gray-100); border-radius:var(--radius-lg);">
+                                    <small class="text-muted"><strong>Motivo:</strong> {{ r.motivo or '—' }}</small>
                                 </div>
                             </div>
                         </div>
                         {% endfor %}
                     </div>
                     {% else %}
-                    <div class="alert alert-info mb-0">
-                        <i class="fas fa-info-circle"></i> No hay camas registradas.
+                    <div class="empty">
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6">
+                            <path d="M20 6 9 17l-5-5"/>
+                        </svg>
+                        <strong>Sin pacientes</strong>
+                        <p>No hay pacientes pendientes en {{ info.label|lower }}</p>
                     </div>
                     {% endif %}
                 </div>
-            </div>
+                {% endfor %}
 
-            <div class="card shadow-sm mt-4">
-                <div class="card-header"><h6 class="mb-0"><i class="fas fa-info-circle me-2"></i>Leyenda de Prioridad</h6></div>
-                <div class="card-body py-2">
-                    <span class="badge bg-danger me-1">Urgente</span>
-                    <span class="badge bg-warning me-1">Alta</span>
-                    <span class="badge bg-info me-1">Normal</span>
-                    <span class="badge bg-secondary">Baja</span>
+                <!-- ============ CAMAS / HOSPITALIZACIÓN ============ -->
+                <div class="tab-panel" id="panel-camas" style="display:none;">
+                    {% if camas %}
+                    <div style="padding:1.5rem; display:grid; grid-template-columns:repeat(auto-fill,minmax(180px,1fr)); gap:1rem;">
+                        {% for cama in camas %}
+                        <div style="border:1px solid {% if cama.ocupada %}var(--color-red,#dc3545){% else %}var(--color-green,#198754){% endif %}; border-radius:var(--radius-lg); padding:1rem; text-align:center; background:{% if cama.ocupada %}#fff5f5{% else %}#f6fef9{% endif %};">
+                            <div style="font-size:1.25rem; font-weight:700;">Cama {{ cama.numero }}</div>
+                            <div class="text-muted small">{{ cama.habitacion or cama.piso or '' }}</div>
+                            <span class="badge {% if cama.ocupada %}bg-danger{% else %}bg-success{% endif %} mt-1">
+                                {{ 'Ocupada' if cama.ocupada else 'Disponible' }}
+                            </span>
+                            {% if cama.paciente %}
+                            <div class="small mt-1">{{ cama.paciente.nombre }} {{ cama.paciente.apellido }}</div>
+                            {% endif %}
+                        </div>
+                        {% endfor %}
+                    </div>
+                    {% else %}
+                    <div class="empty">
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6">
+                            <path d="M2 4v16M2 8h18a2 2 0 0 1 2 2v10M2 17h20M6 8v9"/>
+                        </svg>
+                        <strong>Sin camas registradas</strong>
+                        <p>Configura las camas del módulo de hospitalización</p>
+                    </div>
+                    {% endif %}
                 </div>
             </div>
         </div>
     </div>
 </div>
+
+<!-- Modal Derivar Paciente -->
+<div class="modal fade" id="modalDerivar" tabindex="-1">
+  <div class="modal-dialog modal-lg">
+    <div class="modal-content">
+      <div class="modal-header bg-primary text-white">
+        <h5 class="modal-title"><i class="fas fa-share me-2"></i>Derivar Paciente</h5>
+        <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+      </div>
+      <form method="POST" id="formDerivar" action="">
+        <div class="modal-body">
+          <input type="hidden" name="destino" id="destinoInput">
+          <div class="mb-3">
+            <strong id="derivarPaciente"></strong>
+            <div class="text-muted small" id="derivarMotivo"></div>
+          </div>
+
+          <!-- Selector de destino -->
+          <label class="form-label fw-semibold">¿A dónde se deriva?</label>
+          <div class="row g-2 mb-3" id="selectorDestino">
+            {% for key, info in destinos.items() %}
+            <div class="col-6 col-md">
+              <button type="button" class="btn w-100 py-3 destino-btn"
+                      data-destino="{{ key }}"
+                      style="border:2px solid #dee2e6;">
+                <i class="fas {{ info.icon }} fa-lg d-block mb-1"></i>{{ info.label }}
+              </button>
+            </div>
+            {% endfor %}
+          </div>
+
+          <!-- Campos comunes -->
+          <div id="camposComunes" style="display:none;">
+            <div class="row g-2">
+              <div class="col-md-6">
+                <label class="form-label small fw-semibold">Médico responsable <span class="text-danger">*</span></label>
+                <select name="medico_id" id="medicoDerivar" class="form-select form-select-sm" required>
+                  <option value="">— Seleccione médico —</option>
+                  {% for m in medicos %}
+                  <option value="{{ m.id }}">{{ m.nombre }} {{ m.apellido }}{% if m.especialidad %} ({{ m.especialidad }}){% endif %}</option>
+                  {% endfor %}
+                </select>
+              </div>
+              <div class="col-md-6">
+                <label class="form-label small fw-semibold">Motivo / Detalle</label>
+                <input type="text" name="motivo" id="motivoDerivar" class="form-control form-control-sm">
+              </div>
+            </div>
+
+            <!-- Laboratorio: tipo de examen -->
+            <div id="bloqueLab" class="mt-3" style="display:none;">
+              <div class="border rounded p-2 bg-light">
+                <label class="form-label small fw-semibold mb-1">Examen de laboratorio <span class="text-danger">*</span></label>
+                <select id="tipoExamenSel" class="form-select form-select-sm mb-2">
+                  <option value="">— Seleccione del catálogo —</option>
+                  {% for t in tipos_examen %}
+                  <option value="{{ t.id }}">{{ t.nombre }}</option>
+                  {% endfor %}
+                </select>
+                <input type="hidden" name="tipo_examen_id" id="tipoExamenId">
+                <input type="text" id="examenTexto" name="examen_texto" class="form-control form-control-sm"
+                       placeholder="O escriba el examen si no está en el catálogo">
+                <small class="text-muted">Si escribe un examen nuevo se agregará al catálogo de laboratorio.</small>
+              </div>
+            </div>
+
+            <!-- Imagenología: tipo de estudio -->
+            <div id="bloqueImg" class="mt-3" style="display:none;">
+              <div class="border rounded p-2 bg-light">
+                <label class="form-label small fw-semibold mb-1">Estudio de imagenología <span class="text-danger">*</span></label>
+                <select name="tipo_examen_img_id" id="tipoExamenImgSel" class="form-select form-select-sm">
+                  <option value="">— Seleccione del catálogo —</option>
+                  {% for t in tipos_examen_img %}
+                  <option value="{{ t.id }}">{{ t.nombre }}</option>
+                  {% endfor %}
+                </select>
+              </div>
+            </div>
+
+            <!-- Hospitalización: enfermera, días y cama -->
+            <div id="bloqueHosp" class="mt-3" style="display:none;">
+              <div class="border rounded p-2 bg-light">
+                <div class="row g-2">
+                  <div class="col-md-6">
+                    <label class="form-label small fw-semibold mb-1">Enfermera responsable <span class="text-danger">*</span></label>
+                    <select name="enfermera_id" id="enfermeraSel" class="form-select form-select-sm">
+                      <option value="">— Seleccione enfermera —</option>
+                      {% for e in enfermeras %}
+                      <option value="{{ e.id }}">{{ e.nombre }} {{ e.apellido }}</option>
+                      {% endfor %}
+                    </select>
+                  </div>
+                  <div class="col-md-3">
+                    <label class="form-label small fw-semibold mb-1">Días</label>
+                    <input type="number" name="dias_hospitalizacion" class="form-control form-control-sm" value="1" min="1">
+                  </div>
+                  <div class="col-md-3">
+                    <label class="form-label small fw-semibold mb-1">Cama</label>
+                    <select name="cama_id" class="form-select form-select-sm">
+                      <option value="">— Sin asignar —</option>
+                      {% for cm in camas_disponibles %}
+                      <option value="{{ cm.id }}">Cama {{ cm.numero }}{% if cm.habitacion %} ({{ cm.habitacion }}){% endif %}</option>
+                      {% endfor %}
+                    </select>
+                  </div>
+                </div>
+                <small class="text-muted">Si asigna cama, quedará ocupada a nombre del paciente.</small>
+              </div>
+            </div>
+
+            <div class="alert alert-info small mt-3 mb-0" id="resumenDerivacion">
+              Se creará el registro correspondiente en el módulo seleccionado.
+            </div>
+          </div>
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancelar</button>
+          <button type="submit" class="btn btn-success" id="btnConfirmarDerivar" disabled>
+            <i class="fas fa-check me-1"></i>Confirmar Derivación
+          </button>
+        </div>
+      </form>
+    </div>
+  </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+// Tabs
+var tabBtns = document.querySelectorAll('.tab-btn');
+var tabPanels = document.querySelectorAll('.tab-panel');
+tabBtns.forEach(function(btn){
+  btn.addEventListener('click', function(){
+    tabBtns.forEach(function(b){ b.classList.remove('active'); b.classList.remove('button--primary'); b.classList.add('button--ghost'); });
+    this.classList.add('active'); this.classList.remove('button--ghost'); this.classList.add('button--primary');
+    tabPanels.forEach(function(p){ p.style.display = 'none'; });
+    document.getElementById('panel-' + this.dataset.tab).style.display = '';
+  });
+});
+
+// Búsqueda en tiempo real (filtra dentro del panel activo)
+document.getElementById('searchInput').addEventListener('keyup', function(){
+  var term = this.value.toLowerCase();
+  var panel = document.querySelector('.tab-panel:not([style*="display: none"])') ||
+              document.querySelector('.tab-panel');
+  panel.querySelectorAll('.recep-card').forEach(function(card){
+    var hay = card.dataset.search || card.textContent.toLowerCase();
+    card.style.display = hay.includes(term) ? 'flex' : 'none';
+  });
+});
+
+var recepcionActual = null;
+var destinoSel = null;
+
+function abrirDerivar(id, paciente, motivo) {
+  recepcionActual = id;
+  document.getElementById('formDerivar').action = '/recepcion/' + id + '/derivar';
+  document.getElementById('derivarPaciente').textContent = paciente;
+  document.getElementById('derivarMotivo').textContent = motivo || '';
+  document.getElementById('motivoDerivar').value = motivo || '';
+  destinoSel = null;
+  document.getElementById('destinoInput').value = '';
+  document.querySelectorAll('.destino-btn').forEach(function(b){
+    b.style.borderColor = '#dee2e6'; b.style.background = '';
+  });
+  document.getElementById('camposComunes').style.display = 'none';
+  ['bloqueLab','bloqueImg','bloqueHosp'].forEach(function(id){
+    document.getElementById(id).style.display = 'none';
+  });
+  document.getElementById('btnConfirmarDerivar').disabled = true;
+  new bootstrap.Modal(document.getElementById('modalDerivar')).show();
+}
+
+document.querySelectorAll('.destino-btn').forEach(function(btn){
+  btn.addEventListener('click', function(){
+    destinoSel = this.dataset.destino;
+    document.getElementById('destinoInput').value = destinoSel;
+    document.querySelectorAll('.destino-btn').forEach(function(b){
+      var activo = b === btn;
+      b.style.borderColor = activo ? '#0d6efd' : '#dee2e6';
+      b.style.background = activo ? '#e7f1ff' : '';
+    });
+    document.getElementById('camposComunes').style.display = '';
+    document.getElementById('bloqueLab').style.display  = (destinoSel === 'laboratorio')     ? '' : 'none';
+    document.getElementById('bloqueImg').style.display   = (destinoSel === 'imagenologia')   ? '' : 'none';
+    document.getElementById('bloqueHosp').style.display  = (destinoSel === 'hospitalizacion') ? '' : 'none';
+    document.getElementById('btnConfirmarDerivar').disabled = false;
+    var res = {
+      consulta: 'Se creará una consulta médica pendiente para el médico seleccionado.',
+      emergencia: 'Se registrará una emergencia en estado pendiente.',
+      hospitalizacion: 'Se creará el ingreso hospitalario (requiere enfermera; puede asignarse cama disponible).',
+      laboratorio: 'Se creará una orden de laboratorio pendiente para el bioanalista.',
+      imagenologia: 'Se creará una orden de imagenología pendiente para el técnico.'
+    };
+    document.getElementById('resumenDerivacion').textContent = res[destinoSel] || '';
+  });
+});
+
+// Al elegir examen del catálogo, limpiar texto libre y viceversa
+document.getElementById('tipoExamenSel').addEventListener('change', function(){
+  document.getElementById('tipoExamenId').value = this.value;
+  if (this.value) document.getElementById('examenTexto').value = '';
+});
+document.getElementById('examenTexto').addEventListener('input', function(){
+  if (this.value.trim()) document.getElementById('tipoExamenSel').value = '';
+  document.getElementById('tipoExamenId').value = '';
+});
+</script>
 {% endblock %}

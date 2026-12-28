@@ -1,0 +1,102 @@
+{% extends 'base.html' %}
+{% block title %}Recordatorios Preventivos — Medisoft{% endblock %}
+
+{% block content %}
+<div class="container-fluid px-4 py-3">
+  <div class="d-flex justify-content-between align-items-center mb-4">
+    <div>
+      <h1 class="h3 fw-bold mb-0" style="color:#667eea;">
+        <i class="fas fa-bell me-2"></i>Recordatorios de Chequeos Preventivos
+      </h1>
+      <p class="text-muted mb-0 small">Pacientes sin consulta/control en el período seleccionado — candidatos a contactación</p>
+    </div>
+    <a href="{{ url_for('pacientes') }}" class="btn btn-outline-primary btn-sm">
+      <i class="fas fa-arrow-left me-1"></i>Pacientes
+    </a>
+  </div>
+
+  <div class="card border-0 shadow-sm mb-3" style="border-radius:12px;">
+    <div class="card-body py-2 d-flex gap-2 align-items-center">
+      <span class="small fw-semibold">Inactivos hace más de:</span>
+      {% for m in [3, 6, 12, 18] %}
+      <a href="{{ url_for('recordatorios_preventivos', meses=m) }}"
+         class="btn btn-sm {{ 'btn-primary' if meses == m else 'btn-outline-secondary' }}">{{ m }} meses</a>
+      {% endfor %}
+      <span class="ms-auto small text-muted">{{ total }} paciente(s) pendiente(s)</span>
+    </div>
+  </div>
+
+  <div class="row g-3">
+    <div class="col-lg-8">
+      <div class="card border-0 shadow-sm" style="border-radius:12px;">
+        <div class="card-header fw-bold" style="background:linear-gradient(135deg,#fd7e14,#e83e8c); color:#fff; border-radius:12px 12px 0 0;">
+          <i class="fas fa-user-clock me-2"></i>Pacientes Inactivos (+{{ meses }} meses sin control)
+        </div>
+        <div class="card-body p-0">
+          <div class="table-responsive">
+            <table class="table table-hover align-middle mb-0">
+              <thead style="background:#f8f9fa;">
+                <tr>
+                  <th class="px-3">Paciente</th><th>Teléfono</th><th>Última consulta</th>
+                  <th class="text-center">Inactividad</th><th class="text-center">Alertas</th><th class="text-center">Acción</th>
+                </tr>
+              </thead>
+              <tbody>
+                {% for it in inactivos %}
+                {% set p = it.paciente %}
+                <tr>
+                  <td class="px-3"><strong>{{ p.apellido }}, {{ p.nombre }}</strong><div class="small text-muted">{{ p.dni }}</div></td>
+                  <td>{{ p.telefono or '—' }}</td>
+                  <td>{{ it.ultima.strftime('%d/%m/%Y') }}</td>
+                  <td class="text-center"><span class="badge bg-warning text-dark">{{ (it.dias / 30)|round|int }} mes(es)</span></td>
+                  <td class="text-center">{% if it.alertas %}<i class="fas fa-exclamation-triangle text-danger" title="Alertas médicas"></i>{% else %}—{% endif %}</td>
+                  <td class="text-center">
+                    <a href="{{ url_for('nueva_cita', paciente_id=p.id) }}" class="btn btn-sm btn-outline-primary" title="Agendar control">
+                      <i class="fas fa-calendar-plus me-1"></i>Agendar
+                    </a>
+                  </td>
+                </tr>
+                {% else %}
+                <tr><td colspan="6" class="text-center text-muted py-4">No hay pacientes inactivos en este período.</td></tr>
+                {% endfor %}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="col-lg-4">
+      <div class="card border-0 shadow-sm" style="border-radius:12px;">
+        <div class="card-header fw-bold" style="background:linear-gradient(135deg,#6c757d,#495057); color:#fff; border-radius:12px 12px 0 0;">
+          <i class="fas fa-user-plus me-2"></i>Nunca han tenido consulta ({{ nunca|length }})
+        </div>
+        <div class="card-body p-0" style="max-height:480px; overflow-y:auto;">
+          <table class="table table-sm align-middle mb-0">
+            <tbody>
+              {% for it in nunca %}
+              {% set p = it.paciente %}
+              <tr>
+                <td class="px-3">
+                  <strong>{{ p.apellido }}, {{ p.nombre }}</strong>
+                  <div class="small text-muted">{{ p.telefono or 'sin teléfono' }}</div>
+                </td>
+                <td class="text-end">
+                  <a href="{{ url_for('nueva_cita', paciente_id=p.id) }}" class="btn btn-sm btn-outline-primary"><i class="fas fa-calendar-plus"></i></a>
+                </td>
+              </tr>
+              {% else %}
+              <tr><td class="text-center text-muted py-3">Todos los pacientes tienen consultas.</td></tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        </div>
+      </div>
+      <div class="alert alert-info small mt-3">
+        <i class="fas fa-info-circle me-1"></i>
+        Use la columna teléfono para contactarlos (llamada o WhatsApp manual) y el botón Agendar para crear el control directamente.
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}

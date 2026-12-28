@@ -71,6 +71,10 @@ class FacturaPago(db.Model):
     monto_igtf_usd = db.Column(db.Numeric(18, 2), default=0)
     referencia = db.Column(db.String(100))
     banco_origen = db.Column(db.String(100))
+    # Datos adicionales del instrumento de pago (transferencia / pago móvil)
+    numero_operacion = db.Column(db.String(50))   # N° referencia/operación bancaria
+    telefono = db.Column(db.String(30))            # teléfono del pagador (pago móvil)
+    cedula = db.Column(db.String(20))              # cédula/RIF del pagador (pago móvil)
     caja_id = db.Column(db.Integer, db.ForeignKey('cajas.id'))
     cuenta_bancaria_id = db.Column(db.Integer, db.ForeignKey('cuentas_bancarias.id'))
     created_at = db.Column(db.DateTime(timezone=True), default=datetime.utcnow)
@@ -167,7 +171,6 @@ METODOS_PAGO = {
     'Transferencia':  {'moneda': 'VES', 'destino': 'banco', 'legacy': 'transferencia'},
     'Punto de Venta': {'moneda': 'VES', 'destino': 'banco', 'legacy': 'tarjeta'},
     'Pago Móvil':     {'moneda': 'VES', 'destino': 'banco', 'legacy': 'pago_movil'},
-    'Cheque':         {'moneda': 'VES', 'destino': 'banco', 'legacy': 'transferencia'},
     'Cripto':         {'moneda': 'USD', 'destino': 'banco', 'legacy': 'transferencia'},
     'Seguro médico':  {'moneda': 'USD', 'destino': None,    'legacy': 'seguro'},
 }
@@ -263,6 +266,13 @@ COLUMNAS_CONFIG_FISCAL = [
     ('token_api_facturacion', 'TEXT'),
 ]
 
+# Columnas de factura_pagos agregadas después (transferencia / pago móvil)
+COLUMNAS_FACTURA_PAGOS = [
+    ('numero_operacion', 'VARCHAR(50)'),
+    ('telefono', 'VARCHAR(30)'),
+    ('cedula', 'VARCHAR(20)'),
+]
+
 
 def asegurar_esquema_fiscal():
     db.create_all()
@@ -275,7 +285,18 @@ def asegurar_esquema_fiscal():
         columnas_cfg = {c['name'].lower() for c in inspector.get_columns('configuracion_fiscal')}
     except Exception:
         columnas_cfg = set()
+    try:
+        columnas_fp = {c['name'].lower() for c in inspector.get_columns('factura_pagos')}
+    except Exception:
+        columnas_fp = set()
     with db.engine.begin() as conexion:
+        for nombre, tipo in COLUMNAS_FACTURA_PAGOS:
+            if not columnas_fp or nombre.lower() in columnas_fp:
+                continue
+            try:
+                conexion.execute(sa_text(f'ALTER TABLE factura_pagos ADD COLUMN {nombre} {tipo}'))
+            except Exception:
+                pass  # idempotente
         for nombre, tipo in COLUMNAS_FACTURA:
             if not columnas_facturas or nombre.lower() in columnas_facturas:
                 continue
@@ -371,6 +392,7 @@ def procesar_multipago(factura, filas, usuario_id):
     tasa_base = _f(tasa_bc.tasa) if tasa_bc else 0.0
 
     filas_norm, total_base_usd, total_igtf_usd = [], 0.0, 0.0
+    avisos = []
     for fila in filas:
         metodo = (fila.get('metodo_pago') or '').strip()
         info = METODOS_PAGO.get(metodo)
@@ -382,6 +404,15 @@ def procesar_multipago(factura, filas, usuario_id):
         monto = _f(fila.get('monto_moneda'))
         if monto <= 0:
             raise ValueError(f'El monto de "{metodo}" debe ser mayor a cero.')
+        if metodo == 'Transferencia' and not (
+                (fila.get('numero_operacion') or '').strip()
+                and (fila.get('banco_origen') or '').strip()):
+            raise ValueError('La transferencia requiere N° de operación y banco origen.')
+        if metodo == 'Pago Móvil' and not (
+                (fila.get('cedula') or '').strip()
+                and (fila.get('telefono') or '').strip()
+                and (fila.get('banco_origen') or '').strip()):
+            raise ValueError('El pago móvil requiere cédula, teléfono y banco origen.')
         tasa = _f(fila.get('tasa_cambio')) or tasa_base
         if moneda == 'VES' and tasa <= 0:
             raise ValueError('No hay tasa BCV vigente para cobros en Bolívares.')
@@ -399,6 +430,9 @@ def procesar_multipago(factura, filas, usuario_id):
             'igtf_usd': _r2(igtf_usd), 'igtf_ves': _r2(igtf_ves),
             'referencia': (fila.get('referencia') or '').strip() or None,
             'banco_origen': (fila.get('banco_origen') or '').strip() or None,
+            'numero_operacion': (fila.get('numero_operacion') or '').strip() or None,
+            'telefono': (fila.get('telefono') or '').strip() or None,
+            'cedula': (fila.get('cedula') or '').strip() or None,
             'caja_id': fila.get('caja_id'),
             'cuenta_bancaria_id': fila.get('cuenta_bancaria_id'),
         })
@@ -408,6 +442,10 @@ def procesar_multipago(factura, filas, usuario_id):
         raise ValueError(
             f'Los pagos totalizan {total_base_usd:,.2f} USD y no cubren el '
             f'saldo pendiente de {saldo:,.2f} USD.')
+    if saldo > 0 and total_base_usd - saldo > 0.02:
+        raise ValueError(
+            f'Los pagos ({total_base_usd:,.2f} USD) exceden el saldo pendiente '
+            f'({saldo:,.2f} USD). Ajuste los montos para no sobrepagar la factura.')
 
     from app import Pago
 
@@ -437,6 +475,8 @@ def procesar_multipago(factura, filas, usuario_id):
             monto_igtf_moneda=fila['igtf_moneda'],
             monto_igtf_usd=fila['igtf_usd'],
             referencia=fila['referencia'], banco_origen=fila['banco_origen'],
+            numero_operacion=fila['numero_operacion'],
+            telefono=fila['telefono'], cedula=fila['cedula'],
             caja_id=caja_id if (destino == 'caja' and caja_id) else None,
             cuenta_bancaria_id=cuenta_id if (destino == 'banco' and cuenta_id) else None,
             registrado_por_id=usuario_id)
@@ -455,11 +495,16 @@ def procesar_multipago(factura, filas, usuario_id):
         factura.monto_pagado = _r2(_f(factura.monto_pagado) + fila['equiv_usd'])
         # Motor contable (caja / banco + asiento Debe-Haber)
         try:
-            financiar_pago_cobro(
+            _asiento, _mov = financiar_pago_cobro(
                 legado, factura,
                 caja_id=caja_id if destino == 'caja' else None,
                 cuenta_bancaria_id=cuenta_id if destino == 'banco' else None)
+            if destino and not (_asiento or _mov):
+                avisos.append(
+                    f'{fila["metodo_pago"]}: no se generó asiento/movimiento '
+                    f'(revise caja abierta o cuenta bancaria).')
         except Exception as exc:
+            avisos.append(f'{fila["metodo_pago"]}: error contable ({exc}).')
             current_app.logger.error(
                 f'Asiento multipago {factura.numero_factura}: {exc}')
 
@@ -468,7 +513,9 @@ def procesar_multipago(factura, filas, usuario_id):
                             fila['igtf_moneda'], fila['moneda'],
                             fila['referencia'])
 
-    if _f(factura.monto_pagado) >= float(factura.total_ajustado) - 0.011:
+    # El cliente paga el neto: total ajustado menos retenciones (IVA/ISLR)
+    neto = float(factura.total_ajustado or 0) - float(factura.total_retenciones or 0)
+    if _f(factura.monto_pagado) >= neto - 0.011:
         factura.estado = 'pagada'
     elif _f(factura.monto_pagado) > 0:
         factura.estado = 'parcial'
@@ -485,6 +532,7 @@ def procesar_multipago(factura, filas, usuario_id):
         'total_base_usd': _r2(total_base_usd), 'igtf_usd': _r2(total_igtf_usd),
         'saldo_pendiente': float(factura.saldo_pendiente),
         'estado': factura.estado,
+        'avisos': avisos,
     }
 
 

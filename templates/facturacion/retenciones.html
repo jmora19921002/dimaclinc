@@ -1,0 +1,73 @@
+{% extends 'base.html' %}
+{% block title %}Retenciones — Medisoft{% endblock %}
+
+{% block content %}
+<div class="container-fluid px-4 py-3">
+  <div class="d-flex justify-content-between align-items-center mb-4">
+    <div>
+      <h1 class="h3 fw-bold mb-0" style="color:#667eea;">
+        <i class="fas fa-file-invoice-dollar me-2"></i>Retenciones ISLR / IVA
+      </h1>
+      <p class="text-muted mb-0 small">Comprobantes de retención practicados por empresas sobre facturas</p>
+    </div>
+    <div class="d-flex gap-2">
+      <button onclick="window.print()" class="btn btn-outline-secondary btn-sm no-print"><i class="fas fa-print me-1"></i>Imprimir</button>
+      <a href="{{ url_for('facturacion') }}" class="btn btn-outline-primary btn-sm no-print"><i class="fas fa-arrow-left me-1"></i>Facturación</a>
+    </div>
+  </div>
+
+  <div class="row g-3 mb-3">
+    <div class="col-md-4"><div class="card border-0 shadow-sm" style="border-left:4px solid #dc3545; border-radius:12px;">
+      <div class="card-body py-2"><div class="text-muted small">Total ISLR retenido</div><div class="fw-bold fs-5 text-danger">${{ '{:,.2f}'.format(total_islr) }}</div></div></div></div>
+    <div class="col-md-4"><div class="card border-0 shadow-sm" style="border-left:4px solid #17a2b8; border-radius:12px;">
+      <div class="card-body py-2"><div class="text-muted small">Total IVA retenido</div><div class="fw-bold fs-5" style="color:#17a2b8;">${{ '{:,.2f}'.format(total_iva) }}</div></div></div></div>
+    <div class="col-md-4"><div class="card border-0 shadow-sm" style="border-left:4px solid #667eea; border-radius:12px;">
+      <div class="card-body py-2"><div class="text-muted small">Comprobantes</div><div class="fw-bold fs-5" style="color:#667eea;">{{ retenciones|length }}</div></div></div></div>
+  </div>
+
+  <div class="card border-0 shadow-sm mb-3 no-print" style="border-radius:12px;">
+    <div class="card-body py-2">
+      <form method="GET" class="d-flex gap-2 align-items-center">
+        <span class="small fw-semibold">Tipo:</span>
+        <select name="tipo" class="form-select form-select-sm" style="width:auto;" onchange="this.form.submit()">
+          <option value="" {% if not tipo %}selected{% endif %}>Todos</option>
+          <option value="islr" {% if tipo=='islr' %}selected{% endif %}>ISLR</option>
+          <option value="iva" {% if tipo=='iva' %}selected{% endif %}>IVA</option>
+        </select>
+      </form>
+    </div>
+  </div>
+
+  <div class="card border-0 shadow-sm" style="border-radius:12px;">
+    <div class="card-body p-0">
+      <div class="table-responsive">
+        <table class="table table-hover align-middle mb-0">
+          <thead style="background:linear-gradient(135deg,#17a2b8,#138496); color:#fff;">
+            <tr>
+              <th class="px-3 py-2">Fecha</th><th>Factura</th><th>Paciente</th>
+              <th>Tipo</th><th class="text-end">Base</th><th class="text-end">%</th>
+              <th class="text-end">Monto</th><th>N° Comprobante</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for r in retenciones %}
+            <tr>
+              <td class="px-3 small">{{ r.fecha.strftime('%d/%m/%Y') if r.fecha else '—' }}</td>
+              <td><a href="{{ url_for('detalle_factura', id=r.factura_id) }}" class="fw-semibold text-decoration-none" style="color:#667eea;">{{ r.factura.numero_factura }}</a></td>
+              <td>{{ r.factura.paciente.apellido }}, {{ r.factura.paciente.nombre }}</td>
+              <td><span class="badge {{ 'bg-danger' if r.tipo=='islr' else 'bg-info' }}">{{ r.tipo.upper() }}</span></td>
+              <td class="text-end">{{ '{:,.2f}'.format(r.base) }}</td>
+              <td class="text-end">{{ r.porcentaje }}%</td>
+              <td class="text-end fw-bold text-danger">{{ '{:,.2f}'.format(r.monto) }}</td>
+              <td class="small">{{ r.numero_comprobante or '—' }}</td>
+            </tr>
+            {% else %}
+            <tr><td colspan="8" class="text-center text-muted py-4">No hay retenciones registradas.</td></tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}

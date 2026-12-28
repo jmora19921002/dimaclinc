@@ -630,8 +630,12 @@ class Factura(db.Model):
         return round(self.total - self.total_creditos + self.total_debitos, 2)
 
     @property
+    def total_retenciones(self):
+        return round(sum(r.monto for r in self.retenciones), 2)
+
+    @property
     def saldo_pendiente(self):
-        return max(0, self.total_ajustado - self.monto_pagado)
+        return max(0, self.total_ajustado - self.monto_pagado - self.total_retenciones)
 
     @property
     def porcentaje_pagado(self):
@@ -718,6 +722,46 @@ class AnticipoAplicacion(db.Model):
     usuario_id = db.Column(db.Integer, db.ForeignKey('usuario.id'), nullable=True)
     factura = db.relationship('Factura', backref='aplicaciones_anticipo')
     pago = db.relationship('Pago', backref='aplicacion_anticipo')
+
+
+class RetencionFactura(db.Model):
+    """Retención de IVA o ISLR practicada por una empresa sobre una factura.
+    Reduce el neto que la empresa debe pagar (el monto retenido va al SENIAT)."""
+    id = db.Column(db.Integer, primary_key=True)
+    factura_id = db.Column(db.Integer, db.ForeignKey('factura.id'), nullable=False)
+    tipo = db.Column(db.String(10), nullable=False)          # 'islr' | 'iva'
+    porcentaje = db.Column(db.Float, nullable=False, default=0.0)
+    base = db.Column(db.Float, nullable=False, default=0.0)
+    monto = db.Column(db.Float, nullable=False, default=0.0)
+    numero_comprobante = db.Column(db.String(50))
+    fecha = db.Column(db.DateTime, default=datetime.utcnow)
+    observaciones = db.Column(db.Text)
+    registrado_por_id = db.Column(db.Integer, db.ForeignKey('usuario.id'), nullable=True)
+    factura = db.relationship('Factura', backref='retenciones')
+    registrado_por = db.relationship('Usuario', backref='retenciones_registradas')
+
+
+class LicenciaConfig(db.Model):
+    """Secreto de firma de licencias (fila única id=1). Lo gestiona la herramienta vendor."""
+    __tablename__ = 'licencia_config'
+    id = db.Column(db.Integer, primary_key=True)
+    secret = db.Column(db.String(128), nullable=False)
+
+
+class LicenciaSistema(db.Model):
+    """Licencia del software: clave firmada, cliente, plan, vigencia y máquina vinculada."""
+    __tablename__ = 'licencia_sistema'
+    id = db.Column(db.Integer, primary_key=True)
+    clave = db.Column(db.String(500), unique=True, nullable=False)
+    cliente = db.Column(db.String(200), nullable=False, default='')
+    plan = db.Column(db.String(50), default='estandar')     # trial | basico | profesional | empresarial
+    fecha_emision = db.Column(db.Date, nullable=True)
+    fecha_vencimiento = db.Column(db.Date, nullable=True)
+    machine_hash = db.Column(db.String(64))                # huella del equipo vinculado
+    estado = db.Column(db.String(20), default='trial')      # trial | activa | vencida | suspendida
+    notas = db.Column(db.Text)
+    creada_en = db.Column(db.DateTime, default=datetime.utcnow)
+    activada_en = db.Column(db.DateTime)
 
 
 class NotaAjuste(db.Model):
@@ -1882,7 +1926,8 @@ class Cita(db.Model):
     medico_id = db.Column(db.Integer, db.ForeignKey('medico.id'), nullable=False)
     fecha_hora = db.Column(db.DateTime, nullable=False)
     motivo = db.Column(db.Text)
-    estado = db.Column(db.String(20), default='programada')  # programada, confirmada, completada, cancelada
+    estado = db.Column(db.String(20), default='programada')  # programada, confirmada, completada, cancelada, no_show
+    en_espera = db.Column(db.Boolean, default=False)         # lista de espera
     tipo = db.Column(db.String(50), default='consulta')  # consulta, control, emergencia
     duracion_minutos = db.Column(db.Integer, default=30)
     observaciones = db.Column(db.Text)
@@ -2060,7 +2105,9 @@ class RecepcionPaciente(db.Model):
     fecha_llegada = db.Column(db.DateTime, default=datetime.utcnow)
     motivo = db.Column(db.Text, nullable=False)
     prioridad = db.Column(db.String(20), default='normal')  # urgente, alta, normal, baja
-    estado = db.Column(db.String(20), default='esperando')  # esperando, en_atencion, atendido, cancelado
+    estado = db.Column(db.String(20), default='esperando')  # esperando, en_atencion, derivado, atendido, cancelado
+    destino = db.Column(db.String(30))  # consulta | emergencia | quirofano | laboratorio
+    destino_id = db.Column(db.Integer)  # id del registro clínico creado (consulta_id, emergencia_id, orden_id)
     medico_asignado_id = db.Column(db.Integer, db.ForeignKey('medico.id'))
     fecha_atencion = db.Column(db.DateTime)
     observaciones = db.Column(db.Text)
@@ -2565,7 +2612,7 @@ modulos_en_desarrollo = [
     ('enfermeria_balance_hidrico', '/enfermeria/balance-hidrico', 'Hoja de Balance Hídrico', 'Control de líquidos administrados, eliminados y balance por paciente.', 'fas fa-tint'),
     ('estudios_externos', '/estudios/externos', 'Registros y Estudios Externos', 'Carga y consulta de estudios diagnósticos realizados fuera de la institución.', 'fas fa-file-medical'),
     ('notas_despacho', '/compras/notas-despacho', 'Notas de Despacho', 'Registro y control de notas de despacho de inventario.', 'fas fa-shipping-fast'),
-    ('administracion_dashboard', '/administracion', 'Dashboard Administrativo', 'Indicadores comerciales y operativos del negocio.', 'fas fa-chart-line'),
+    # ('administracion_dashboard' ahora es ruta real más abajo)
     ('convenios_baremos', '/administracion/convenios', 'Convenios y Baremos de Seguros / Empresas', 'Convenios y baremos por seguro o empresa para facturación y honorarios.', 'fas fa-file-signature'),
     ('gestion_entidades', '/administracion/entidades', 'Gestión de Empresas, Seguros y Proveedores', 'Panel consolidado de gestiones de empresas, seguros y proveedores.', 'fas fa-building'),
     ('libro_diario_mayor', '/contabilidad/libro-diario', 'Libro Diario y Mayor', 'Libro diario y mayor automático a partir de los asientos contables.', 'fas fa-book-open'),
@@ -2625,51 +2672,20 @@ def login():
         password = request.form['password']
         user = Usuario.query.filter_by(username=username).first()
         
-        if user and check_password_hash(user.password_hash, password):
+        if user and user.activo and check_password_hash(user.password_hash, password):
             login_user(user)
             return redirect(url_for('index'))
+        elif user and not user.activo:
+            flash('Usuario desactivado. Contacte al administrador.')
         else:
             flash('Usuario o contraseña incorrectos')
     
     return render_template('login.html')
 
-# Ruta para registro de usuario
-@app.route('/register', methods=['GET', 'POST'])
-def register():
-    from werkzeug.security import generate_password_hash
-    error = None
-    success = None
-    if request.method == 'POST':
-        username = request.form.get('username')
-        email = request.form.get('email')
-        nombre_completo = request.form.get('nombre_completo')
-        password = request.form.get('password')
-        rol = request.form.get('rol', 'usuario')
-        if not username or not email or not password or not nombre_completo:
-            error = 'Todos los campos son obligatorios.'
-        else:
-            # Verificar si el usuario ya existe
-            if Usuario.query.filter_by(username=username).first():
-                error = 'El usuario ya existe.'
-            elif Usuario.query.filter_by(email=email).first():
-                error = 'El email ya está registrado.'
-            else:
-                nuevo_usuario = Usuario(
-                    username=username,
-                    email=email,
-                    password_hash=generate_password_hash(password),
-                    rol=rol,
-                    nombre_completo=nombre_completo,
-                    activo=True
-                )
-                try:
-                    db.session.add(nuevo_usuario)
-                    db.session.commit()
-                    success = 'Usuario registrado exitosamente. Ahora puedes iniciar sesión.'
-                except Exception as e:
-                    db.session.rollback()
-                    error = f'Error al registrar usuario: {str(e)}'
-    return render_template('register.html', error=error, success=success)
+# NOTA: el registro público de usuarios fue deshabilitado por seguridad.
+# Los usuarios se crean desde el panel de administración (rol administrador)
+# o mediante la herramienta del vendor (usuario 'soporte').
+# La plantilla templates/register.html se conserva solo como referencia.
 
 @app.route('/logout')
 @login_required
@@ -3329,6 +3345,75 @@ def reporte_honorarios_medicos():
                            profesional_filtro=prof,
                            fecha_inicio=fecha_inicio,
                            fecha_fin=fecha_fin)
+
+
+@app.route('/nomina/rentabilidad_medicos')
+@login_required
+def rentabilidad_medicos():
+    """Rentabilidad por médico: facturación generada vs honorarios asignados/pagados."""
+    fecha_inicio = request.args.get('fecha_inicio')
+    fecha_fin = request.args.get('fecha_fin')
+    desde = datetime.strptime(fecha_inicio, '%Y-%m-%d') if fecha_inicio else None
+    hasta = (datetime.strptime(fecha_fin, '%Y-%m-%d').replace(hour=23, minute=59, second=59)
+             if fecha_fin else None)
+
+    medicos = Medico.query.order_by(Medico.apellido, Medico.nombre).all()
+    datos = []
+    for m in medicos:
+        # Consultas
+        q_cons = Consulta.query.filter_by(medico_id=m.id)
+        if desde:
+            q_cons = q_cons.filter(Consulta.fecha_consulta >= desde)
+        if hasta:
+            q_cons = q_cons.filter(Consulta.fecha_consulta <= hasta)
+        consultas = q_cons.count()
+
+        # Facturas emitidas por el médico
+        q_fac = Factura.query.filter_by(medico_id=m.id).filter(Factura.estado != 'anulada')
+        if desde:
+            q_fac = q_fac.filter(Factura.fecha_emision >= desde)
+        if hasta:
+            q_fac = q_fac.filter(Factura.fecha_emision <= hasta)
+        facturas = q_fac.all()
+        facturado = round(sum(f.total_ajustado for f in facturas), 2)
+        cobrado = round(sum(f.monto_pagado for f in facturas), 2)
+
+        # Honorarios asignados (no anulados) / pagados
+        q_hon = (HonorarioAsignado.query
+                 .filter_by(profesional_tipo='medico', medico_id=m.id)
+                 .filter(HonorarioAsignado.estado != 'anulado'))
+        q_hon_pag = HonorarioAsignado.query.filter_by(profesional_tipo='medico', medico_id=m.id,
+                                                      estado='pagado')
+        if desde:
+            q_hon = q_hon.filter(HonorarioAsignado.fecha_registro >= desde)
+            q_hon_pag = q_hon_pag.filter(HonorarioAsignado.fecha_registro >= desde)
+        if hasta:
+            q_hon = q_hon.filter(HonorarioAsignado.fecha_registro <= hasta)
+            q_hon_pag = q_hon_pag.filter(HonorarioAsignado.fecha_registro <= hasta)
+        hon_pagado = round(sum(a.subtotal for a in q_hon_pag.all()), 2)
+        hon_asignado = round(sum(a.subtotal for a in q_hon.all()), 2)
+        hon_pendiente = round(hon_asignado - hon_pagado, 2)
+
+        datos.append({
+            'medico': m, 'consultas': consultas,
+            'facturas_count': len(facturas), 'facturado': facturado, 'cobrado': cobrado,
+            'hon_asignado': hon_asignado, 'hon_pagado': hon_pagado,
+            'hon_pendiente': hon_pendiente,
+            'margen': round(facturado - hon_pagado, 2),
+        })
+    datos.sort(key=lambda d: -d['facturado'])
+    totales = {
+        'consultas': sum(d['consultas'] for d in datos),
+        'facturas': sum(d['facturas_count'] for d in datos),
+        'facturado': round(sum(d['facturado'] for d in datos), 2),
+        'cobrado': round(sum(d['cobrado'] for d in datos), 2),
+        'hon_asignado': round(sum(d['hon_asignado'] for d in datos), 2),
+        'hon_pagado': round(sum(d['hon_pagado'] for d in datos), 2),
+        'hon_pendiente': round(sum(d['hon_pendiente'] for d in datos), 2),
+        'margen': round(sum(d['margen'] for d in datos), 2),
+    }
+    return render_template('nomina/rentabilidad.html', datos=datos, totales=totales,
+                           fecha_inicio=fecha_inicio, fecha_fin=fecha_fin)
 
 
 # Rutas para Servicios Clínicos
@@ -4619,6 +4704,8 @@ def cargos_emergencia(id):
             'monto_pendiente': c.monto_pendiente,
             'estado': c.estado,
             'factura_id': c.factura_id,
+            'origen': _clasificar_origen_cargo(c.concepto),
+            'origen_label': ORIGENES_CARGO[_clasificar_origen_cargo(c.concepto)]['label'],
             'fecha': c.fecha.strftime('%d/%m/%Y %H:%M') if c.fecha else ''
         } for c in cargos],
         'facturas': [{
@@ -6226,6 +6313,111 @@ def nueva_factura_admin():
 def facturacion_admin():
     return redirect(url_for('facturacion'))
 
+# ==================== DASHBOARD GERENCIAL ====================
+
+@app.route('/administracion')
+@login_required
+def administracion_dashboard():
+    """Dashboard gerencial: ingresos, CxC, ocupación, citas y rankings."""
+    hoy = date.today()
+    inicio_mes = datetime.combine(hoy.replace(day=1), datetime.min.time())
+
+    facturas_mes = (Factura.query
+                    .filter(Factura.estado != 'anulada',
+                            Factura.fecha_emision >= inicio_mes).all())
+    ingresos_mes = round(sum(f.total_ajustado for f in facturas_mes), 2)
+    cobrado_mes = round(sum(f.monto_pagado for f in facturas_mes), 2)
+    facturas_mes_count = len(facturas_mes)
+
+    # CxC
+    cxc = (Factura.query
+           .filter(Factura.estado.in_(['emitida', 'parcial'])).all())
+    cxc_total = round(sum(f.saldo_pendiente for f in cxc), 2)
+    cxc_vencido = round(sum(f.saldo_pendiente for f in cxc
+                            if f.fecha_vencimiento and f.fecha_vencimiento < hoy), 2)
+
+    # Citas hoy y semana
+    manana = hoy + timedelta(days=1)
+    citas_hoy = (Cita.query
+                 .filter(Cita.fecha_hora >= datetime.combine(hoy, datetime.min.time()),
+                         Cita.fecha_hora < datetime.combine(manana, datetime.min.time()),
+                         Cita.estado != 'cancelada').count())
+    citas_semana = (Cita.query
+                    .filter(Cita.fecha_hora >= datetime.combine(hoy, datetime.min.time()),
+                            Cita.fecha_hora < datetime.combine(hoy + timedelta(days=7), datetime.min.time()),
+                            Cita.estado != 'cancelada').count())
+
+    # Camas
+    camas = Cama.query.all()
+    camas_ocupadas = sum(1 for c in camas if c.ocupada)
+
+    # Pacientes nuevos del mes
+    pacientes_mes = Paciente.query.filter(Paciente.fecha_registro >= inicio_mes).count()
+
+    # Ingresos últimos 6 meses (bucket en Python, compatible SQLite/Postgres)
+    desde6 = hoy.replace(day=1) - timedelta(days=183)
+    desde6 = desde6.replace(day=1)
+    fac6 = (Factura.query
+            .filter(Factura.estado != 'anulada',
+                    Factura.fecha_emision >= datetime.combine(desde6, datetime.min.time())).all())
+    buckets = {}
+    for i in range(6):
+        m = (desde6.month - 1 + i) % 12 + 1
+        a = desde6.year + (desde6.month - 1 + i) // 12
+        buckets[(a, m)] = 0.0
+    for f in fac6:
+        key = (f.fecha_emision.year, f.fecha_emision.month)
+        if key in buckets:
+            buckets[key] += f.total_ajustado
+    meses_labels = []
+    meses_vals = []
+    for (a, m), v in buckets.items():
+        meses_labels.append(f'{m:02d}/{a % 100:02d}')
+        meses_vals.append(round(v, 2))
+    max_mes = max(meses_vals) if meses_vals else 1
+
+    # Top servicios por ingreso (ítems de facturas no anuladas)
+    items = (db.session.query(FacturaItem.descripcion, db.func.sum(FacturaItem.subtotal))
+             .join(Factura, FacturaItem.factura_id == Factura.id)
+             .filter(Factura.estado != 'anulada')
+             .group_by(FacturaItem.descripcion)
+             .order_by(db.func.sum(FacturaItem.subtotal).desc())
+             .limit(8).all())
+    top_servicios = [{'nombre': d or 'Sin descripción', 'total': round(float(t or 0), 2)}
+                     for d, t in items]
+
+    # Top médicos por facturación (total_ajustado es property -> agrego en Python)
+    agg_med = {}
+    for f in Factura.query.filter(Factura.estado != 'anulada',
+                                   Factura.medico_id != None).all():
+        a = agg_med.setdefault(f.medico_id, {'total': 0.0, 'facturas': 0})
+        a['total'] += f.total_ajustado
+        a['facturas'] += 1
+    top_medicos = []
+    for mid, a in sorted(agg_med.items(), key=lambda kv: -kv[1]['total'])[:5]:
+        med = Medico.query.get(mid)
+        if med:
+            top_medicos.append({'medico': med, 'total': round(a['total'], 2),
+                                'facturas': a['facturas']})
+
+    # Anticipos disponibles
+    anticipos_disponibles = round(sum(a.saldo for a in Anticipo.query
+                                      .filter(Anticipo.estado == 'disponible').all()), 2)
+
+    return render_template('administracion/dashboard.html',
+                           ingresos_mes=ingresos_mes, cobrado_mes=cobrado_mes,
+                           facturas_mes_count=facturas_mes_count,
+                           cxc_total=cxc_total, cxc_vencido=cxc_vencido,
+                           citas_hoy=citas_hoy, citas_semana=citas_semana,
+                           camas_total=len(camas), camas_ocupadas=camas_ocupadas,
+                           pacientes_mes=pacientes_mes,
+                           meses_labels=meses_labels, meses_vals=meses_vals,
+                           max_mes=max_mes,
+                           top_servicios=top_servicios, top_medicos=top_medicos,
+                           anticipos_disponibles=anticipos_disponibles,
+                           hoy=hoy)
+
+
 @app.route('/administracion/cuentas_por_cobrar')
 @login_required
 def cuentas_por_cobrar_admin():
@@ -6626,7 +6818,9 @@ def nueva_cita():
         return redirect(url_for('agenda_citas'))
     pacientes_list = Paciente.query.all()
     medicos_list = Medico.query.all()
-    return render_template('agenda/nueva_cita.html', pacientes=pacientes_list, medicos=medicos_list)
+    paciente_pre = request.args.get('paciente_id', type=int)
+    return render_template('agenda/nueva_cita.html', pacientes=pacientes_list,
+                           medicos=medicos_list, paciente_pre=paciente_pre)
 
 @app.route('/agenda/citas/<int:id>/reagendar', methods=['POST'])
 @login_required
@@ -6647,6 +6841,46 @@ def cancelar_cita(id):
     cita.estado = 'cancelada'
     db.session.commit()
     flash('Cita cancelada exitosamente')
+    return redirect(url_for('agenda_citas'))
+
+
+@app.route('/agenda/citas/<int:id>/estado', methods=['POST'])
+@login_required
+def cambiar_estado_cita(id):
+    """Cambia el estado de una cita: confirmada, completada, no_show, programada."""
+    cita = Cita.query.get_or_404(id)
+    nuevo = request.form.get('estado', '')
+    if nuevo in ('programada', 'confirmada', 'completada', 'no_show'):
+        cita.estado = nuevo
+        db.session.commit()
+        flash(f'Cita marcada como "{nuevo}".')
+    return redirect(url_for('agenda_citas'))
+
+
+@app.route('/agenda/citas/<int:id>/espera', methods=['POST'])
+@login_required
+def toggle_espera_cita(id):
+    """Activa/desactiva la marca de lista de espera."""
+    cita = Cita.query.get_or_404(id)
+    cita.en_espera = not cita.en_espera
+    db.session.commit()
+    flash('Cita ' + ('agregada a' if cita.en_espera else 'quitada de') + ' la lista de espera.')
+    return redirect(url_for('agenda_citas'))
+
+
+@app.route('/agenda/citas/<int:id>/recordatorio', methods=['POST'])
+@login_required
+def recordatorio_cita(id):
+    """Registra que se envió un recordatorio (el enlace de WhatsApp se genera en la vista)."""
+    cita = Cita.query.get_or_404(id)
+    tipo = request.form.get('tipo', 'whatsapp')
+    if tipo not in ('whatsapp', 'sms', 'email'):
+        tipo = 'whatsapp'
+    db.session.add(Recordatorio(
+        cita_id=cita.id, fecha_envio=datetime.utcnow(), tipo=tipo,
+        enviado=True, fecha_envio_real=datetime.utcnow()))
+    db.session.commit()
+    flash(f'Recordatorio ({tipo}) registrado para la cita de {cita.paciente.nombre} {cita.paciente.apellido}.')
     return redirect(url_for('agenda_citas'))
 
 # === PRESCRIPCIÓN ===
@@ -6712,17 +6946,47 @@ def plantillas_prescripcion():
     return render_template('prescripciones/plantillas.html', plantillas=plantillas, medicos=medicos, medicamentos=medicamentos)
 
 # === RECEPCIÓN ===
+DESTINOS_RECEPCION = {
+    'consulta':        {'label': 'Consulta',        'icon': 'fa-stethoscope', 'color': 'primary'},
+    'emergencia':      {'label': 'Emergencia',      'icon': 'fa-ambulance',   'color': 'danger'},
+    'hospitalizacion': {'label': 'Hospitalización', 'icon': 'fa-procedures',  'color': 'warning'},
+    'laboratorio':     {'label': 'Laboratorio',     'icon': 'fa-vial',        'color': 'violet'},
+    'imagenologia':    {'label': 'Imagenología',    'icon': 'fa-x-ray',       'color': 'gray'},
+}
+
+
 @app.route('/recepcion')
 @login_required
 @role_required('administrador', 'recepcion')
 def recepcion():
     # Cola de espera: pacientes en estado 'esperando'
-    cola = RecepcionPaciente.query.filter_by(estado='esperando').order_by(RecepcionPaciente.prioridad.desc(), RecepcionPaciente.fecha_llegada.asc()).all()
-    # Pacientes en atención
-    en_atencion = RecepcionPaciente.query.filter_by(estado='en_atencion').all()
+    cola = RecepcionPaciente.query.filter_by(estado='esperando').order_by(
+        RecepcionPaciente.prioridad.desc(), RecepcionPaciente.fecha_llegada.asc()).all()
+    # Pacientes derivados por destino, pendientes de atención en cada área
+    derivadas = RecepcionPaciente.query.filter_by(estado='derivado').order_by(
+        RecepcionPaciente.fecha_atencion.desc()).all()
+    por_destino = {k: [] for k in DESTINOS_RECEPCION}
+    for r in derivadas:
+        if r.destino in por_destino:
+            por_destino[r.destino].append(r)
     # Camas y su estado
     camas = Cama.query.all()
-    return render_template('recepcion/index.html', cola=cola, en_atencion=en_atencion, camas=camas)
+    medicos = Medico.query.order_by(Medico.apellido).all()
+    tipos_examen = TipoExamen.query.filter_by(activo=True, servicio='laboratorio').order_by(TipoExamen.nombre).all()
+    tipos_examen_img = TipoExamen.query.filter_by(activo=True, servicio='imagenologia').order_by(TipoExamen.nombre).all()
+    enfermeras = Enfermera.query.order_by(Enfermera.apellido).all()
+    camas_disponibles = Cama.query.filter_by(ocupada=False).order_by(Cama.numero).all()
+    hoy = datetime.utcnow().replace(hour=0, minute=0, second=0, microsecond=0)
+    atendidos_hoy = RecepcionPaciente.query.filter(
+        RecepcionPaciente.estado == 'atendido',
+        RecepcionPaciente.fecha_atencion >= hoy).count()
+    camas_ocupadas = sum(1 for c in camas if c.ocupada)
+    return render_template('recepcion/index.html', cola=cola,
+                           por_destino=por_destino, destinos=DESTINOS_RECEPCION,
+                           camas=camas, medicos=medicos, tipos_examen=tipos_examen,
+                           tipos_examen_img=tipos_examen_img, enfermeras=enfermeras,
+                           camas_disponibles=camas_disponibles,
+                           atendidos_hoy=atendidos_hoy, camas_ocupadas=camas_ocupadas)
 
 @app.route('/recepcion/registrar', methods=['GET', 'POST'])
 @login_required
@@ -6753,6 +7017,107 @@ def atender_recepcion(id):
     db.session.commit()
     flash('Paciente en atención')
     return redirect(url_for('recepcion'))
+
+@app.route('/recepcion/<int:id>/derivar', methods=['POST'])
+@login_required
+def derivar_recepcion(id):
+    """Deriva al paciente de la cola a su área de atención y crea el registro clínico."""
+    recepcion = RecepcionPaciente.query.get_or_404(id)
+    if recepcion.estado != 'esperando':
+        flash('Este paciente ya fue derivado o atendido.', 'warning')
+        return redirect(url_for('recepcion'))
+    destino = request.form.get('destino', '')
+    if destino not in DESTINOS_RECEPCION:
+        flash('Destino de derivación no válido.', 'danger')
+        return redirect(url_for('recepcion'))
+    motivo = (request.form.get('motivo') or recepcion.motivo or '').strip()
+    medico_id = request.form.get('medico_id', type=int)
+    try:
+        registro = None
+        if destino == 'emergencia':
+            if not medico_id:
+                raise ValueError('Seleccione el médico de emergencia.')
+            registro = Emergencia(
+                paciente_id=recepcion.paciente_id, medico_id=medico_id,
+                motivo=motivo or 'Atención de emergencia', estado='pendiente')
+        elif destino == 'consulta':
+            if not medico_id:
+                raise ValueError('Seleccione el médico tratante.')
+            registro = Consulta(
+                paciente_id=recepcion.paciente_id, medico_id=medico_id,
+                motivo=motivo or 'Consulta externa',
+                tipo_consulta='consulta_general', observaciones='Derivado desde recepción')
+        elif destino == 'hospitalizacion':
+            enfermera_id = request.form.get('enfermera_id', type=int)
+            dias = request.form.get('dias_hospitalizacion', type=int) or 1
+            cama_id = request.form.get('cama_id', type=int)
+            if not medico_id:
+                raise ValueError('Seleccione el médico tratante.')
+            if not enfermera_id:
+                raise ValueError('Seleccione la enfermera responsable.')
+            cama = Cama.query.get(cama_id) if cama_id else None
+            if cama and cama.ocupada:
+                raise ValueError(f'La cama {cama.numero} está ocupada.')
+            registro = Hospitalizacion(
+                paciente_id=recepcion.paciente_id, medico_id=medico_id,
+                enfermera_id=enfermera_id, dias_hospitalizado=dias,
+                sintomas_ingreso=motivo or 'Hospitalización',
+                observaciones=f'Derivado desde recepción #{recepcion.id}',
+                estado='activa', cama_id=cama.id if cama else None)
+            if cama:
+                cama.ocupada = True
+                cama.paciente_id = recepcion.paciente_id
+                cama.fecha_ocupacion = datetime.utcnow()
+        elif destino == 'laboratorio':
+            if not medico_id:
+                raise ValueError('Seleccione el médico solicitante.')
+            tipo_examen_id = request.form.get('tipo_examen_id', type=int)
+            examen_texto = (request.form.get('examen_texto') or '').strip()
+            if not tipo_examen_id and examen_texto:
+                tipo = TipoExamen.query.filter_by(
+                    nombre=examen_texto, servicio='laboratorio').first()
+                if not tipo:
+                    codigo = 'LAB-' + datetime.utcnow().strftime('%H%M%S')
+                    tipo = TipoExamen(codigo=codigo, nombre=examen_texto,
+                                      servicio='laboratorio', activo=True)
+                    db.session.add(tipo)
+                    db.session.flush()
+                tipo_examen_id = tipo.id
+            if not tipo_examen_id:
+                raise ValueError('Seleccione o escriba el examen de laboratorio.')
+            registro = OrdenLaboratorio(
+                paciente_id=recepcion.paciente_id, medico_solicitante_id=medico_id,
+                motivo=motivo or f'Exámenes de laboratorio (recepción #{recepcion.id})',
+                tipo_examen_id=tipo_examen_id, estado='solicitado',
+                prioridad=recepcion.prioridad or 'normal',
+                servicio_origen='recepcion', servicio_origen_id=recepcion.id)
+        elif destino == 'imagenologia':
+            if not medico_id:
+                raise ValueError('Seleccione el médico solicitante.')
+            tipo_examen_id = request.form.get('tipo_examen_img_id', type=int)
+            if not tipo_examen_id:
+                raise ValueError('Seleccione el estudio de imagenología.')
+            registro = OrdenImagenologia(
+                paciente_id=recepcion.paciente_id, medico_solicitante_id=medico_id,
+                motivo=motivo or f'Estudio de imagenología (recepción #{recepcion.id})',
+                tipo_examen_id=tipo_examen_id, estado='solicitado',
+                prioridad=recepcion.prioridad or 'normal',
+                servicio_origen='recepcion', servicio_origen_id=recepcion.id)
+        db.session.add(registro)
+        db.session.flush()
+        recepcion.estado = 'derivado'
+        recepcion.destino = destino
+        recepcion.destino_id = registro.id
+        recepcion.fecha_atencion = datetime.utcnow()
+        recepcion.medico_asignado_id = medico_id or recepcion.medico_asignado_id
+        db.session.commit()
+        flash(f'Paciente derivado a {DESTINOS_RECEPCION[destino]["label"]} '
+              f'(registro #{registro.id}).', 'success')
+    except Exception as e:
+        db.session.rollback()
+        flash(f'Error al derivar: {e}', 'danger')
+    return redirect(url_for('recepcion'))
+
 
 @app.route('/recepcion/<int:id>/completar', methods=['POST'])
 @login_required
@@ -7362,13 +7727,45 @@ def generar_pdf_factura(factura_id):
         return tmp.name
 
 
+ORIGENES_CARGO = {
+    'consulta':      {'label': 'Consulta / Emergencia', 'icon': 'fa-stethoscope', 'color': 'primary'},
+    'laboratorio':   {'label': 'Laboratorio',          'icon': 'fa-vial',         'color': 'info'},
+    'imagenologia':  {'label': 'Imagenología',         'icon': 'fa-x-ray',       'color': 'secondary'},
+    'cirugia':       {'label': 'Cirugía',              'icon': 'fa-procedures',  'color': 'danger'},
+    'hospitalizacion': {'label': 'Hospitalización',    'icon': 'fa-procedures',  'color': 'warning'},
+    'farmacia':      {'label': 'Farmacia / Insumos',   'icon': 'fa-pills',       'color': 'success'},
+    'otro':          {'label': 'Otros',                'icon': 'fa-file',        'color': 'secondary'},
+}
+
+
+def _clasificar_origen_cargo(concepto):
+    """Clasifica un cargo por cobrar según su concepto en un origen funcional."""
+    c = (concepto or '').lower()
+    if any(k in c for k in ('laboratorio', 'lab ', 'examen', 'perfil', 'biopsia',
+                            'hemograma', 'quimica', 'cultivo', 'analisis')):
+        return 'laboratorio'
+    if any(k in c for k in ('imagen', 'radiograf', 'rayos', 'ecograf', 'eco ',
+                            'tomograf', 'resonancia', 'mamograf', 'densitometr')):
+        return 'imagenologia'
+    if any(k in c for k in ('cirugia', 'quirurg', 'procedimiento', 'quirófano', 'quirofano')):
+        return 'cirugia'
+    if any(k in c for k in ('hospitaliza', 'cuarto', 'recuperacion', 'habitacion', 'cama')):
+        return 'hospitalizacion'
+    if any(k in c for k in ('medicamento', 'farmacia', 'insumo', 'material')):
+        return 'farmacia'
+    if any(k in c for k in ('consulta', 'atencion', 'emergencia', 'consulta externa')):
+        return 'consulta'
+    return 'otro'
+
+
 @app.route('/facturacion')
 @login_required
 def facturacion():
     """Pantalla principal: muestra pacientes dados de alta con cargos pendientes para facturar."""
+    origen_filtro = request.args.get('origen', '')
     # Obtener emergencias en estado 'dado_de_alta' con cargos pendientes
     emergencias_alta = Emergencia.query.filter_by(estado='dado_de_alta').all()
-    
+
     pacientes_pendientes = []
     for emg in emergencias_alta:
         # Verificar si tiene cargos pendientes (sin factura)
@@ -7377,25 +7774,38 @@ def facturacion():
             CuentaPorCobrar.factura_id.is_(None),
             CuentaPorCobrar.estado == 'pendiente'
         ).all()
-        
+
         if cargos_pendientes:
+            # Clasificar origen de cada cargo y filtrar si aplica
+            for cargo in cargos_pendientes:
+                cargo.origen_clasificado = _clasificar_origen_cargo(cargo.concepto)
+            if origen_filtro and origen_filtro != 'todos':
+                cargos_filtrados = [c for c in cargos_pendientes
+                                    if c.origen_clasificado == origen_filtro]
+                if not cargos_filtrados:
+                    continue
+                cargos_pendientes = cargos_filtrados
             paciente = Paciente.query.get(emg.paciente_id)
             total_pendiente = sum(c.monto_pendiente for c in cargos_pendientes)
+            origenes = sorted({c.origen_clasificado for c in cargos_pendientes})
             paciente_info = {
                 'emergencia_id': emg.id,
                 'paciente': paciente,
                 'fecha_alta': emg.fecha_alta,
                 'cargos_pendientes': cargos_pendientes,
                 'total_pendiente': total_pendiente,
-                'cargos_count': len(cargos_pendientes)
+                'cargos_count': len(cargos_pendientes),
+                'origenes': origenes,
             }
             pacientes_pendientes.append(paciente_info)
-    
+
     # Ordenar por fecha de alta (más recientes primero)
     pacientes_pendientes.sort(key=lambda x: x['fecha_alta'], reverse=True)
-    
-    return render_template('facturacion/index.html', 
-                           pacientes_pendientes=pacientes_pendientes)
+
+    return render_template('facturacion/index.html',
+                           pacientes_pendientes=pacientes_pendientes,
+                           origenes=ORIGENES_CARGO,
+                           origen_filtro=origen_filtro or 'todos')
 
 @app.route('/facturacion/master')
 @login_required
@@ -7660,6 +8070,7 @@ def detalle_factura(id):
     cajas = Caja.query.filter_by(activo=True).all()
     cuentas_bancarias = (CuentaBancaria.query.filter_by(activo=True)
                          .join(Banco).order_by(Banco.nombre).all())
+    bancos = Banco.query.filter_by(activo=True).order_by(Banco.nombre).all()
     tasa_bcv = None
     metodos_pago = {}
     cfg_fiscal = None
@@ -7683,6 +8094,7 @@ def detalle_factura(id):
     return render_template('facturacion/detalle.html', factura=factura,
                            anticipos=anticipos_disponibles,
                            cajas=cajas, cuentas_bancarias=cuentas_bancarias,
+                           bancos=[b.nombre for b in bancos],
                            tasa_bcv=tasa_bcv, metodos_pago=metodos_pago,
                            tasa_sugerida=tasa_sugerida,
                            cfg_fiscal=cfg_fiscal)
@@ -7885,6 +8297,12 @@ def registrar_pago(id):
         if monto <= 0:
             flash('El monto debe ser mayor a cero.', 'danger')
             return redirect(_destino(False))
+        # Validar sobrepago: no permitir cobrar más que el saldo neto pendiente
+        saldo_actual = factura.saldo_pendiente
+        if monto > saldo_actual + 0.011:
+            flash(f'El monto ({monto:,.2f}) excede el saldo pendiente '
+                  f'({saldo_actual:,.2f}). Ajuste el monto.', 'danger')
+            return redirect(_destino(False))
         metodo = request.form.get('metodo_pago', 'efectivo')
         referencia = request.form.get('referencia', '')
         observaciones = request.form.get('observaciones', '')
@@ -7898,21 +8316,30 @@ def registrar_pago(id):
         )
         db.session.add(pago)
         factura.monto_pagado = round(factura.monto_pagado + monto, 2)
-        if factura.monto_pagado >= factura.total_ajustado:
+        neto = factura.total_ajustado - factura.total_retenciones
+        if factura.monto_pagado >= neto - 0.004:
             factura.estado = 'pagada'
         elif factura.monto_pagado > 0:
             factura.estado = 'parcial'
         db.session.commit()
         # ---- Motor contable automático (enrutamiento del cobro a caja/banco) ----
+        _asiento_ok = False
         try:
             from routes.financiero import financiar_pago_cobro
-            financiar_pago_cobro(
+            _a, _m = financiar_pago_cobro(
                 pago, factura,
                 cuenta_bancaria_id=request.form.get('cuenta_bancaria_id') or None,
                 caja_id=request.form.get('caja_id') or None)
+            _asiento_ok = bool(_a or _m)
         except Exception as _fe:
             app.logger.error(f"Asiento automático de cobro {factura.numero_factura}: {_fe}")
-        flash(f'Pago de {monto:,.2f} registrado exitosamente.', 'success')
+        _m_norm = (metodo or '').lower()
+        if not _asiento_ok and 'seguro' not in _m_norm and 'credito' not in _m_norm:
+            flash(f'Pago registrado, pero NO se generó asiento contable ni movimiento '
+                  f'de caja/banco para "{metodo}". Verifique que exista una caja abierta '
+                  f'o cuenta bancaria activa.', 'warning')
+        else:
+            flash(f'Pago de {monto:,.2f} registrado exitosamente.', 'success')
     except Exception as e:
         db.session.rollback()
         flash(f'Error al registrar pago: {e}', 'danger')
@@ -8217,13 +8644,122 @@ def aplicar_anticipo(id):
     if anticipo.saldo <= 0.004:
         anticipo.estado = 'agotado'
     factura.monto_pagado = round(factura.monto_pagado + monto, 2)
-    if factura.monto_pagado >= factura.total_ajustado - 0.004:
+    if factura.monto_pagado >= factura.total_ajustado - factura.total_retenciones - 0.004:
         factura.estado = 'pagada'
     elif factura.monto_pagado > 0:
         factura.estado = 'parcial'
     db.session.commit()
     flash(f'Anticipo aplicado: {monto:,.2f}. Saldo del anticipo: {anticipo.saldo:,.2f}.', 'success')
     return redirect(url_for('detalle_factura', id=id))
+
+
+@app.route('/facturacion/<int:id>/retencion', methods=['POST'])
+@login_required
+def registrar_retencion(id):
+    """Registra una retención de IVA o ISLR sobre una factura (típico de empresas)."""
+    factura = Factura.query.get_or_404(id)
+    tipo = request.form.get('tipo', 'iva')
+    if tipo not in ('islr', 'iva'):
+        tipo = 'iva'
+    try:
+        porcentaje = float(request.form.get('porcentaje') or 0)
+        base = float(request.form.get('base') or factura.subtotal or 0)
+    except Exception:
+        flash('Datos de retención inválidos.', 'danger')
+        return redirect(url_for('detalle_factura', id=id))
+    if porcentaje <= 0 or base <= 0:
+        flash('Porcentaje y base deben ser mayores a cero.', 'danger')
+        return redirect(url_for('detalle_factura', id=id))
+    monto = round(base * porcentaje / 100.0, 2)
+    ret = RetencionFactura(
+        factura_id=factura.id, tipo=tipo, porcentaje=porcentaje, base=base,
+        monto=monto,
+        numero_comprobante=request.form.get('numero_comprobante', '').strip(),
+        observaciones=request.form.get('observaciones', '').strip(),
+        registrado_por_id=current_user.id)
+    db.session.add(ret)
+    db.session.commit()
+    flash(f'Retención {tipo.upper()} de {monto:,.2f} registrada. Saldo neto: {factura.saldo_pendiente:,.2f}.', 'success')
+    return redirect(url_for('detalle_factura', id=id))
+
+
+@app.route('/facturacion/<int:id>/retenciones-estandar', methods=['POST'])
+@login_required
+def aplicar_retenciones_estandar(id):
+    """Aplica de una vez las retenciones estándar venezolanas:
+    IVA 75% sobre el IVA facturado + ISLR 3% sobre el total.
+    No duplica si ya existe una retención del mismo tipo."""
+    factura = Factura.query.get_or_404(id)
+    if factura.estado == 'anulada':
+        flash('No se pueden agregar retenciones a una factura anulada.', 'danger')
+        return redirect(url_for('detalle_factura', id=id))
+    existentes = {r.tipo for r in factura.retenciones}
+    creadas = []
+    # IVA real = total - subtotal (la columna 'impuesto' guarda la tasa, no el monto)
+    iva_real = round(float(factura.total or 0) - float(factura.subtotal or 0), 2)
+    if iva_real > 0 and 'iva' not in existentes:
+        db.session.add(RetencionFactura(
+            factura_id=factura.id, tipo='iva', porcentaje=75.0, base=iva_real,
+            monto=round(iva_real * 0.75, 2), numero_comprobante='',
+            observaciones='Retención IVA 75% SENIAT (estándar)',
+            registrado_por_id=current_user.id))
+        creadas.append('IVA 75%')
+    if 'islr' not in existentes:
+        base_islr = float(factura.total_ajustado or 0)
+        db.session.add(RetencionFactura(
+            factura_id=factura.id, tipo='islr', porcentaje=3.0, base=base_islr,
+            monto=round(base_islr * 0.03, 2), numero_comprobante='',
+            observaciones='Retención ISLR 3% SENIAT (estándar)',
+            registrado_por_id=current_user.id))
+        creadas.append('ISLR 3%')
+    db.session.commit()
+    if creadas:
+        flash(f'Retenciones estándar aplicadas: {" + ".join(creadas)}. '
+              f'Saldo neto: {factura.saldo_pendiente:,.2f}.', 'success')
+    else:
+        flash('La factura ya tiene retenciones de ambos tipos registradas.', 'info')
+    return redirect(url_for('detalle_factura', id=id))
+
+
+@app.route('/facturacion/<int:id>/recibo')
+@login_required
+def recibo_pago(id):
+    """Recibo de pago imprimible: pagos, retenciones y saldo de la factura."""
+    factura = Factura.query.get_or_404(id)
+    empresa = Empresa.query.first()
+    # Si hay detalle multipago usarlo; si no, los pagos legados
+    detalles = list(factura.pagos_detalle or [])
+    pagos = factura.pagos
+    return render_template('facturacion/recibo.html', factura=factura,
+                           empresa=empresa, pagos=pagos, detalles=detalles)
+
+
+@app.route('/facturacion/<int:id>/retencion/<int:rid>/eliminar', methods=['POST'])
+@login_required
+def eliminar_retencion(id, rid):
+    ret = RetencionFactura.query.get_or_404(rid)
+    if ret.factura_id != id:
+        abort(404)
+    db.session.delete(ret)
+    db.session.commit()
+    flash('Retención eliminada.', 'info')
+    return redirect(url_for('detalle_factura', id=id))
+
+
+@app.route('/facturacion/retenciones')
+@login_required
+def listado_retenciones():
+    """Reporte consolidado de retenciones practicadas."""
+    tipo = request.args.get('tipo', '')
+    q = RetencionFactura.query.join(Factura)
+    if tipo in ('islr', 'iva'):
+        q = q.filter(RetencionFactura.tipo == tipo)
+    rets = q.order_by(RetencionFactura.fecha.desc()).limit(500).all()
+    total_islr = round(sum(r.monto for r in rets if r.tipo == 'islr'), 2)
+    total_iva = round(sum(r.monto for r in rets if r.tipo == 'iva'), 2)
+    return render_template('facturacion/retenciones.html',
+                           retenciones=rets, tipo=tipo,
+                           total_islr=total_islr, total_iva=total_iva)
 
 
 @app.route('/estado_cuenta')
@@ -8412,6 +8948,39 @@ def cobrar_suscripcion(id):
         app.logger.error(f"Asiento factura suscripción {numero}: {_fe}")
     flash(f'Factura {numero} generada por cuota de {plan.nombre} ({subtotal:,.2f}).', 'success')
     return redirect(url_for('detalle_factura', id=factura.id))
+
+
+# ==================== RECORDATORIOS PREVENTIVOS ====================
+
+@app.route('/recordatorios/preventivos')
+@login_required
+def recordatorios_preventivos():
+    """Pacientes inactivos: sin consulta/control en los últimos N meses."""
+    meses = request.args.get('meses', 6, type=int) or 6
+    if meses not in (3, 6, 12, 18):
+        meses = 6
+    limite = datetime.utcnow() - timedelta(days=meses * 30)
+
+    ultimas = {}
+    for c in db.session.query(Consulta.paciente_id, db.func.max(Consulta.fecha_consulta)) \
+             .group_by(Consulta.paciente_id).all():
+        ultimas[c[0]] = c[1]
+
+    inactivos = []
+    nunca = []
+    for p in Paciente.query.order_by(Paciente.apellido, Paciente.nombre).all():
+        ultima = ultimas.get(p.id)
+        item = {'paciente': p, 'ultima': ultima,
+                'alertas': bool(p.alertas_medicas or (p.alergias and not p.alergias_ninguna))}
+        if ultima is None:
+            nunca.append(item)
+        elif ultima < limite:
+            item['dias'] = (datetime.utcnow() - ultima).days
+            inactivos.append(item)
+    inactivos.sort(key=lambda x: -x['dias'])
+    return render_template('pacientes/inactivos.html',
+                           inactivos=inactivos, nunca=nunca,
+                           meses=meses, total=len(inactivos) + len(nunca))
 
 
 # ==================== CONVENIOS EMPRESARIALES ====================
@@ -9994,6 +10563,11 @@ with app.app_context():
             _add_columna('paciente', 'alertas_medicas', 'TEXT')
             # Paquetes de servicios
             _add_columna('paquete_servicio', 'precio', 'DOUBLE PRECISION DEFAULT 0')
+            # Citas: lista de espera
+            _add_columna('cita', 'en_espera', 'BOOLEAN DEFAULT FALSE')
+            # Recepción: destino de derivación del paciente
+            _add_columna('recepcion_paciente', 'destino', 'VARCHAR(30)')
+            _add_columna('recepcion_paciente', 'destino_id', 'INTEGER')
             if not _es_sqlite:
                 # SQLite no permite ALTER COLUMN; en bases nuevas la columna ya nace nullable
                 _conn.execute(_sql_text(
@@ -10049,6 +10623,197 @@ with app.app_context():
         asegurar_esquema_fiscal()
     except Exception as _e:
         print(f"Advertencia al preparar el esquema fiscal: {_e}")
+
+# ==================== LICENCIAMIENTO DEL SISTEMA ====================
+#
+# Licencias offline firmadas con HMAC (ver licencia_core.py y vendor_tool.py).
+# El secreto de firma vive en la tabla `licencia_config` (fila id=1) y es
+# gestionado por la herramienta del vendor al conectarse a esta BD.
+# Prioridad del secreto: env LICENSE_SECRET > licencia_config.secret > SECRET_KEY.
+
+import secrets as _secrets
+from licencia_core import (generar_clave as _core_generar_clave,
+                           parsear_clave as _core_parsear_clave,
+                           machine_fingerprint as _core_machine_fingerprint)
+
+_LICENSE_SECRET_CACHE = None
+
+
+def _license_secret():
+    global _LICENSE_SECRET_CACHE
+    env_secret = os.environ.get('LICENSE_SECRET')
+    if env_secret:
+        return env_secret
+    if _LICENSE_SECRET_CACHE is None:
+        try:
+            from sqlalchemy import text as _sql_text
+            row = db.session.execute(
+                _sql_text('SELECT secret FROM licencia_config WHERE id = 1')
+            ).fetchone()
+            _LICENSE_SECRET_CACHE = row[0] if row else None
+        except Exception:
+            _LICENSE_SECRET_CACHE = None
+    return _LICENSE_SECRET_CACHE or app.config.get('SECRET_KEY') or 'dimaclinic'
+
+
+def _machine_fingerprint():
+    return _core_machine_fingerprint()
+
+
+def generar_clave_licencia(cliente, plan='estandar', fecha_emision=None,
+                           fecha_vencimiento=None, machine=None, notas=''):
+    """Genera una clave de licencia firmada (uso del vendor / generar_licencia.py)."""
+    return _core_generar_clave(
+        cliente=cliente, plan=plan, fecha_emision=fecha_emision,
+        fecha_vencimiento=fecha_vencimiento, machine=machine,
+        secret=_license_secret())
+
+
+def _parsear_clave(clave):
+    return _core_parsear_clave(clave, _license_secret())
+
+
+def _licencia_actual():
+    return LicenciaSistema.query.order_by(LicenciaSistema.id.desc()).first()
+
+
+def _asegurar_licencia_trial():
+    """Si no hay ninguna licencia registrada, crea el período de prueba de 15 días.
+    También garantiza el secreto de firma en licencia_config (fila id=1)."""
+    global _LICENSE_SECRET_CACHE
+    with app.app_context():
+        # Secreto de firma: si no existe, se genera uno aleatorio único por instalación
+        if LicenciaConfig.query.filter_by(id=1).first() is None:
+            db.session.add(LicenciaConfig(id=1, secret=_secrets.token_hex(32)))
+            db.session.commit()
+            _LICENSE_SECRET_CACHE = None
+        if LicenciaSistema.query.first() is None:
+            hoy = date.today()
+            db.session.add(LicenciaSistema(
+                clave='TRIAL-AUTOGENERADA',
+                cliente='PERIODO DE PRUEBA',
+                plan='trial',
+                fecha_emision=hoy,
+                fecha_vencimiento=hoy + timedelta(days=15),
+                machine_hash=_machine_fingerprint(),
+                estado='trial',
+                notas='Licencia de prueba automática (15 días)'))
+            db.session.commit()
+
+
+def _estado_licencia():
+    """Devuelve dict con el estado efectivo de la licencia."""
+    lic = _licencia_actual()
+    hoy = date.today()
+    if lic is None:
+        return {'valida': False, 'estado': 'sin_licencia', 'licencia': None,
+                'dias_restantes': 0, 'mensaje': 'No hay licencia registrada.'}
+    # Verificar máquina vinculada
+    if lic.machine_hash and lic.machine_hash != _machine_fingerprint():
+        return {'valida': False, 'estado': 'otra_maquina', 'licencia': lic,
+                'dias_restantes': 0,
+                'mensaje': 'Esta licencia está vinculada a otro equipo.'}
+    if lic.estado == 'suspendida':
+        return {'valida': False, 'estado': 'suspendida', 'licencia': lic,
+                'dias_restantes': 0, 'mensaje': 'La licencia fue suspendida.'}
+    if lic.fecha_vencimiento and lic.fecha_vencimiento < hoy:
+        if lic.estado != 'vencida':
+            lic.estado = 'vencida'
+            db.session.commit()
+        return {'valida': False, 'estado': 'vencida', 'licencia': lic,
+                'dias_restantes': 0,
+                'mensaje': f'La licencia venció el {lic.fecha_vencimiento.strftime("%d/%m/%Y")}.'}
+    dias = (lic.fecha_vencimiento - hoy).days if lic.fecha_vencimiento else 9999
+    return {'valida': True, 'estado': lic.estado, 'licencia': lic,
+            'dias_restantes': dias, 'mensaje': ''}
+
+
+_LICENSE_EXENT_ENDPOINTS = {
+    'login', 'logout', 'static', 'licencia', 'activar_licencia',
+    'desactivar_licencia', 'health_check',
+}
+
+
+@app.before_request
+def verificar_licencia_sistema():
+    """Bloquea el uso del sistema si la licencia no es válida."""
+    endpoint = request.endpoint or ''
+    if endpoint in _LICENSE_EXENT_ENDPOINTS or endpoint.startswith('static') \
+            or endpoint.startswith('socketio'):
+        return
+    est = _estado_licencia()
+    if est['valida']:
+        return
+    if request.path.startswith('/api/') or 'application/json' in (request.headers.get('Accept') or ''):
+        return jsonify({'error': 'licencia_invalida', 'mensaje': est['mensaje']}), 402
+    flash(f'Sistema no disponible: {est["mensaje"]}', 'danger')
+    return redirect(url_for('licencia'))
+
+
+_asegurar_licencia_trial()
+
+
+@app.route('/licencia')
+@login_required
+def licencia():
+    est = _estado_licencia()
+    lic = est['licencia']
+    historial = LicenciaSistema.query.order_by(LicenciaSistema.id.desc()).limit(10).all()
+    return render_template('licencia.html', estado=est, licencia_actual=lic,
+                           historial=historial, machine_id=_machine_fingerprint())
+
+
+@app.route('/licencia/activar', methods=['POST'])
+def activar_licencia():
+    clave = request.form.get('clave', '')
+    payload, error = _parsear_clave(clave)
+    if error:
+        flash(error, 'danger')
+        return redirect(url_for('licencia'))
+    hoy = date.today()
+    try:
+        f_venc = datetime.strptime(payload.get('v', ''), '%Y-%m-%d').date()
+    except Exception:
+        flash('La fecha de vencimiento de la licencia es inválida.', 'danger')
+        return redirect(url_for('licencia'))
+    if f_venc < hoy:
+        flash(f'La licencia ya está vencida (venció {f_venc.strftime("%d/%m/%Y")}).', 'danger')
+        return redirect(url_for('licencia'))
+    # Vinculación a máquina: si la clave trae 'm', debe coincidir con este equipo
+    m_clave = (payload.get('m') or '').strip().upper()
+    fingerprint = _machine_fingerprint()
+    if m_clave and m_clave != fingerprint:
+        flash('Esta licencia está destinada a otro equipo (ID de máquina distinto).', 'danger')
+        return redirect(url_for('licencia'))
+    # Registrar licencia
+    lic = LicenciaSistema(
+        clave=clave.strip(),
+        cliente=payload.get('c', ''),
+        plan=payload.get('p', 'estandar'),
+        fecha_emision=datetime.strptime(payload.get('i', hoy.isoformat()), '%Y-%m-%d').date(),
+        fecha_vencimiento=f_venc,
+        machine_hash=m_clave or fingerprint,
+        estado='activa',
+        notas=payload.get('n', ''),
+        activada_en=datetime.utcnow())
+    db.session.add(lic)
+    db.session.commit()
+    flash(f'Licencia activada correctamente para "{lic.cliente}". Válida hasta {f_venc.strftime("%d/%m/%Y")}.', 'success')
+    return redirect(url_for('index'))
+
+
+@app.route('/licencia/desactivar', methods=['POST'])
+@role_required('administrador')
+def desactivar_licencia():
+    lic = _licencia_actual()
+    if lic:
+        lic.estado = 'suspendida'
+        db.session.commit()
+        flash('Licencia suspendida. El sistema quedará bloqueado hasta activar otra clave.', 'warning')
+    return redirect(url_for('licencia'))
+
+
+# ==================== FIN LICENCIAMIENTO ====================
 
 if __name__ == '__main__':
     import sys

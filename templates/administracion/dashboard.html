@@ -1,0 +1,177 @@
+{% extends 'base.html' %}
+{% block title %}Dashboard Administrativo — Medisoft{% endblock %}
+
+{% block content %}
+<div class="container-fluid px-4 py-3">
+  <div class="d-flex justify-content-between align-items-center mb-4">
+    <div>
+      <h1 class="h3 fw-bold mb-0" style="color:#667eea;">
+        <i class="fas fa-chart-line me-2"></i>Dashboard Administrativo
+      </h1>
+      <p class="text-muted mb-0 small">Indicadores comerciales y operativos — {{ hoy.strftime('%d/%m/%Y') }}</p>
+    </div>
+  </div>
+
+  <!-- KPIs principales -->
+  <div class="row g-3 mb-3">
+    <div class="col-md-3">
+      <div class="card border-0 shadow-sm h-100" style="border-left:4px solid #667eea; border-radius:12px;">
+        <div class="card-body">
+          <div class="text-muted small">Ingresos del Mes</div>
+          <div class="fw-bold fs-4 text-primary">${{ '{:,.2f}'.format(ingresos_mes) }}</div>
+          <div class="small text-muted">{{ facturas_mes_count }} facturas</div>
+        </div>
+      </div>
+    </div>
+    <div class="col-md-3">
+      <div class="card border-0 shadow-sm h-100" style="border-left:4px solid #28a745; border-radius:12px;">
+        <div class="card-body">
+          <div class="text-muted small">Cobrado del Mes</div>
+          <div class="fw-bold fs-4 text-success">${{ '{:,.2f}'.format(cobrado_mes) }}</div>
+          <div class="small text-muted">{{ '{:.0f}'.format((cobrado_mes / ingresos_mes * 100) if ingresos_mes else 0) }}% de lo facturado</div>
+        </div>
+      </div>
+    </div>
+    <div class="col-md-3">
+      <div class="card border-0 shadow-sm h-100" style="border-left:4px solid #dc3545; border-radius:12px;">
+        <div class="card-body">
+          <div class="text-muted small">Cuentas por Cobrar</div>
+          <div class="fw-bold fs-4 text-danger">${{ '{:,.2f}'.format(cxc_total) }}</div>
+          <div class="small text-muted">${{ '{:,.2f}'.format(cxc_vencido) }} vencido</div>
+        </div>
+      </div>
+    </div>
+    <div class="col-md-3">
+      <div class="card border-0 shadow-sm h-100" style="border-left:4px solid #fd7e14; border-radius:12px;">
+        <div class="card-body">
+          <div class="text-muted small">Anticipos Disponibles</div>
+          <div class="fw-bold fs-4" style="color:#fd7e14;">${{ '{:,.2f}'.format(anticipos_disponibles) }}</div>
+          <div class="small text-muted">saldo a favor de pacientes</div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="row g-3 mb-3">
+    <!-- Ingresos 6 meses -->
+    <div class="col-lg-7">
+      <div class="card border-0 shadow-sm h-100" style="border-radius:12px;">
+        <div class="card-header fw-bold" style="background:linear-gradient(135deg,#667eea,#764ba2); color:#fff; border-radius:12px 12px 0 0;">
+          <i class="fas fa-chart-bar me-2"></i>Ingresos — últimos 6 meses (USD)
+        </div>
+        <div class="card-body">
+          <div class="d-flex align-items-end gap-2" style="height:180px;">
+            {% for label in meses_labels %}
+            {% set val = meses_vals[loop.index0] %}
+            <div class="flex-fill d-flex flex-column align-items-center justify-content-end h-100">
+              <div class="small fw-semibold mb-1">${{ '{:,.0f}'.format(val) }}</div>
+              <div class="w-100 rounded-top" style="height:{{ (val / max_mes * 140)|round|int if max_mes else 0 }}px; background:linear-gradient(180deg,#667eea,#764ba2); min-height:2px;" title="${{ '{:,.2f}'.format(val) }}"></div>
+              <div class="small text-muted mt-1">{{ label }}</div>
+            </div>
+            {% endfor %}
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- KPIs operativos -->
+    <div class="col-lg-5">
+      <div class="row g-3">
+        <div class="col-6">
+          <div class="card border-0 shadow-sm" style="border-left:4px solid #20c997; border-radius:12px;">
+            <div class="card-body py-3">
+              <div class="text-muted small">Citas Hoy</div>
+              <div class="fw-bold fs-4" style="color:#20c997;">{{ citas_hoy }}</div>
+              <div class="small text-muted">{{ citas_semana }} en la semana</div>
+            </div>
+          </div>
+        </div>
+        <div class="col-6">
+          <div class="card border-0 shadow-sm" style="border-left:4px solid #6f42c1; border-radius:12px;">
+            <div class="card-body py-3">
+              <div class="text-muted small">Ocupación de Camas</div>
+              <div class="fw-bold fs-4" style="color:#6f42c1;">{{ camas_ocupadas }}/{{ camas_total }}</div>
+              <div class="small text-muted">{{ '{:.0f}'.format(camas_ocupadas / camas_total * 100) if camas_total else 0 }}% ocupadas</div>
+            </div>
+          </div>
+        </div>
+        <div class="col-6">
+          <div class="card border-0 shadow-sm" style="border-left:4px solid #e83e8c; border-radius:12px;">
+            <div class="card-body py-3">
+              <div class="text-muted small">Pacientes Nuevos (mes)</div>
+              <div class="fw-bold fs-4" style="color:#e83e8c;">{{ pacientes_mes }}</div>
+              <div class="small text-muted">altas del mes en curso</div>
+            </div>
+          </div>
+        </div>
+        <div class="col-6">
+          <div class="card border-0 shadow-sm" style="border-left:4px solid #17a2b8; border-radius:12px;">
+            <div class="card-body py-3">
+              <div class="text-muted small">Ticket Promedio</div>
+              <div class="fw-bold fs-4" style="color:#17a2b8;">${{ '{:,.2f}'.format(ingresos_mes / facturas_mes_count) if facturas_mes_count else 0 }}</div>
+              <div class="small text-muted">ingreso / factura del mes</div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="row g-3">
+    <!-- Top servicios -->
+    <div class="col-lg-6">
+      <div class="card border-0 shadow-sm" style="border-radius:12px;">
+        <div class="card-header fw-bold" style="background:linear-gradient(135deg,#28a745,#20c997); color:#fff; border-radius:12px 12px 0 0;">
+          <i class="fas fa-concierge-bell me-2"></i>Top Servicios por Ingreso
+        </div>
+        <div class="card-body p-0">
+          <table class="table table-sm align-middle mb-0">
+            <tbody>
+              {% for s in top_servicios %}
+              <tr>
+                <td class="px-3">{{ s.nombre }}</td>
+                <td class="text-end fw-semibold">${{ '{:,.2f}'.format(s.total) }}</td>
+              </tr>
+              {% else %}
+              <tr><td class="text-center text-muted py-3">Sin datos</td></tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+
+    <!-- Top médicos -->
+    <div class="col-lg-6">
+      <div class="card border-0 shadow-sm" style="border-radius:12px;">
+        <div class="card-header fw-bold" style="background:linear-gradient(135deg,#e83e8c,#fd7e14); color:#fff; border-radius:12px 12px 0 0;">
+          <i class="fas fa-user-md me-2"></i>Top Médicos por Facturación
+        </div>
+        <div class="card-body p-0">
+          <table class="table table-sm align-middle mb-0">
+            <thead class="table-light">
+              <tr><th class="px-3">Médico</th><th class="text-center">Facturas</th><th class="text-end">Total</th></tr>
+            </thead>
+            <tbody>
+              {% for t in top_medicos %}
+              <tr>
+                <td class="px-3 fw-semibold">Dr(a). {{ t.medico.nombre }} {{ t.medico.apellido }}</td>
+                <td class="text-center">{{ t.facturas }}</td>
+                <td class="text-end fw-semibold">${{ '{:,.2f}'.format(t.total) }}</td>
+              </tr>
+              {% else %}
+              <tr><td colspan="3" class="text-center text-muted py-3">Sin datos</td></tr>
+              {% endfor %}
+            </tbody>
+          </table>
+          <div class="p-2 text-end">
+            <a href="{{ url_for('rentabilidad_medicos') }}" class="btn btn-sm btn-outline-primary">
+              <i class="fas fa-chart-line me-1"></i>Rentabilidad completa por médico
+            </a>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}

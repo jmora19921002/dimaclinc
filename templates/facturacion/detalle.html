@@ -277,6 +277,87 @@
         </div>
       </div>
       {% endif %}
+
+      <!-- Retenciones ISLR/IVA -->
+      <div class="card border-0 shadow-sm mb-3" style="border-radius:12px;">
+        <div class="card-header d-flex justify-content-between align-items-center py-2"
+             style="background:linear-gradient(135deg,#17a2b8,#138496); color:#fff; border-radius:12px 12px 0 0;">
+          <h6 class="mb-0"><i class="fas fa-file-invoice-dollar me-2"></i>Retenciones (IVA / ISLR)</h6>
+          <a href="{{ url_for('listado_retenciones') }}" class="btn btn-sm btn-outline-light" target="_blank">Reporte</a>
+        </div>
+        <div class="card-body py-2">
+          {% if factura.retenciones %}
+          <table class="table table-sm mb-2">
+            <thead><tr><th>Tipo</th><th class="text-end">Base</th><th class="text-end">%</th><th class="text-end">Monto</th><th>N° Comp.</th><th></th></tr></thead>
+            <tbody>
+              {% for r in factura.retenciones %}
+              <tr>
+                <td><span class="badge {{ 'bg-danger' if r.tipo=='islr' else 'bg-info' }}">{{ r.tipo.upper() }}</span></td>
+                <td class="text-end">{{ '{:,.2f}'.format(r.base) }}</td>
+                <td class="text-end">{{ r.porcentaje }}%</td>
+                <td class="text-end fw-bold text-danger">{{ '{:,.2f}'.format(r.monto) }}</td>
+                <td class="small">{{ r.numero_comprobante or '—' }}</td>
+                <td>
+                  <form method="POST" action="{{ url_for('eliminar_retencion', id=factura.id, rid=r.id) }}" class="d-inline"
+                        onsubmit="return confirm('¿Eliminar esta retención?');">
+                    <button class="btn btn-sm btn-outline-danger py-0"><i class="fas fa-times"></i></button>
+                  </form>
+                </td>
+              </tr>
+              {% endfor %}
+              <tr class="fw-bold">
+                <td colspan="3" class="text-end">Total retenido:</td>
+                <td class="text-end text-danger">{{ '{:,.2f}'.format(factura.total_retenciones) }}</td>
+                <td colspan="2"></td>
+              </tr>
+            </tbody>
+          </table>
+          {% else %}
+          <p class="text-muted small mb-2">Sin retenciones registradas.</p>
+          {% endif %}
+          {% if factura.estado != 'anulada' %}
+          <form method="POST" action="{{ url_for('aplicar_retenciones_estandar', id=factura.id) }}" class="mb-2">
+            <button class="btn btn-sm btn-outline-success w-100"
+                    onclick="return confirm('¿Aplicar retenciones estándar? IVA 75% sobre el IVA + ISLR 3% sobre el total.');">
+              <i class="fas fa-bolt me-1"></i>Aplicar retenciones estándar (IVA 75% + ISLR 3%)
+            </button>
+          </form>
+          <form method="POST" action="{{ url_for('registrar_retencion', id=factura.id) }}" class="row g-1 align-items-end">
+            <div class="col-3">
+              <label class="form-label small mb-0">Tipo</label>
+              <select name="tipo" id="tipoRetencion" class="form-select form-select-sm">
+                <option value="iva">IVA</option>
+                <option value="islr">ISLR</option>
+              </select>
+            </div>
+            <div class="col-3">
+              <label class="form-label small mb-0">Base ($)</label>
+              <input type="number" name="base" id="baseRetencion" class="form-control form-control-sm" step="0.01" min="0"
+                     value="{{ '%.2f'|format((factura.total - factura.subtotal) if (factura.total - factura.subtotal) > 0 else factura.subtotal) }}">
+            </div>
+            <div class="col-3" id="wrapPctIva">
+              <label class="form-label small mb-0">% IVA</label>
+              <select name="porcentaje" id="pctIva" class="form-select form-select-sm">
+                <option value="75" selected>75%</option>
+                <option value="100">100%</option>
+              </select>
+            </div>
+            <div class="col-3" id="wrapPctIslr" style="display:none;">
+              <label class="form-label small mb-0">% ISLR</label>
+              <input type="number" name="porcentaje" id="pctIslr" class="form-control form-control-sm"
+                     step="0.01" min="0" value="3" placeholder="Manual">
+            </div>
+            <div class="col-3">
+              <label class="form-label small mb-0">N° Comprobante</label>
+              <input type="text" name="numero_comprobante" class="form-control form-control-sm" placeholder="Opcional">
+            </div>
+            <div class="col-12">
+              <button class="btn btn-sm btn-outline-primary"><i class="fas fa-plus me-1"></i>Agregar retención</button>
+            </div>
+          </form>
+          {% endif %}
+        </div>
+      </div>
     </div>
 
     <!-- Panel Derecho: resumen de pago -->
@@ -421,8 +502,16 @@
             <i class="fas fa-dollar-sign me-2"></i>Registrar Pago
           </button>
           {% elif factura.estado == 'pagada' %}
-          <div class="alert alert-success text-center mb-0 py-2">
+          <div class="alert alert-success text-center mb-2 py-2">
             <i class="fas fa-check-circle me-2"></i><strong>Factura Pagada</strong>
+          </div>
+          <div class="d-grid gap-2">
+            <a href="{{ url_for('recibo_pago', id=factura.id) }}" target="_blank" class="btn btn-outline-primary btn-sm">
+              <i class="fas fa-receipt me-1"></i>Ver / Imprimir Recibo de Pago
+            </a>
+            <a href="{{ url_for('estado_cuenta', paciente_id=factura.paciente_id) }}" target="_blank" class="btn btn-outline-secondary btn-sm">
+              <i class="fas fa-file-invoice-dollar me-1"></i>Estado de Cuenta del Paciente
+            </a>
           </div>
           {% elif factura.estado == 'anulada' %}
           <div class="alert alert-danger text-center mb-0 py-2">
@@ -446,7 +535,10 @@
       <div class="modal-body">
         <div class="alert alert-info py-2 small mb-3">
           <i class="fas fa-info-circle me-1"></i>
-          Saldo pendiente: <strong id="saldoPendienteUI">{{ '{:,.2f}'.format(factura.saldo_pendiente) }}</strong> USD
+          Saldo pendiente: <strong id="saldoPendienteUI">{{ '{:,.2f}'.format(factura.saldo_pendiente) }}</strong> USD<span id="saldoBsInfo" style="display:none;"></span>
+          <button type="button" class="btn btn-sm btn-outline-light ms-2 py-0" onclick="pagarTodo()" title="Agregar el saldo completo al multipago">
+            <i class="fas fa-bolt me-1"></i>Pagar saldo
+          </button>
           {% if tasa_bcv %} · Tasa BCV: <strong>{{ '{:,.4f}'.format(tasa_bcv.tasa) }} Bs/USD</strong>{% endif %}
           · IGTF {{ (cfg_fiscal.tasa_igtf * 100) | round(2) | int if cfg_fiscal else 3 }}% para: {{ cfg_fiscal.metodos_igtf if cfg_fiscal else 'Efectivo USD' }}
         </div>
@@ -493,6 +585,41 @@
               {% endfor %}
             </select>
           </div>
+
+          <!-- Datos del instrumento: Transferencia / Pago Móvil -->
+          <div class="col-12" id="bloqueInstrumento" style="display:none;">
+            <div class="border rounded p-2 bg-light">
+              <div class="row g-2">
+                <div class="col-md-4" id="campoNumOp" style="display:none;">
+                  <label class="form-label small fw-semibold mb-1">N° Transferencia / Operación</label>
+                  <input type="text" id="numOp" class="form-control form-control-sm" placeholder="Ej: 000123456">
+                </div>
+                <div class="col-md-4" id="campoCedula" style="display:none;">
+                  <label class="form-label small fw-semibold mb-1">Cédula / RIF del pagador</label>
+                  <input type="text" id="cedPag" class="form-control form-control-sm" placeholder="V-12345678">
+                </div>
+                <div class="col-md-4" id="campoTelefono" style="display:none;">
+                  <label class="form-label small fw-semibold mb-1">Teléfono del pagador</label>
+                  <input type="text" id="telPag" class="form-control form-control-sm" placeholder="0412-1234567">
+                </div>
+                <div class="col-md-4">
+                  <label class="form-label small fw-semibold mb-1">Banco origen</label>
+                  <input type="text" id="bancoOrg" class="form-control form-control-sm"
+                         list="listaBancos" placeholder="Banco desde donde pagan" required>
+                  <datalist id="listaBancos">
+                    {% for bn in (bancos or []) %}<option value="{{ bn }}">{% endfor %}
+                  </datalist>
+                </div>
+                <div class="col-md-4 d-flex align-items-end">
+                  <small class="text-muted">
+                    <i class="fas fa-info-circle me-1"></i>
+                    Banco destino: el de la <strong>Cuenta Bancaria</strong> seleccionada arriba.
+                  </small>
+                </div>
+              </div>
+            </div>
+          </div>
+
           <div class="col-12 d-flex justify-content-end">
             <button type="button" class="btn btn-sm btn-outline-primary" onclick="agregarFilaPago()">
               <i class="fas fa-plus me-1"></i>Agregar al multipago
@@ -601,10 +728,15 @@ function refrescarMonedas() {
   });
   selMoneda.disabled = false;
   refrescarDestinoPago();
+  autollenarMonto();
 }
 
 function esIGTF(metodo) {
   return METODOS_IGTF.indexOf(metodo) !== -1;
+}
+
+function esInstrumento(metodo) {
+  return metodo === 'Transferencia' || metodo === 'Pago Móvil';
 }
 
 function refrescarDestinoPago() {
@@ -614,9 +746,32 @@ function refrescarDestinoPago() {
   document.getElementById('bloqueTasa').style.display = (moneda === 'VES') ? '' : 'none';
   document.getElementById('bloqueCaja').style.display = (info.destino === 'caja') ? '' : 'none';
   document.getElementById('bloqueBanco').style.display = (info.destino === 'banco') ? '' : 'none';
+  // Bloque de datos del instrumento (transferencia / pago móvil)
+  var inst = document.getElementById('bloqueInstrumento');
+  inst.style.display = esInstrumento(m) ? '' : 'none';
+  document.getElementById('campoNumOp').style.display = (m === 'Transferencia') ? '' : 'none';
+  document.getElementById('campoCedula').style.display = (m === 'Pago Móvil') ? '' : 'none';
+  document.getElementById('campoTelefono').style.display = (m === 'Pago Móvil') ? '' : 'none';
   var inp = document.getElementById('tasaPago');
   if (moneda === 'VES' && !Number(inp.value) && TASA_BCV) inp.value = TASA_BCV.toFixed(4);
   document.getElementById('montoPago').placeholder = moneda === 'USD' ? 'Monto en USD' : 'Monto en Bs';
+  autollenarMonto();
+}
+
+function restanteCarrito() {
+  var usado = carritoPagos.reduce(function (s, f) {
+    return s + Number(f.equiv_usd) + Number(f.igtf);
+  }, 0);
+  return Math.max(0, SALDO_PENDIENTE - usado);
+}
+
+function autollenarMonto() {
+  var rest = restanteCarrito();
+  if (rest <= 0.004) return;
+  var moneda = document.getElementById('monedaPago').value || 'USD';
+  // Si el cobro es en bolívares, mostrar el monto ya multiplicado por la tasa BCV
+  var monto = (moneda === 'VES' && TASA_BCV > 0) ? rest * TASA_BCV : rest;
+  document.getElementById('montoPago').value = monto.toFixed(2);
 }
 
 function agregarFilaPago() {
@@ -627,10 +782,24 @@ function agregarFilaPago() {
   var referencia = document.getElementById('referenciaPago').value.trim();
   var cajaId = document.getElementById('cajaPago').value;
   var cuentaId = document.getElementById('cuentaPago').value;
+  var numOp = document.getElementById('numOp').value.trim();
+  var bancoOrg = document.getElementById('bancoOrg').value.trim();
+  var cedPag = document.getElementById('cedPag').value.trim();
+  var telPag = document.getElementById('telPag').value.trim();
   var err = document.getElementById('errorMultipago');
   err.style.display = 'none';
   if (!monto || monto <= 0) {
     err.textContent = 'Ingrese un monto mayor a cero.';
+    err.style.display = '';
+    return;
+  }
+  if (metodo === 'Transferencia' && (!numOp || !bancoOrg)) {
+    err.textContent = 'La transferencia requiere N° de operación y banco origen.';
+    err.style.display = '';
+    return;
+  }
+  if (metodo === 'Pago Móvil' && (!cedPag || !telPag || !bancoOrg)) {
+    err.textContent = 'El pago móvil requiere cédula, teléfono y banco origen.';
     err.style.display = '';
     return;
   }
@@ -645,11 +814,17 @@ function agregarFilaPago() {
   var fila = {metodo_pago: metodo, moneda: moneda, monto_moneda: monto,
               tasa_cambio: tasa || null, referencia: referencia || null,
               caja_id: cajaId || null, cuenta_bancaria_id: cuentaId || null,
+              numero_operacion: numOp || null, banco_origen: bancoOrg || null,
+              cedula: cedPag || null, telefono: telPag || null,
               equiv_usd: equivUsd, aplica_igtf: aplicaIgtf, igtf: igtf};
   carritoPagos.push(fila);
   document.getElementById('montoPago').value = '';
   document.getElementById('referenciaPago').value = '';
+  document.getElementById('numOp').value = '';
+  document.getElementById('cedPag').value = '';
+  document.getElementById('telPag').value = '';
   renderCarrito();
+  autollenarMonto();
 }
 
 function quitarFila(idx) {
@@ -686,6 +861,13 @@ function renderCarrito() {
   spanDif.classList.toggle('text-success', dif >= 0);
 }
 
+function pagarTodo() {
+  // Atajo: agrega el saldo pendiente completo en USD con el método/moneda actuales
+  document.getElementById('monedaPago').value = 'USD';
+  document.getElementById('montoPago').value = SALDO_PENDIENTE.toFixed(2);
+  agregarFilaPago();
+}
+
 function enviarMultipago() {
   var err = document.getElementById('errorMultipago');
   err.style.display = 'none';
@@ -705,7 +887,9 @@ function enviarMultipago() {
   var filas = carritoPagos.map(function (f) {
     return {metodo_pago: f.metodo_pago, moneda: f.moneda, monto_moneda: f.monto_moneda,
             tasa_cambio: f.tasa_cambio, caja_id: f.caja_id,
-            cuenta_bancaria_id: f.cuenta_bancaria_id};
+            cuenta_bancaria_id: f.cuenta_bancaria_id,
+            numero_operacion: f.numero_operacion, banco_origen: f.banco_origen,
+            cedula: f.cedula, telefono: f.telefono};
   });
   fetch(URL_MULTIPAGO, {
     method: 'POST',
@@ -715,7 +899,11 @@ function enviarMultipago() {
     return r.json().then(function (j) { return {status: r.status, json: j}; });
   }).then(function (res) {
     if (res.status === 200 || (res.json && res.json.ok)) {
-      window.location.reload();
+      var avisos = (res.json.resumen && res.json.resumen.avisos) || [];
+      if (avisos.length) {
+        alert('Pago registrado con advertencias:\n- ' + avisos.join('\n- '));
+      }
+      window.location.href = '/facturacion';
     } else {
       err.textContent = (res.json && res.json.error) || 'Error al procesar el multipago.';
       err.style.display = '';
@@ -727,10 +915,48 @@ function enviarMultipago() {
   });
 }
 
+// --- Retenciones: IVA => % fijo (75/100); ISLR => % manual + base auto ---
+(function () {
+  var tipo = document.getElementById('tipoRetencion');
+  var wrapIva = document.getElementById('wrapPctIva');
+  var wrapIslr = document.getElementById('wrapPctIslr');
+  var pctIva = document.getElementById('pctIva');
+  var pctIslr = document.getElementById('pctIslr');
+  var base = document.getElementById('baseRetencion');
+  var IVA_REAL = {{ '%.2f'|format((factura.total - factura.subtotal) if (factura.total - factura.subtotal) > 0 else 0) }};
+  var TOTAL_AJ = {{ '%.2f'|format(factura.total_ajustado) }};
+  function toggleRet() {
+    var esIva = tipo.value === 'iva';
+    wrapIva.style.display = esIva ? '' : 'none';
+    wrapIslr.style.display = esIva ? 'none' : '';
+    pctIva.disabled = !esIva; pctIslr.disabled = esIva;
+    base.value = esIva ? IVA_REAL.toFixed(2) : TOTAL_AJ.toFixed(2);
+  }
+  if (tipo) { tipo.addEventListener('change', toggleRet); toggleRet(); }
+})();
+
+// --- Equivalente en Bs del saldo pendiente (para cobros en bolívares) ---
+(function () {
+  var el = document.getElementById('saldoBsInfo');
+  if (el && TASA_BCV > 0) {
+    el.textContent = ' · Equiv. Bs: ' + n2(SALDO_PENDIENTE * TASA_BCV) + ' Bs';
+    el.style.display = '';
+  }
+})();
+
 document.addEventListener('DOMContentLoaded', function () {
   poblarMetodos();
   document.getElementById('metodoPago').addEventListener('change', refrescarMonedas);
   document.getElementById('monedaPago').addEventListener('change', refrescarDestinoPago);
+  // Precargar el saldo pendiente como monto del primer pago
+  autollenarMonto();
+});
+
+// Al abrir el modal de pago, asegurar que el monto quede en el saldo restante
+document.addEventListener('show.bs.modal', function (e) {
+  if (e.target && e.target.id === 'modalPago') {
+    setTimeout(autollenarMonto, 50);
+  }
 });
 </script>
 {% endblock %}

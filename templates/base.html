@@ -143,6 +143,7 @@
                         <li><a href="{{ url_for('clinico.triaje') }}" class="flex items-center gap-3 px-4 py-2 rounded-lg text-slate-400 hover:text-white hover:bg-slate-800 transition-colors"><i class="fas fa-clipboard-list w-5"></i><span>Triaje y Admisión</span></a></li>
                         <li><a href="{{ url_for('pacientes') }}" class="flex items-center gap-3 px-4 py-2 rounded-lg text-slate-400 hover:text-white hover:bg-slate-800 transition-colors"><i class="fas fa-users w-5"></i><span>Gestión de Pacientes</span></a></li>
                         <li><a href="{{ url_for('clinico.carnetizacion') }}" class="flex items-center gap-3 px-4 py-2 rounded-lg text-slate-400 hover:text-white hover:bg-slate-800 transition-colors"><i class="fas fa-id-card w-5"></i><span>Carnetización y Código QR de Pacientes</span></a></li>
+                        <li><a href="{{ url_for('recordatorios_preventivos') }}" class="flex items-center gap-3 px-4 py-2 rounded-lg text-slate-400 hover:text-white hover:bg-slate-800 transition-colors"><i class="fas fa-bell w-5"></i><span>Recordatorios Preventivos</span></a></li>
                     </ul>
                 </li>
 
@@ -183,6 +184,31 @@
                         <li><a href="{{ url_for('hospitalizaciones_rondas') }}" class="flex items-center gap-3 px-4 py-2 rounded-lg text-slate-400 hover:text-white hover:bg-slate-800 transition-colors"><i class="fas fa-user-nurse w-5"></i><span>Rondas Médicas y Pases de Sala</span></a></li>
                         <li><a href="{{ url_for('hospitalizaciones_signos') }}" class="flex items-center gap-3 px-4 py-2 rounded-lg text-slate-400 hover:text-white hover:bg-slate-800 transition-colors"><i class="fas fa-heartbeat w-5"></i><span>Signos Vitales y Evaluaciones Médicas</span></a></li>
                         <li><a href="{{ url_for('hospitalizaciones_prealtas') }}" class="flex items-center gap-3 px-4 py-2 rounded-lg text-slate-400 hover:text-white hover:bg-slate-800 transition-colors"><i class="fas fa-file-medical-alt w-5"></i><span>Pre-Altas Médicas</span></a></li>
+                    </ul>
+                </li>
+
+                <!-- Facturación y Cobranzas -->
+                <li>
+                    <a href="#" onclick="toggleSubmenu('facturacion')" class="sidebar-link flex items-center justify-between px-4 py-3 rounded-lg text-slate-300 hover:text-white transition-colors">
+                        <div class="flex items-center gap-3">
+                            <i class="fas fa-file-invoice-dollar w-5"></i>
+                            <span>Facturación y Cobranzas</span>
+                        </div>
+                        <i class="fas fa-chevron-down text-xs" id="facturacion-icon"></i>
+                    </a>
+                    <ul id="facturacion" class="submenu space-y-1">
+                        <li><a href="{{ url_for('financiero.caja_arqueo') }}" class="flex items-center gap-3 px-4 py-2 rounded-lg text-slate-400 hover:text-white hover:bg-slate-800 transition-colors"><i class="fas fa-cash-register w-5"></i><span>Caja Abierta / Arqueo por Turno</span></a></li>
+                        <li><a href="{{ url_for('facturacion') }}" class="flex items-center gap-3 px-4 py-2 rounded-lg text-slate-400 hover:text-white hover:bg-slate-800 transition-colors"><i class="fas fa-file-invoice-dollar w-5"></i><span>Facturación</span></a></li>
+                        <li><a href="{{ url_for('master_facturacion') }}" class="flex items-center gap-3 px-4 py-2 rounded-lg text-slate-400 hover:text-white hover:bg-slate-800 transition-colors"><i class="fas fa-list-alt w-5"></i><span>Master de Facturación</span></a></li>
+                        <li><a href="{{ url_for('paquetes') }}" class="flex items-center gap-3 px-4 py-2 rounded-lg text-slate-400 hover:text-white hover:bg-slate-800 transition-colors"><i class="fas fa-box-open w-5"></i><span>Paquetes de Servicios</span></a></li>
+                        <li><a href="{{ url_for('cuentas_por_cobrar') }}" class="flex items-center gap-3 px-4 py-2 rounded-lg text-slate-400 hover:text-white hover:bg-slate-800 transition-colors"><i class="fas fa-money-bill-wave w-5"></i><span>Cuentas por Cobrar (Pacientes, Seguros y Empresas)</span></a></li>
+                        <li><a href="{{ url_for('anticipos') }}" class="flex items-center gap-3 px-4 py-2 rounded-lg text-slate-400 hover:text-white hover:bg-slate-800 transition-colors"><i class="fas fa-hand-holding-usd w-5"></i><span>Anticipos y Abonos</span></a></li>
+                        <li><a href="{{ url_for('suscripciones') }}" class="flex items-center gap-3 px-4 py-2 rounded-lg text-slate-400 hover:text-white hover:bg-slate-800 transition-colors"><i class="fas fa-id-card w-5"></i><span>Suscripciones y Membresías</span></a></li>
+                        <li><a href="{{ url_for('estado_cuenta') }}" class="flex items-center gap-3 px-4 py-2 rounded-lg text-slate-400 hover:text-white hover:bg-slate-800 transition-colors"><i class="fas fa-file-alt w-5"></i><span>Estado de Cuenta</span></a></li>
+                        <li><a href="{{ url_for('listado_retenciones') }}" class="flex items-center gap-3 px-4 py-2 rounded-lg text-slate-400 hover:text-white hover:bg-slate-800 transition-colors"><i class="fas fa-file-invoice-dollar w-5"></i><span>Retenciones ISLR / IVA</span></a></li>
+                        <li><a href="{{ url_for('notas_ajuste', tipo='credito') }}" class="flex items-center gap-3 px-4 py-2 rounded-lg text-slate-400 hover:text-white hover:bg-slate-800 transition-colors"><i class="fas fa-file-invoice w-5"></i><span>Notas de Crédito</span></a></li>
+                        <li><a href="{{ url_for('notas_ajuste', tipo='debito') }}" class="flex items-center gap-3 px-4 py-2 rounded-lg text-slate-400 hover:text-white hover:bg-slate-800 transition-colors"><i class="fas fa-file-invoice-dollar w-5"></i><span>Notas de Débito</span></a></li>
+                        <li><a href="{{ url_for('anulacion_facturas') }}" class="flex items-center gap-3 px-4 py-2 rounded-lg text-slate-400 hover:text-white hover:bg-slate-800 transition-colors"><i class="fas fa-ban w-5"></i><span>Anulación de Facturas</span></a></li>
                     </ul>
                 </li>
 
@@ -262,29 +288,6 @@
                     </ul>
                 </li>
 
-                <!-- Facturación y Cobranzas -->
-                <li>
-                    <a href="#" onclick="toggleSubmenu('facturacion')" class="sidebar-link flex items-center justify-between px-4 py-3 rounded-lg text-slate-300 hover:text-white transition-colors">
-                        <div class="flex items-center gap-3">
-                            <i class="fas fa-file-invoice-dollar w-5"></i>
-                            <span>Facturación y Cobranzas</span>
-                        </div>
-                        <i class="fas fa-chevron-down text-xs" id="facturacion-icon"></i>
-                    </a>
-                    <ul id="facturacion" class="submenu space-y-1">
-                        <li><a href="{{ url_for('financiero.caja_arqueo') }}" class="flex items-center gap-3 px-4 py-2 rounded-lg text-slate-400 hover:text-white hover:bg-slate-800 transition-colors"><i class="fas fa-cash-register w-5"></i><span>Caja Abierta / Arqueo por Turno</span></a></li>
-                        <li><a href="{{ url_for('facturacion') }}" class="flex items-center gap-3 px-4 py-2 rounded-lg text-slate-400 hover:text-white hover:bg-slate-800 transition-colors"><i class="fas fa-file-invoice-dollar w-5"></i><span>Facturación</span></a></li>
-                        <li><a href="{{ url_for('master_facturacion') }}" class="flex items-center gap-3 px-4 py-2 rounded-lg text-slate-400 hover:text-white hover:bg-slate-800 transition-colors"><i class="fas fa-list-alt w-5"></i><span>Master de Facturación</span></a></li>
-                        <li><a href="{{ url_for('paquetes') }}" class="flex items-center gap-3 px-4 py-2 rounded-lg text-slate-400 hover:text-white hover:bg-slate-800 transition-colors"><i class="fas fa-box-open w-5"></i><span>Paquetes de Servicios</span></a></li>
-                        <li><a href="{{ url_for('cuentas_por_cobrar') }}" class="flex items-center gap-3 px-4 py-2 rounded-lg text-slate-400 hover:text-white hover:bg-slate-800 transition-colors"><i class="fas fa-money-bill-wave w-5"></i><span>Cuentas por Cobrar (Pacientes, Seguros y Empresas)</span></a></li>
-                        <li><a href="{{ url_for('anticipos') }}" class="flex items-center gap-3 px-4 py-2 rounded-lg text-slate-400 hover:text-white hover:bg-slate-800 transition-colors"><i class="fas fa-hand-holding-usd w-5"></i><span>Anticipos y Abonos</span></a></li>
-                        <li><a href="{{ url_for('suscripciones') }}" class="flex items-center gap-3 px-4 py-2 rounded-lg text-slate-400 hover:text-white hover:bg-slate-800 transition-colors"><i class="fas fa-id-card w-5"></i><span>Suscripciones y Membresías</span></a></li>
-                        <li><a href="{{ url_for('estado_cuenta') }}" class="flex items-center gap-3 px-4 py-2 rounded-lg text-slate-400 hover:text-white hover:bg-slate-800 transition-colors"><i class="fas fa-file-alt w-5"></i><span>Estado de Cuenta</span></a></li>
-                        <li><a href="{{ url_for('notas_ajuste', tipo='credito') }}" class="flex items-center gap-3 px-4 py-2 rounded-lg text-slate-400 hover:text-white hover:bg-slate-800 transition-colors"><i class="fas fa-file-invoice w-5"></i><span>Notas de Crédito</span></a></li>
-                        <li><a href="{{ url_for('notas_ajuste', tipo='debito') }}" class="flex items-center gap-3 px-4 py-2 rounded-lg text-slate-400 hover:text-white hover:bg-slate-800 transition-colors"><i class="fas fa-file-invoice-dollar w-5"></i><span>Notas de Débito</span></a></li>
-                        <li><a href="{{ url_for('anulacion_facturas') }}" class="flex items-center gap-3 px-4 py-2 rounded-lg text-slate-400 hover:text-white hover:bg-slate-800 transition-colors"><i class="fas fa-ban w-5"></i><span>Anulación de Facturas</span></a></li>
-                    </ul>
-                </li>
 
                 <!-- Administración -->
                 <li>
@@ -339,6 +342,7 @@
                         <li><a href="{{ url_for('registro_personal') }}" class="flex items-center gap-3 px-4 py-2 rounded-lg text-slate-400 hover:text-white hover:bg-slate-800 transition-colors"><i class="fas fa-users w-5"></i><span>Registro de Personal</span></a></li>
                         <li><a href="{{ url_for('honorarios') }}" class="flex items-center gap-3 px-4 py-2 rounded-lg text-slate-400 hover:text-white hover:bg-slate-800 transition-colors"><i class="fas fa-dollar-sign w-5"></i><span>Liquidación de Honorarios Médicos</span></a></li>
                         <li><a href="{{ url_for('pagos_honorarios') }}" class="flex items-center gap-3 px-4 py-2 rounded-lg text-slate-400 hover:text-white hover:bg-slate-800 transition-colors"><i class="fas fa-hand-holding-usd w-5"></i><span>Pagos de Honorarios e Historial</span></a></li>
+                        <li><a href="{{ url_for('rentabilidad_medicos') }}" class="flex items-center gap-3 px-4 py-2 rounded-lg text-slate-400 hover:text-white hover:bg-slate-800 transition-colors"><i class="fas fa-chart-line w-5"></i><span>Rentabilidad por Médico</span></a></li>
                         <li><a href="{{ url_for('nomina_enfermeria') }}" class="flex items-center gap-3 px-4 py-2 rounded-lg text-slate-400 hover:text-white hover:bg-slate-800 transition-colors"><i class="fas fa-user-nurse w-5"></i><span>Nómina de Enfermería</span></a></li>
                         <li><a href="{{ url_for('nomina_bioanalistas') }}" class="flex items-center gap-3 px-4 py-2 rounded-lg text-slate-400 hover:text-white hover:bg-slate-800 transition-colors"><i class="fas fa-vial w-5"></i><span>Nómina de Bioanalistas</span></a></li>
                         <li><a href="{{ url_for('nomina_radiologos') }}" class="flex items-center gap-3 px-4 py-2 rounded-lg text-slate-400 hover:text-white hover:bg-slate-800 transition-colors"><i class="fas fa-x-ray w-5"></i><span>Nómina de Radiólogos</span></a></li>
@@ -392,6 +396,7 @@
                     </a>
                     <ul id="soporte" class="submenu space-y-1">
                         <li><a href="{{ url_for('configuracion') }}" class="flex items-center gap-3 px-4 py-2 rounded-lg text-slate-400 hover:text-white hover:bg-slate-800 transition-colors"><i class="fas fa-sliders-h w-5"></i><span>Configuración General del Sistema</span></a></li>
+                        <li><a href="{{ url_for('licencia') }}" class="flex items-center gap-3 px-4 py-2 rounded-lg text-slate-400 hover:text-white hover:bg-slate-800 transition-colors"><i class="fas fa-certificate w-5"></i><span>Licencia del Sistema</span></a></li>
                         {% if current_user.rol == 'administrador' %}
                         <li><a href="{{ url_for('usuarios') }}" class="flex items-center gap-3 px-4 py-2 rounded-lg text-slate-400 hover:text-white hover:bg-slate-800 transition-colors"><i class="fas fa-user-cog w-5"></i><span>Gestión de Usuarios y Roles</span></a></li>
                         <li><a href="{{ url_for('permisos') }}" class="flex items-center gap-3 px-4 py-2 rounded-lg text-slate-400 hover:text-white hover:bg-slate-800 transition-colors"><i class="fas fa-key w-5"></i><span>Matriz de Permisos</span></a></li>
@@ -555,8 +560,16 @@ function toggleSubmenu(id) {
     cerrarSubmenu();
     const link = icon ? icon.closest('a') : submenu.previousElementSibling;
     const rect = (link || submenu).getBoundingClientRect();
+    // Abrir visible para medir la altura real del menú
     submenu.style.top = Math.max(8, rect.top) + 'px';
     submenu.classList.add('open');
+    // Si el menú es más alto que el espacio disponible hacia abajo,
+    // subirlo para que quepa completo dentro del viewport
+    const alto = submenu.offsetHeight;
+    const maxTop = window.innerHeight - alto - 8;
+    let top = parseFloat(submenu.style.top) || rect.top;
+    if (top > maxTop) top = Math.max(8, maxTop);
+    submenu.style.top = top + 'px';
     submenuAbierto = submenu;
 }
 

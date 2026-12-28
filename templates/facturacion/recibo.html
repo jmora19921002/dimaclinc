@@ -1,0 +1,130 @@
+{% extends 'base.html' %}
+{% block title %}Recibo de Pago - {{ factura.numero_factura }}{% endblock %}
+
+{% block content %}
+<div class="container py-4" style="max-width:800px;">
+  <div class="d-flex justify-content-between align-items-center mb-3 no-print">
+    <a href="{{ url_for('detalle_factura', id=factura.id) }}" class="btn btn-outline-secondary btn-sm">
+      <i class="fas fa-arrow-left me-1"></i>Volver a la factura
+    </a>
+    <div class="d-flex gap-2">
+      <a href="{{ url_for('estado_cuenta', paciente_id=factura.paciente_id) }}" class="btn btn-outline-primary btn-sm" target="_blank">
+        <i class="fas fa-file-invoice-dollar me-1"></i>Estado de cuenta
+      </a>
+      <button onclick="window.print()" class="btn btn-primary btn-sm">
+        <i class="fas fa-print me-1"></i>Imprimir / PDF
+      </button>
+    </div>
+  </div>
+
+  <div class="card border-0 shadow-sm">
+    <div class="card-body p-4">
+      <div class="text-center mb-4">
+        {% if empresa %}
+        <h4 class="fw-bold mb-1">{{ empresa.nombre }}</h4>
+        <p class="text-muted small mb-0">
+          {% if empresa.rif %}RIF: {{ empresa.rif }} · {% endif %}
+          {% if empresa.direccion %}{{ empresa.direccion }}{% endif %}
+        </p>
+        {% else %}
+        <h4 class="fw-bold mb-1">DimaClinic</h4>
+        {% endif %}
+        <h5 class="text-muted mt-2 mb-0"><i class="fas fa-receipt me-2"></i>RECIBO DE PAGO</h5>
+      </div>
+
+      <div class="row mb-3 small">
+        <div class="col-6">
+          <strong>Factura:</strong> {{ factura.numero_factura }}<br>
+          <strong>Fecha:</strong> {{ factura.fecha_emision.strftime('%d/%m/%Y') if factura.fecha_emision else '—' }}
+        </div>
+        <div class="col-6 text-end">
+          <strong>Paciente:</strong> {{ factura.paciente.apellido }}, {{ factura.paciente.nombre }}<br>
+          <strong>Emitida por:</strong> {{ factura.creado_por.nombre_completo or factura.creado_por.username if factura.creado_por else '—' }}
+        </div>
+      </div>
+
+      <h6 class="fw-bold border-bottom pb-2">Pagos recibidos</h6>
+      {% if detalles %}
+      <table class="table table-sm">
+        <thead class="table-light">
+          <tr><th>Fecha</th><th>Método</th><th class="text-end">Monto</th><th class="text-end">Equiv. USD</th><th>Referencia / Datos</th></tr>
+        </thead>
+        <tbody>
+          {% for d in detalles %}
+          <tr>
+            <td>{{ d.created_at.strftime('%d/%m/%Y %H:%M') if d.created_at else '—' }}</td>
+            <td>{{ d.metodo_pago }}{% if d.aplica_igtf %} <span class="badge bg-warning text-dark">IGTF</span>{% endif %}</td>
+            <td class="text-end">{{ '{:,.2f}'.format(d.monto_moneda) }} {{ d.moneda }}</td>
+            <td class="text-end">{{ '{:,.2f}'.format(d.monto_equivalente_usd) }}</td>
+            <td>
+              {{ d.referencia or '—' }}
+              {% if d.numero_operacion %}<br><small class="text-muted">Op: {{ d.numero_operacion }}</small>{% endif %}
+              {% if d.cedula %}<br><small class="text-muted">CI: {{ d.cedula }} · Tel: {{ d.telefono or '—' }}</small>{% endif %}
+              {% if d.banco_origen %}<br><small class="text-muted">Banco origen: {{ d.banco_origen }}</small>{% endif %}
+            </td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+      {% elif pagos %}
+      <table class="table table-sm">
+        <thead class="table-light">
+          <tr><th>Fecha</th><th>Método</th><th class="text-end">Monto (USD)</th><th>Referencia</th></tr>
+        </thead>
+        <tbody>
+          {% for p in pagos %}
+          <tr>
+            <td>{{ p.fecha.strftime('%d/%m/%Y %H:%M') if p.fecha else '—' }}</td>
+            <td>{{ p.metodo_pago }}</td>
+            <td class="text-end fw-semibold">{{ '{:,.2f}'.format(p.monto) }}</td>
+            <td>{{ p.referencia or '—' }}</td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+      {% else %}
+      <p class="text-muted">Sin pagos registrados.</p>
+      {% endif %}
+
+      {% if factura.retenciones %}
+      <h6 class="fw-bold border-bottom pb-2 mt-3">Retenciones practicadas</h6>
+      <table class="table table-sm">
+        <thead class="table-light">
+          <tr><th>Tipo</th><th class="text-end">Base</th><th class="text-end">%</th><th class="text-end">Monto</th><th>Comprobante</th></tr>
+        </thead>
+        <tbody>
+          {% for r in factura.retenciones %}
+          <tr>
+            <td>{{ 'IVA' if r.tipo == 'iva' else 'ISLR' }}</td>
+            <td class="text-end">{{ '{:,.2f}'.format(r.base) }}</td>
+            <td class="text-end">{{ r.porcentaje }}%</td>
+            <td class="text-end text-danger">{{ '{:,.2f}'.format(r.monto) }}</td>
+            <td>{{ r.numero_comprobante or '—' }}</td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+      {% endif %}
+
+      <table class="table table-sm mt-3" style="max-width:340px; margin-left:auto;">
+        <tr><td class="text-muted">Total factura:</td><td class="text-end">{{ '{:,.2f}'.format(factura.total_ajustado) }}</td></tr>
+        {% if factura.total_retenciones %}
+        <tr><td class="text-muted">Retenciones ({{ 'IVA' if factura.retenciones[0].tipo=='iva' else '' }}{% if factura.retenciones|length > 1 %} + {% endif %}{{ 'ISLR' if factura.retenciones|length > 1 else '' }}):</td>
+            <td class="text-end text-danger">- {{ '{:,.2f}'.format(factura.total_retenciones) }}</td></tr>
+        {% endif %}
+        <tr><td class="text-muted">Total pagado:</td><td class="text-end text-success fw-bold">{{ '{:,.2f}'.format(factura.monto_pagado) }}</td></tr>
+        <tr class="table-light">
+          <td class="fw-bold">Saldo pendiente:</td>
+          <td class="text-end fw-bold {% if factura.saldo_pendiente > 0 %}text-danger{% else %}text-success{% endif %}">
+            {{ '{:,.2f}'.format(factura.saldo_pendiente) }}</td>
+        </tr>
+      </table>
+
+      <div class="row mt-5 small text-muted">
+        <div class="col-6">_______________________________<br>Recibido por</div>
+        <div class="col-6 text-end">_______________________________<br>Cajero / Fecha</div>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}
