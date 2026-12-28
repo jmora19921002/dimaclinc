@@ -800,6 +800,8 @@ class CuentaPorCobrar(db.Model):
     fecha = db.Column(db.DateTime, default=datetime.utcnow)
     fecha_vencimiento = db.Column(db.Date, nullable=True)
     estado = db.Column(db.String(20), default='pendiente')  # pendiente, facturado, pagada, vencida
+    honorario_tipo = db.Column(db.String(10), nullable=True)        # medico | enfermera
+    honorario_profesional_id = db.Column(db.Integer, nullable=True)
     paciente = db.relationship('Paciente', backref='cuentas_por_cobrar')
     factura = db.relationship('Factura', backref='cuenta_por_cobrar')
     emergencia = db.relationship('Emergencia', backref='cargos_generados')
@@ -1577,6 +1579,7 @@ def _honorario_para_texto(medico_id, texto, base_amount):
             if h.tipo == 'porcentaje':
                 return round(float(base_amount or 0) * float(h.valor or 0) / 100.0, 2), h
             return float(h.valor or 0), h
+    return None, None
 
 
 class PaqueteServicio(db.Model):
@@ -1697,6 +1700,7 @@ class Consulta(db.Model):
     tratamiento_aplicado = db.Column(db.Text)
     observaciones = db.Column(db.Text)
     ordenes_medicas = db.Column(db.Text)
+    evaluacion_medica = db.Column(db.Text)            # JSON: evaluación médica por ítems
     tipo_consulta = db.Column(db.String(30))           # consulta_general | consulta_especializada
     tarifa_id = db.Column(db.Integer, db.ForeignKey('tarifa_servicio.id'), nullable=True)
     precio_consulta = db.Column(db.Float)              # USD, congelado al guardar
@@ -1715,6 +1719,7 @@ class Emergencia(db.Model):
     tiempo_observacion = db.Column(db.String(50))
     tratamiento_aplicado = db.Column(db.Boolean, default=False)
     observaciones = db.Column(db.Text)
+    datos_adicionales = db.Column(db.Text)
     estado = db.Column(db.String(20), default='pendiente')
     # estados: pendiente, hospitalizado, en_quirofano, en_cuarto, dado_de_alta
     fecha_hospitalizacion = db.Column(db.DateTime)
@@ -1966,6 +1971,7 @@ class Prescripcion(db.Model):
     medicamentos_json = db.Column(db.Text)  # JSON con lista de medicamentos
     vigencia_dias = db.Column(db.Integer, default=30)
     observaciones = db.Column(db.Text)
+    tratamiento_id = db.Column(db.Integer, db.ForeignKey('tratamiento.id'), nullable=True)
     # Relaciones
     medico = db.relationship('Medico', backref='prescripciones')
     paciente = db.relationship('Paciente', backref='prescripciones')
@@ -3686,7 +3692,8 @@ def nueva_consulta():
             examenes_realizados=request.form.get('examenes_realizados', ''),
             tratamiento_aplicado=request.form.get('tratamiento_aplicado', ''),
             observaciones=request.form['observaciones'],
-            ordenes_medicas=request.form['ordenes_medicas']
+            ordenes_medicas=request.form['ordenes_medicas'],
+            evaluacion_medica=request.form.get('evaluacion_medica') or None
         )
         db.session.add(consulta)
         db.session.flush()  # Para obtener el ID de la consulta
@@ -3752,6 +3759,8 @@ def editar_consulta(id):
         consulta.tratamiento_aplicado = request.form.get('tratamiento_aplicado', '')
         consulta.observaciones = request.form['observaciones']
         consulta.ordenes_medicas = request.form.get('ordenes_medicas', '')
+        if 'evaluacion_medica' in request.form:
+            consulta.evaluacion_medica = request.form.get('evaluacion_medica') or None
         # Actualizar tipo/tarifa/precio si vienen en el formulario
         if 'tipo_consulta' in request.form:
             consulta.tipo_consulta = request.form.get('tipo_consulta') or None
@@ -3770,6 +3779,15 @@ def editar_consulta(id):
     pacientes_list = Paciente.query.all()
     medicos_list = Medico.query.all()
     return render_template('consultas/editar.html', consulta=consulta, pacientes=pacientes_list, medicos=medicos_list)
+
+@app.route('/consultas/<int:id>/eliminar', methods=['POST'])
+@login_required
+def eliminar_consulta(id):
+    consulta = Consulta.query.get_or_404(id)
+    db.session.delete(consulta)
+    db.session.commit()
+    flash('Consulta eliminada correctamente')
+    return redirect(url_for('consultas'))
 
 @app.route('/consultas/<int:id>')
 @login_required
@@ -3815,6 +3833,7 @@ def ver_consulta(id):
         'tratamiento_aplicado': consulta.tratamiento_aplicado,
         'observaciones': consulta.observaciones,
         'ordenes_medicas': consulta.ordenes_medicas,
+        'evaluacion_medica': consulta.evaluacion_medica,
         'examenes': [
             {
                 'id': ex.id,
@@ -3881,7 +3900,8 @@ def nueva_emergencia():
             instrumentos_aplicados=request.form.get('instrumentos_aplicados', ''),
             tiempo_observacion=request.form.get('tiempo_observacion', ''),
             tratamiento_aplicado=request.form.get('tratamiento_aplicado') == 'on',
-            observaciones=request.form.get('observaciones', '')
+            observaciones=request.form.get('observaciones', ''),
+            datos_adicionales=request.form.get('datos_adicionales', '') or None
         )
         db.session.add(emergencia)
         db.session.flush()  # Para obtener el ID de la emergencia
@@ -3916,6 +3936,7 @@ def nueva_emergencia():
                         paciente_id=emergencia.paciente_id,
                         concepto=f'Medicamento: {medicamento.nombre} - Emergencia #{emergencia.id}',
                         busqueda_servicio='medicamento',
+                        cantidad=int(med.get('cantidad') or 1),
                         monto_manual=medicamento.precio_unitario,
                         emergencia_id=emergencia.id
                     )
@@ -3932,6 +3953,7 @@ def nueva_emergencia():
                         paciente_id=emergencia.paciente_id,
                         concepto=f'Insumo: {insumo.nombre} - Emergencia #{emergencia.id}',
                         busqueda_servicio='insumo',
+                        cantidad=int(ins.get('cantidad') or 1),
                         monto_manual=insumo.precio_unitario,
                         emergencia_id=emergencia.id
                     )
@@ -3973,28 +3995,113 @@ def ver_emergencia(id):
                            tratamiento=tratamiento, cirugia=cirugia,
                            hospitalizacion=hospitalizacion)
 
+def _json_lista_emergencia(texto):
+    """Parsea medicamentos_aplicados/instrumentos_aplicados (JSON) a lista."""
+    if not texto:
+        return []
+    try:
+        data = json.loads(texto)
+        return data if isinstance(data, list) else []
+    except (ValueError, TypeError):
+        return []
+
+
+def _sincronizar_cargos_emergencia(emergencia, medicamentos_data, insumos_data):
+    """Recrea los cargos pendientes generados por la emergencia (atención,
+    medicamentos e insumos) según la selección actual del formulario.
+    Los ya facturados se conservan."""
+    tag = f'Emergencia #{emergencia.id}'
+    viejos = (CuentaPorCobrar.query
+              .filter(CuentaPorCobrar.emergencia_id == emergencia.id,
+                      CuentaPorCobrar.factura_id.is_(None),
+                      CuentaPorCobrar.estado == 'pendiente',
+                      db.or_(
+                          CuentaPorCobrar.concepto.ilike(f'Medicamento: %- {tag}'),
+                          CuentaPorCobrar.concepto.ilike(f'Insumo: %- {tag}'),
+                          CuentaPorCobrar.concepto.ilike(f'Atenci_n de {tag}%')))
+              .all())
+    for c in viejos:
+        db.session.delete(c)
+
+    for med in medicamentos_data:
+        medicamento = Medicamento.query.get(int(med.get('id') or 0))
+        if medicamento and medicamento.precio_unitario:
+            _crear_cargo(
+                paciente_id=emergencia.paciente_id,
+                concepto=f'Medicamento: {medicamento.nombre} - {tag}',
+                busqueda_servicio='medicamento',
+                cantidad=int(med.get('cantidad') or 1),
+                monto_manual=medicamento.precio_unitario,
+                emergencia_id=emergencia.id)
+
+    for ins in insumos_data:
+        insumo = Insumo.query.get(int(ins.get('id') or 0))
+        if insumo and insumo.precio_unitario:
+            _crear_cargo(
+                paciente_id=emergencia.paciente_id,
+                concepto=f'Insumo: {insumo.nombre} - {tag}',
+                busqueda_servicio='insumo',
+                cantidad=int(ins.get('cantidad') or 1),
+                monto_manual=insumo.precio_unitario,
+                emergencia_id=emergencia.id)
+
+    _crear_cargo(
+        paciente_id=emergencia.paciente_id,
+        concepto=f'Atención de Emergencia #{emergencia.id} - {emergencia.motivo}',
+        busqueda_servicio='emergencia',
+        emergencia_id=emergencia.id)
+
+
 @app.route('/emergencias/<int:id>/editar', methods=['GET', 'POST'])
 @login_required
 def editar_emergencia(id):
     emergencia = Emergencia.query.get_or_404(id)
-    
+
     if request.method == 'POST':
+        try:
+            medicamentos_data = json.loads(request.form.get('medicamentos_seleccionados') or '[]')
+        except (ValueError, TypeError):
+            medicamentos_data = []
+        try:
+            insumos_data = json.loads(request.form.get('insumos_seleccionados') or '[]')
+        except (ValueError, TypeError):
+            insumos_data = []
+
         emergencia.paciente_id = int(request.form['paciente_id'])
         emergencia.medico_id = int(request.form['medico_id'])
         emergencia.motivo = request.form['motivo']
-        emergencia.medicamentos_aplicados = request.form['medicamentos_aplicados']
-        emergencia.instrumentos_aplicados = request.form['instrumentos_aplicados']
-        emergencia.tiempo_observacion = request.form['tiempo_observacion']
+        emergencia.medicamentos_aplicados = (json.dumps(medicamentos_data, ensure_ascii=False)
+                                             if medicamentos_data else '')
+        emergencia.instrumentos_aplicados = (json.dumps(insumos_data, ensure_ascii=False)
+                                             if insumos_data else '')
+        emergencia.tiempo_observacion = request.form.get('tiempo_observacion', '')
         emergencia.tratamiento_aplicado = request.form.get('tratamiento_aplicado') == 'on'
-        emergencia.observaciones = request.form['observaciones']
-        
+        emergencia.observaciones = request.form.get('observaciones', '')
+        emergencia.datos_adicionales = request.form.get('datos_adicionales', '') or None
+
+        _sincronizar_cargos_emergencia(emergencia, medicamentos_data, insumos_data)
         db.session.commit()
         flash('Emergencia actualizada exitosamente')
-        return redirect(url_for('buscar_emergencias'))
-    
+        return redirect(url_for('ver_emergencia', id=emergencia.id))
+
     pacientes_list = Paciente.query.all()
     medicos_list = Medico.query.all()
-    return render_template('emergencias/editar.html', emergencia=emergencia, pacientes=pacientes_list, medicos=medicos_list)
+    medicamentos_list = Medicamento.query.all()
+    insumos_list = Insumo.query.all()
+    meds_sel = _json_lista_emergencia(emergencia.medicamentos_aplicados)
+    ins_sel = _json_lista_emergencia(emergencia.instrumentos_aplicados)
+    try:
+        datos = json.loads(emergencia.datos_adicionales or '{}')
+        if not isinstance(datos, dict):
+            datos = {}
+    except (ValueError, TypeError):
+        datos = {}
+    med_det = {str(m.get('id')): m for m in meds_sel if isinstance(m, dict)}
+    ins_det = {str(i.get('id')): i for i in ins_sel if isinstance(i, dict)}
+    return render_template('emergencias/nuevo.html', emergencia=emergencia,
+                           pacientes=pacientes_list, medicos=medicos_list,
+                           medicamentos=medicamentos_list, insumos=insumos_list,
+                           med_det=med_det, ins_det=ins_det, datos=datos)
 
 @app.route('/emergencias/<int:id>/eliminar', methods=['POST'])
 @login_required
@@ -4113,10 +4220,11 @@ def _precio_servicio(busqueda):
         srv = ServicioClinico.query.filter(ServicioClinico.nombre.ilike(f'%{busqueda}%')).first()
     return srv.precio if srv else 0.0
 
-def _crear_cargo(paciente_id, concepto, busqueda_servicio, cantidad=1, monto_manual=None, emergencia_id=None):
+def _crear_cargo(paciente_id, concepto, busqueda_servicio, cantidad=1, monto_manual=None, emergencia_id=None,
+                 honorario_tipo=None, honorario_profesional_id=None):
     """Crea una cuenta por cobrar (cargo) por un procedimiento del flujo."""
     if monto_manual is not None:
-        monto = round(float(monto_manual), 2)
+        monto = round(float(monto_manual) * (cantidad or 1), 2)
     else:
         monto = round(_precio_servicio(busqueda_servicio) * cantidad, 2)
     cargo = CuentaPorCobrar(
@@ -4125,7 +4233,9 @@ def _crear_cargo(paciente_id, concepto, busqueda_servicio, cantidad=1, monto_man
         concepto=concepto,
         monto_total=monto,
         monto_pendiente=monto,
-        estado='pendiente'
+        estado='pendiente',
+        honorario_tipo=honorario_tipo,
+        honorario_profesional_id=honorario_profesional_id
     )
     db.session.add(cargo)
     return cargo
@@ -4618,16 +4728,22 @@ def facturar_emergencia(id):
                 descripcion=descripcion,
                 cantidad=1,
                 precio_unitario=cargo.monto_total,
-                subtotal=cargo.monto_total
+                subtotal=cargo.monto_total,
+                es_honorario=bool(getattr(cargo, 'honorario_tipo', None)),
+                honorario_tipo=getattr(cargo, 'honorario_tipo', None),
+                honorario_profesional_id=getattr(cargo, 'honorario_profesional_id', None)
             )
             db.session.add(item)
             cargo.factura_id = factura.id
             cargo.estado = 'facturado'
             cargo.fecha_vencimiento = datetime.utcnow().date() + timedelta(days=30)
 
+        db.session.flush()
+        _sincronizar_honorarios_factura(factura)
         db.session.commit()
         flash(f'Factura {factura.numero_factura} emitida con {len(cargos)} cargos.', 'success')
-        return redirect(url_for('detalle_factura', id=factura.id))
+        return redirect(url_for('detalle_factura', id=factura.id,
+                                volver=url_for('buscar_emergencias')))
     except Exception as e:
         db.session.rollback()
         flash(f'Error al facturar: {e}', 'danger')
@@ -6814,6 +6930,8 @@ def nueva_cita():
         )
         db.session.add(cita)
         db.session.commit()
+        if request.headers.get('X-Requested-With') == 'XMLHttpRequest':
+            return jsonify(success=True, cita_id=cita.id)
         flash('Cita agendada exitosamente')
         return redirect(url_for('agenda_citas'))
     pacientes_list = Paciente.query.all()
@@ -6884,36 +7002,122 @@ def recordatorio_cita(id):
     return redirect(url_for('agenda_citas'))
 
 # === PRESCRIPCIÓN ===
+def _procesar_medicamentos_form():
+    """Convierte los campos medicamento_id[]/dosis[]/frecuencia[]/duracion[] en lista de dicts."""
+    medicamentos_ids = request.form.getlist('medicamento_id[]')
+    dosis = request.form.getlist('dosis[]')
+    frecuencia = request.form.getlist('frecuencia[]')
+    duracion = request.form.getlist('duracion[]')
+    medicamentos_data = []
+    for i in range(len(medicamentos_ids)):
+        if medicamentos_ids[i]:
+            med = Medicamento.query.get(int(medicamentos_ids[i]))
+            if med:
+                medicamentos_data.append({
+                    'id': med.id,
+                    'nombre': med.nombre,
+                    'dosis': dosis[i] if i < len(dosis) else '',
+                    'frecuencia': frecuencia[i] if i < len(frecuencia) else '',
+                    'duracion': duracion[i] if i < len(duracion) else ''
+                })
+    return medicamentos_data
+
+
+def _sync_tratamiento_prescripcion(prescripcion, medicamentos_data):
+    """Si el paciente está hospitalizado, la prescripción es el tratamiento
+    que sigue enfermería: crea o actualiza el Tratamiento activo."""
+    hosp = (Hospitalizacion.query
+            .filter_by(paciente_id=prescripcion.paciente_id, estado='activa')
+            .order_by(Hospitalizacion.fecha_ingreso.desc()).first())
+    if not hosp:
+        return None
+    meds_texto = '; '.join(
+        f"{m['nombre']} {m.get('dosis') or ''} {m.get('frecuencia') or ''} ({m.get('duracion') or ''})"
+        for m in medicamentos_data) or 'Ver prescripción'
+    obs_trat = f"Prescripción #{prescripcion.id}"
+    if prescripcion.diagnostico:
+        obs_trat += f" — {prescripcion.diagnostico[:120]}"
+    tratamiento = (Tratamiento.query
+                   .filter_by(paciente_id=prescripcion.paciente_id,
+                              estado='activo')
+                   .order_by(Tratamiento.fecha_inicio.desc()).first())
+    if tratamiento:
+        tratamiento.medicamentos_suministrados = meds_texto
+        tratamiento.observaciones = obs_trat
+        tratamiento.medico_id = prescripcion.medico_id
+    else:
+        enfermera_id = hosp.enfermera_id
+        if not enfermera_id:
+            enf = Enfermera.query.first()
+            enfermera_id = enf.id if enf else None
+        tratamiento = Tratamiento(
+            paciente_id=prescripcion.paciente_id,
+            medico_id=prescripcion.medico_id,
+            enfermera_id=enfermera_id,
+            emergencia_id=hosp.emergencia_id,
+            medicamentos_suministrados=meds_texto,
+            estado='activo',
+            observaciones=obs_trat)
+        db.session.add(tratamiento)
+        db.session.flush()
+    prescripcion.tratamiento_id = tratamiento.id
+    return hosp
+
+
 @app.route('/prescripciones')
 @login_required
 def prescripciones():
     prescripciones_list = Prescripcion.query.order_by(Prescripcion.fecha.desc()).all()
-    return render_template('prescripciones/index.html', prescripciones=prescripciones_list)
+    hospitalizados = (Hospitalizacion.query.filter_by(estado='activa')
+                      .order_by(Hospitalizacion.fecha_ingreso.desc()).all())
+    # Estado del tratamiento por paciente hospitalizado
+    trat_info = {}
+    if hospitalizados:
+        pac_ids = {h.paciente_id for h in hospitalizados}
+        hosp_ids = [h.id for h in hospitalizados]
+        tratamientos = (Tratamiento.query
+                        .filter(Tratamiento.paciente_id.in_(pac_ids),
+                                Tratamiento.estado == 'activo').all())
+        trat_ids = [t.id for t in tratamientos]
+        admins = []
+        if trat_ids:
+            admins = (AdministracionTratamientoEnfermeria.query
+                      .filter(AdministracionTratamientoEnfermeria.tratamiento_id.in_(trat_ids))
+                      .order_by(AdministracionTratamientoEnfermeria.fecha_administracion.desc()).all())
+        admins_hosp = (AdministracionTratamientoEnfermeria.query
+                       .filter(AdministracionTratamientoEnfermeria.hospitalizacion_id.in_(hosp_ids))
+                       .order_by(AdministracionTratamientoEnfermeria.fecha_administracion.desc()).all())
+        for pid in pac_ids:
+            ts = [t for t in tratamientos if t.paciente_id == pid]
+            ids_ts = {t.id for t in ts}
+            todos = {a.id: a for a in admins + admins_hosp
+                     if a.paciente_id == pid or a.tratamiento_id in ids_ts}
+            ultima = max((a.fecha_administracion for a in todos.values()), default=None)
+            trat_info[pid] = {
+                'activos': len(ts),
+                'dosis': len(todos),
+                'ultima': ultima.strftime('%d/%m %H:%M') if ultima else None,
+            }
+    # Prescripciones emitidas por paciente hospitalizado (para mostrar en cada card)
+    presc_detalle = {}
+    if hospitalizados:
+        prescs = (Prescripcion.query
+                  .filter(Prescripcion.paciente_id.in_(pac_ids))
+                  .order_by(Prescripcion.fecha.desc()).all())
+        for p in prescs:
+            presc_detalle.setdefault(p.paciente_id, []).append(p)
+    return render_template('prescripciones/index.html',
+                           prescripciones=prescripciones_list,
+                           hospitalizados=hospitalizados,
+                           trat_info=trat_info,
+                           presc_detalle=presc_detalle)
 
 @app.route('/prescripciones/nuevo', methods=['GET', 'POST'])
 @login_required
 def nueva_prescripcion():
     if request.method == 'POST':
         import json
-        # Procesar medicamentos
-        medicamentos_ids = request.form.getlist('medicamento_id[]')
-        dosis = request.form.getlist('dosis[]')
-        frecuencia = request.form.getlist('frecuencia[]')
-        duracion = request.form.getlist('duracion[]')
-        
-        medicamentos_data = []
-        for i in range(len(medicamentos_ids)):
-            if medicamentos_ids[i]:
-                med = Medicamento.query.get(int(medicamentos_ids[i]))
-                if med:
-                    medicamentos_data.append({
-                        'id': med.id,
-                        'nombre': med.nombre,
-                        'dosis': dosis[i],
-                        'frecuencia': frecuencia[i],
-                        'duracion': duracion[i]
-                    })
-        
+        medicamentos_data = _procesar_medicamentos_form()
         prescripcion = Prescripcion(
             medico_id=int(request.form['medico_id']),
             paciente_id=int(request.form['paciente_id']),
@@ -6923,6 +7127,20 @@ def nueva_prescripcion():
             observaciones=request.form.get('observaciones', '')
         )
         db.session.add(prescripcion)
+        db.session.flush()
+        hosp_sync = _sync_tratamiento_prescripcion(prescripcion, medicamentos_data)
+        # Honorario médico por la prescripción (se suma a la factura del caso)
+        hon_base = _precio_servicio('honorarios')
+        hon_monto, _ = _honorario_para_texto(
+            prescripcion.medico_id, 'honorarios consulta prescripcion', hon_base)
+        _crear_cargo(
+            prescripcion.paciente_id,
+            f'Honorarios médicos - Prescripción #{prescripcion.id}',
+            'honorarios',
+            monto_manual=hon_monto if hon_monto else None,
+            emergencia_id=(hosp_sync.emergencia_id if hosp_sync else None),
+            honorario_tipo='medico',
+            honorario_profesional_id=prescripcion.medico_id)
         db.session.commit()
         flash('Prescripción registrada exitosamente')
         return redirect(url_for('prescripciones'))
@@ -6931,11 +7149,21 @@ def nueva_prescripcion():
     medicos_list = Medico.query.all()
     medicamentos_list = Medicamento.query.all()
     plantillas = PlantillaPrescripcion.query.all()
-    return render_template('prescripciones/nuevo.html', 
-                         pacientes=pacientes_list, 
-                         medicos=medicos_list, 
+    paciente_pre = request.args.get('paciente_id', type=int)
+    diagnostico_pre = ''
+    if paciente_pre:
+        hosp = (Hospitalizacion.query
+                .filter_by(paciente_id=paciente_pre, estado='activa')
+                .order_by(Hospitalizacion.fecha_ingreso.desc()).first())
+        if hosp and hosp.sintomas_ingreso:
+            diagnostico_pre = hosp.sintomas_ingreso
+    return render_template('prescripciones/nuevo.html',
+                         pacientes=pacientes_list,
+                         medicos=medicos_list,
                          medicamentos=medicamentos_list,
-                         plantillas=plantillas)
+                         plantillas=plantillas,
+                         paciente_pre=paciente_pre,
+                         diagnostico_pre=diagnostico_pre)
 
 @app.route('/prescripciones/plantillas')
 @login_required
@@ -6944,6 +7172,71 @@ def plantillas_prescripcion():
     medicos = Medico.query.all()
     medicamentos = Medicamento.query.filter_by(activo=True).all()
     return render_template('prescripciones/plantillas.html', plantillas=plantillas, medicos=medicos, medicamentos=medicamentos)
+
+
+@app.route('/prescripciones/<int:id>')
+@login_required
+def ver_prescripcion(id):
+    prescripcion = Prescripcion.query.get_or_404(id)
+    medicamentos_data = []
+    if prescripcion.medicamentos_json:
+        try:
+            medicamentos_data = json.loads(prescripcion.medicamentos_json)
+        except Exception:
+            pass
+    return render_template('prescripciones/ver.html',
+                           prescripcion=prescripcion,
+                           medicamentos=medicamentos_data)
+
+
+@app.route('/prescripciones/<int:id>/editar', methods=['GET', 'POST'])
+@login_required
+def editar_prescripcion(id):
+    prescripcion = Prescripcion.query.get_or_404(id)
+    if request.method == 'POST':
+        import json
+        medicamentos_data = _procesar_medicamentos_form()
+        prescripcion.medico_id = int(request.form['medico_id'])
+        prescripcion.paciente_id = int(request.form['paciente_id'])
+        prescripcion.diagnostico = request.form['diagnostico']
+        prescripcion.medicamentos_json = json.dumps(medicamentos_data, ensure_ascii=False)
+        prescripcion.vigencia_dias = int(request.form.get('vigencia_dias', 30))
+        prescripcion.observaciones = request.form.get('observaciones', '')
+        hosp_sync = _sync_tratamiento_prescripcion(prescripcion, medicamentos_data)
+        # Si cambió el médico, actualizar el cargo de honorario pendiente
+        cargo_hon = (CuentaPorCobrar.query
+                     .filter(CuentaPorCobrar.paciente_id == prescripcion.paciente_id,
+                             CuentaPorCobrar.factura_id.is_(None),
+                             CuentaPorCobrar.estado == 'pendiente',
+                             CuentaPorCobrar.concepto.like(
+                                 f'Honorarios médicos - Prescripción #{prescripcion.id}%'))
+                     .first())
+        if cargo_hon:
+            hon_base = _precio_servicio('honorarios')
+            hon_monto, _ = _honorario_para_texto(
+                prescripcion.medico_id, 'honorarios consulta prescripcion', hon_base)
+            cargo_hon.monto_total = cargo_hon.monto_pendiente = (
+                hon_monto if hon_monto else _precio_servicio('honorarios'))
+            cargo_hon.honorario_profesional_id = prescripcion.medico_id
+        db.session.commit()
+        flash('Prescripción actualizada exitosamente')
+        return redirect(url_for('ver_prescripcion', id=prescripcion.id))
+
+    pacientes_list = Paciente.query.all()
+    medicos_list = Medico.query.all()
+    medicamentos_list = Medicamento.query.all()
+    medicamentos_data = []
+    if prescripcion.medicamentos_json:
+        try:
+            medicamentos_data = json.loads(prescripcion.medicamentos_json)
+        except Exception:
+            pass
+    return render_template('prescripciones/editar.html',
+                           prescripcion=prescripcion,
+                           medicamentos=medicamentos_data,
+                           todos_medicamentos=medicamentos_list,
+                           pacientes=pacientes_list,
+                           medicos=medicos_list)
 
 # === RECEPCIÓN ===
 DESTINOS_RECEPCION = {
@@ -6962,13 +7255,59 @@ def recepcion():
     # Cola de espera: pacientes en estado 'esperando'
     cola = RecepcionPaciente.query.filter_by(estado='esperando').order_by(
         RecepcionPaciente.prioridad.desc(), RecepcionPaciente.fecha_llegada.asc()).all()
-    # Pacientes derivados por destino, pendientes de atención en cada área
-    derivadas = RecepcionPaciente.query.filter_by(estado='derivado').order_by(
-        RecepcionPaciente.fecha_atencion.desc()).all()
+    # Pendientes por área: se consultan directamente los módulos clínicos
     por_destino = {k: [] for k in DESTINOS_RECEPCION}
-    for r in derivadas:
-        if r.destino in por_destino:
-            por_destino[r.destino].append(r)
+
+    def _med(m):
+        return f'{m.nombre} {m.apellido}' if m else '—'
+
+    # Consultas pendientes (sin tratamiento aplicado)
+    consultas_pend = Consulta.query.filter(db.or_(
+        Consulta.tratamiento_aplicado == None,
+        Consulta.tratamiento_aplicado == '')).order_by(
+        Consulta.fecha_consulta.desc()).limit(100).all()
+    for c in consultas_pend:
+        por_destino['consulta'].append({
+            'paciente': c.paciente, 'fecha': c.fecha_consulta,
+            'medico': _med(c.medico), 'motivo': c.motivo,
+            'extra': c.tipo_consulta or '', 'url': '/consultas',
+            'ref': f'Consulta #{c.id}'})
+
+    # Emergencias pendientes
+    for e in Emergencia.query.filter_by(estado='pendiente').order_by(
+            Emergencia.fecha_emergencia.desc()).limit(100).all():
+        por_destino['emergencia'].append({
+            'paciente': e.paciente, 'fecha': e.fecha_emergencia,
+            'medico': _med(e.medico), 'motivo': e.motivo,
+            'extra': '', 'url': f'/emergencias/{e.id}', 'ref': f'Emergencia #{e.id}'})
+
+    # Hospitalizaciones activas
+    for h in Hospitalizacion.query.filter_by(estado='activa').order_by(
+            Hospitalizacion.fecha_ingreso.desc()).limit(100).all():
+        por_destino['hospitalizacion'].append({
+            'paciente': h.paciente, 'fecha': h.fecha_ingreso,
+            'medico': _med(h.medico),
+            'motivo': h.sintomas_ingreso or '',
+            'extra': f'{h.dias_hospitalizado}d' + (f' · Cama {h.cama.numero}' if h.cama else ''),
+            'url': '/hospitalizaciones', 'ref': f'Hospitalización #{h.id}'})
+
+    # Órdenes de laboratorio pendientes
+    for o in OrdenLaboratorio.query.filter(OrdenLaboratorio.estado.in_(['solicitado', 'en_proceso'])).order_by(
+            OrdenLaboratorio.fecha_solicitud.desc()).limit(100).all():
+        por_destino['laboratorio'].append({
+            'paciente': o.paciente, 'fecha': o.fecha_solicitud,
+            'medico': _med(o.medico_solicitante), 'motivo': o.motivo,
+            'extra': o.tipo_examen.nombre if o.tipo_examen else '',
+            'url': '/laboratorio', 'ref': f'Orden Lab #{o.id}'})
+
+    # Órdenes de imagenología pendientes
+    for o in OrdenImagenologia.query.filter(OrdenImagenologia.estado.in_(['solicitado', 'en_proceso'])).order_by(
+            OrdenImagenologia.fecha_solicitud.desc()).limit(100).all():
+        por_destino['imagenologia'].append({
+            'paciente': o.paciente, 'fecha': o.fecha_solicitud,
+            'medico': _med(o.medico_solicitante), 'motivo': o.motivo,
+            'extra': o.tipo_examen.nombre if o.tipo_examen else '',
+            'url': '/imagenologia', 'ref': f'Orden Img #{o.id}'})
     # Camas y su estado
     camas = Cama.query.all()
     medicos = Medico.query.order_by(Medico.apellido).all()
@@ -7105,6 +7444,15 @@ def derivar_recepcion(id):
                 servicio_origen='recepcion', servicio_origen_id=recepcion.id)
         db.session.add(registro)
         db.session.flush()
+        # Cargos automáticos del servicio derivado (mismo criterio que el flujo en cascada)
+        if destino == 'emergencia':
+            _crear_cargo(registro.paciente_id,
+                         f'Atención de Emergencia #{registro.id} - {registro.motivo}',
+                         'emergencia', emergencia_id=registro.id)
+        elif destino == 'hospitalizacion':
+            _crear_cargo(registro.paciente_id,
+                         f'Hospitalización ({registro.dias_hospitalizado} día(s)) - Recepción #{recepcion.id}',
+                         'hospitalizacion', cantidad=registro.dias_hospitalizado)
         recepcion.estado = 'derivado'
         recepcion.destino = destino
         recepcion.destino_id = registro.id
@@ -8091,7 +8439,20 @@ def detalle_factura(id):
     if factura.estado not in ('pagada', 'anulada') and factura.saldo_pendiente > 0:
         anticipos_disponibles = [a for a in factura.paciente.anticipos
                                  if a.estado == 'disponible' and a.saldo > 0]
+    # Pantalla a la que volver tras pagar/dejar a crédito: la del referrer
+    # (ej. /emergencias/buscar) o /facturacion como fallback.
+    volver = request.args.get('volver', '')
+    if not volver:
+        from urllib.parse import urlparse
+        ref = request.referrer or ''
+        if ref.startswith(request.host_url):
+            rp = urlparse(ref)
+            if '/facturacion/' not in rp.path:
+                volver = rp.path + (('?' + rp.query) if rp.query else '')
+    if not volver:
+        volver = url_for('facturacion')
     return render_template('facturacion/detalle.html', factura=factura,
+                           volver=volver,
                            anticipos=anticipos_disponibles,
                            cajas=cajas, cuentas_bancarias=cuentas_bancarias,
                            bancos=[b.nombre for b in bancos],
@@ -8358,6 +8719,9 @@ def dejar_factura_credito(id):
     flash(f'Factura {factura.numero_factura} dejada a crédito.', 'info')
     if request.form.get('origen', '') == 'nueva':
         return redirect(url_for('imprimir_factura', id=id))
+    volver = request.form.get('volver', '')
+    if volver and volver.startswith('/'):
+        return redirect(volver)
     return redirect(url_for('detalle_factura', id=id))
 
 
@@ -10544,6 +10908,7 @@ with app.app_context():
             _add_columna('consulta', 'tipo_consulta', 'VARCHAR(30)')
             _add_columna('consulta', 'tarifa_id', 'INTEGER')
             _add_columna('consulta', 'precio_consulta', 'DOUBLE PRECISION')
+            _add_columna('consulta', 'evaluacion_medica', 'TEXT')
             # Médico: tarifa de consulta asignada por administración
             _add_columna('medico', 'tarifa_consulta_id', 'INTEGER')
             # Usuario: vínculo con ficha de médico (rol 'medico')
@@ -10568,6 +10933,11 @@ with app.app_context():
             # Recepción: destino de derivación del paciente
             _add_columna('recepcion_paciente', 'destino', 'VARCHAR(30)')
             _add_columna('recepcion_paciente', 'destino_id', 'INTEGER')
+            _add_columna('emergencia', 'datos_adicionales', 'TEXT')
+            _add_columna('prescripcion', 'tratamiento_id', 'INTEGER')
+            # CxC: el cargo puede ser honorario de un profesional (médico/enfermera)
+            _add_columna('cuenta_por_cobrar', 'honorario_tipo', 'VARCHAR(10)')
+            _add_columna('cuenta_por_cobrar', 'honorario_profesional_id', 'INTEGER')
             if not _es_sqlite:
                 # SQLite no permite ALTER COLUMN; en bases nuevas la columna ya nace nullable
                 _conn.execute(_sql_text(

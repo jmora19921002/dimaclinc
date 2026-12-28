@@ -1,0 +1,83 @@
+{% extends "base.html" %}
+
+{% block title %}Prescripción #{{ prescripcion.id }}{% endblock %}
+
+{% block content %}
+<div class="container-fluid mt-4" style="max-width: 860px;">
+    <div class="d-flex justify-content-between align-items-center mb-3">
+        <h2><i class="fas fa-prescription-bottle-alt text-primary me-2"></i>Prescripción #{{ prescripcion.id }}</h2>
+        <div class="d-flex gap-2">
+            <a href="{{ url_for('editar_prescripcion', id=prescripcion.id) }}" class="btn btn-warning btn-sm">
+                <i class="fas fa-edit me-1"></i>Editar
+            </a>
+            <a href="{{ url_for('prescripciones') }}" class="btn btn-secondary btn-sm">
+                <i class="fas fa-arrow-left me-1"></i>Volver
+            </a>
+        </div>
+    </div>
+
+    <div class="card shadow-sm mb-3">
+        <div class="card-body">
+            <div class="row g-3">
+                <div class="col-md-4">
+                    <small class="text-muted d-block">Paciente</small>
+                    <strong>{{ prescripcion.paciente.nombre }} {{ prescripcion.paciente.apellido }}</strong><br>
+                    <small class="text-muted">{{ prescripcion.paciente.dni }}</small>
+                </div>
+                <div class="col-md-4">
+                    <small class="text-muted d-block">Médico</small>
+                    <strong>Dr(a). {{ prescripcion.medico.nombre }} {{ prescripcion.medico.apellido }}</strong>
+                </div>
+                <div class="col-md-4">
+                    <small class="text-muted d-block">Fecha</small>
+                    <strong>{{ prescripcion.fecha.strftime('%d/%m/%Y %H:%M') if prescripcion.fecha else '—' }}</strong><br>
+                    <small class="text-muted">Vigencia: {{ prescripcion.vigencia_dias }} días</small>
+                </div>
+                {% if prescripcion.diagnostico %}
+                <div class="col-12">
+                    <small class="text-muted d-block">Diagnóstico</small>
+                    <span>{{ prescripcion.diagnostico }}</span>
+                </div>
+                {% endif %}
+                {% if prescripcion.observaciones %}
+                <div class="col-12">
+                    <small class="text-muted d-block">Observaciones</small>
+                    <span>{{ prescripcion.observaciones }}</span>
+                </div>
+                {% endif %}
+                {% if prescripcion.tratamiento_id %}
+                <div class="col-12">
+                    <span class="badge bg-success-subtle text-success"><i class="fas fa-link me-1"></i>Vinculada al Tratamiento #{{ prescripcion.tratamiento_id }} (enfermería)</span>
+                </div>
+                {% endif %}
+            </div>
+        </div>
+    </div>
+
+    <div class="card shadow-sm">
+        <div class="card-header"><h5 class="mb-0"><i class="fas fa-pills me-2"></i>Medicamentos Prescritos</h5></div>
+        <div class="card-body">
+            {% if medicamentos %}
+            <div class="table-responsive">
+                <table class="table table-hover align-middle">
+                    <thead><tr><th>#</th><th>Medicamento</th><th>Dosis</th><th>Frecuencia</th><th>Duración</th></tr></thead>
+                    <tbody>
+                        {% for m in medicamentos %}
+                        <tr>
+                            <td>{{ loop.index }}</td>
+                            <td><strong>{{ m.nombre }}</strong></td>
+                            <td>{{ m.dosis or '—' }}</td>
+                            <td>{{ m.frecuencia or '—' }}</td>
+                            <td>{{ m.duracion or '—' }}</td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+            {% else %}
+            <p class="text-muted mb-0">Esta prescripción no tiene medicamentos registrados.</p>
+            {% endif %}
+        </div>
+    </div>
+</div>
+{% endblock %}

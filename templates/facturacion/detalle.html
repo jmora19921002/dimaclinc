@@ -660,9 +660,9 @@
         <div id="errorMultipago" class="alert alert-danger py-2 small mt-2" style="display:none;"></div>
       </div>
       <div class="modal-footer">
-        <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Cancelar</button>
         <form method="POST" action="{{ url_for('dejar_factura_credito', id=factura.id) }}" formnovalidate>
           <input type="hidden" name="origen" value="{{ 'nueva' if request.args.get('pago') else '' }}">
+          <input type="hidden" name="volver" value="{{ volver }}">
           <button type="submit" class="btn btn-warning">
             <i class="fas fa-clock me-1"></i>Dejar a crédito
           </button>
@@ -694,6 +694,7 @@ const TASA_IGTF = {{ (cfg_fiscal.tasa_igtf | float) if cfg_fiscal else 0.03 }};
 const METODOS_IGTF = ({{ (cfg_fiscal.metodos_igtf or 'Efectivo USD') | tojson }}).split(',').map(s => s.trim());
 const SALDO_PENDIENTE = {{ factura.saldo_pendiente | float }};
 const URL_MULTIPAGO = "{{ url_for('fiscal.factura_multipago', id=factura.id) }}";
+const URL_VOLVER = {{ volver | tojson }};
 
 var carritoPagos = [];
 
@@ -903,7 +904,7 @@ function enviarMultipago() {
       if (avisos.length) {
         alert('Pago registrado con advertencias:\n- ' + avisos.join('\n- '));
       }
-      window.location.href = '/facturacion';
+      window.location.href = URL_VOLVER || '/facturacion';
     } else {
       err.textContent = (res.json && res.json.error) || 'Error al procesar el multipago.';
       err.style.display = '';

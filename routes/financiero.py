@@ -143,6 +143,8 @@ class MovimientoBancario(db.Model):
     referencia = db.Column(db.String(100))
     concepto = db.Column(db.String(200))
     monto = db.Column(db.Float, nullable=False)
+    # Moneda en que se registró el movimiento (la de la cuenta bancaria)
+    moneda = db.Column(db.String(5))
     cuenta_bancaria_id = db.Column(db.Integer, db.ForeignKey('cuentas_bancarias.id'),
                                    nullable=False)
     factura_id = db.Column(db.Integer, db.ForeignKey('factura.id'), nullable=True)
@@ -154,7 +156,8 @@ class MovimientoBancario(db.Model):
         return {
             'id': self.id, 'tipo': self.tipo, 'origen': self.origen,
             'referencia': self.referencia, 'concepto': self.concepto,
-            'monto': self.monto, 'fecha': self.fecha.strftime('%d/%m/%Y %H:%M'),
+            'monto': self.monto, 'moneda': self.moneda,
+            'fecha': self.fecha.strftime('%d/%m/%Y %H:%M'),
             'factura_id': self.factura_id, 'compra_id': self.compra_id,
         }
 
@@ -168,6 +171,8 @@ class MovimientoCaja(db.Model):
     referencia = db.Column(db.String(100))
     concepto = db.Column(db.String(200))
     monto = db.Column(db.Float, nullable=False)
+    # Moneda en que se registró el movimiento (la de la caja)
+    moneda = db.Column(db.String(5))
     caja_id = db.Column(db.Integer, db.ForeignKey('cajas.id'), nullable=False)
     cuenta_bancaria_id = db.Column(db.Integer, db.ForeignKey('cuentas_bancarias.id'), nullable=True)
     factura_id = db.Column(db.Integer, db.ForeignKey('factura.id'), nullable=True)
@@ -179,7 +184,8 @@ class MovimientoCaja(db.Model):
         return {
             'id': self.id, 'tipo': self.tipo, 'origen': self.origen,
             'referencia': self.referencia, 'concepto': self.concepto,
-            'monto': self.monto, 'fecha': self.fecha.strftime('%d/%m/%Y %H:%M'),
+            'monto': self.monto, 'moneda': self.moneda,
+            'fecha': self.fecha.strftime('%d/%m/%Y %H:%M'),
             'factura_id': self.factura_id, 'compra_id': self.compra_id,
         }
 
@@ -402,11 +408,13 @@ def _cxc_para_factura(factura):
 
 def registrar_movimiento_banco(cuenta_bancaria, tipo, origen, monto,
                                referencia=None, concepto=None,
-                               factura_id=None, compra_id=None, commit=False):
+                               factura_id=None, compra_id=None, commit=False,
+                               moneda=None):
     """Registra el movimiento y actualiza el saldo de la cuenta bancaria."""
     mov = MovimientoBancario(
         tipo=tipo, origen=origen if origen in ORIGENES else 'Interno',
         referencia=referencia, concepto=concepto, monto=round(float(monto), 2),
+        moneda=moneda or cuenta_bancaria.moneda,
         cuenta_bancaria_id=cuenta_bancaria.id, factura_id=factura_id,
         compra_id=compra_id, registrado_por_id=_id_usuario_actual(),
         fecha=datetime.utcnow(),
@@ -421,11 +429,13 @@ def registrar_movimiento_banco(cuenta_bancaria, tipo, origen, monto,
 
 
 def registrar_movimiento_caja(caja, tipo, origen, monto, referencia=None, concepto=None,
-                              factura_id=None, compra_id=None, commit=False):
+                              factura_id=None, compra_id=None, commit=False,
+                              moneda=None):
     """Registra el movimiento y actualiza el saldo de la caja."""
     mov = MovimientoCaja(
         tipo=tipo, origen=origen if origen in ORIGENES else 'Efectivo',
         referencia=referencia, concepto=concepto, monto=round(float(monto), 2),
+        moneda=moneda or caja.moneda,
         caja_id=caja.id, factura_id=factura_id, compra_id=compra_id,
         registrado_por_id=_id_usuario_actual(), fecha=datetime.utcnow(),
     )
@@ -479,21 +489,59 @@ def financiar_factura_emitida(factura, cuenta_bancaria_id=None, caja_id=None):
     return asiento
 
 
-def financiar_pago_cobro(pago, factura, cuenta_bancaria_id=None, caja_id=None):
+def _monto_en_moneda_destino(moneda_destino, detalle, pago):
+    """
+    Convierte el monto cobrado a la moneda de la cuenta/caja destino.
+    `detalle` es el FacturaPago (tiene moneda, montos equivalentes y tasa);
+    sin él se usa el equivalente USD del Pago legado.
+    """
+    if detalle is not None:
+        if moneda_destino == 'Bs':
+            ves = float(getattr(detalle, 'monto_equivalente_ves', 0) or 0)
+            if ves > 0:
+                return ves
+            if (getattr(detalle, 'moneda', '') or '').upper() == 'VES':
+                return float(getattr(detalle, 'monto_moneda', 0) or 0)
+            tasa = float(getattr(detalle, 'tasa_cambio', 0) or 0)
+            if tasa > 0:
+                return round(float(pago.monto) * tasa, 2)
+        usd = float(getattr(detalle, 'monto_equivalente_usd', 0) or 0)
+        if usd > 0:
+            return usd
+    # Sin detalle (pago legado en USD): convertir a Bs si el destino es Bs
+    monto = float(pago.monto)
+    if moneda_destino == 'Bs':
+        try:
+            from routes.fiscal import tasa_vigente
+            t = tasa_vigente('USD', 'VES')
+            if t and float(t.tasa) > 0:
+                return round(monto * float(t.tasa), 2)
+        except Exception:
+            pass
+    return monto
+
+
+def financiar_pago_cobro(pago, factura, cuenta_bancaria_id=None, caja_id=None,
+                         detalle=None):
     """
     ASIENTO + MOVIMIENTO AUTOMATICO al registrar un cobro de factura.
       Debe:  Caja o Banco segun el metodo de pago (enrutamiento automatico)
       Haber: Cuentas por Cobrar
+    El asiento contable queda en USD (equivalente); el movimiento de
+    tesorería se registra en la moneda de la cuenta/caja destino para que
+    el saldo cuadre con el estado de cuenta real.
     """
     destino, instancia = _resolver_destino(pago.metodo_pago, cuenta_bancaria_id, caja_id)
     origen = _origen_de(pago.metodo_pago)
     asiento = None
     mov = None
     if destino == 'caja' and instancia:
+        monto_mov = _monto_en_moneda_destino(instancia.moneda, detalle, pago)
         mov = registrar_movimiento_caja(
-            instancia, 'Ingreso', origen, pago.monto,
+            instancia, 'Ingreso', origen, monto_mov,
             referencia=pago.referencia,
-            concepto=f'Cobro factura {factura.numero_factura}', factura_id=factura.id)
+            concepto=f'Cobro factura {factura.numero_factura}', factura_id=factura.id,
+            moneda=instancia.moneda)
         asiento = _crear_asiento(
             f'Asiento automatico por cobro factura {factura.numero_factura}',
             'ingreso', f'COBRO-{factura.numero_factura}', factura.id,
@@ -502,10 +550,12 @@ def financiar_pago_cobro(pago, factura, cuenta_bancaria_id=None, caja_id=None):
              {'tipo': 'haber', 'cuenta': _cxc_para_factura(factura),
               'monto': pago.monto, 'desc': f'CxC factura {factura.numero_factura}'}])
     elif destino == 'banco' and instancia:
+        monto_mov = _monto_en_moneda_destino(instancia.moneda, detalle, pago)
         mov = registrar_movimiento_banco(
-            instancia, 'Ingreso', origen, pago.monto,
+            instancia, 'Ingreso', origen, monto_mov,
             referencia=pago.referencia,
-            concepto=f'Cobro factura {factura.numero_factura}', factura_id=factura.id)
+            concepto=f'Cobro factura {factura.numero_factura}', factura_id=factura.id,
+            moneda=instancia.moneda)
         asiento = _crear_asiento(
             f'Asiento automatico por cobro factura {factura.numero_factura}',
             'ingreso', f'COBRO-{factura.numero_factura}', factura.id,
@@ -623,6 +673,19 @@ def asegurar_esquema_financiero():
     """Crea tablas del modulo financiero y datos base idempotentes."""
     db.create_all()
     asegurar_cuentas_base()
+
+    # Columna moneda en movimientos (tesorería en la moneda de la cuenta/caja)
+    for _tabla in ('transacciones_bancarias', 'movimientos_caja'):
+        try:
+            db.session.execute(db.text(
+                f'ALTER TABLE {_tabla} ADD COLUMN IF NOT EXISTS moneda VARCHAR(5)'))
+        except Exception:
+            try:
+                db.session.execute(db.text(
+                    f'ALTER TABLE {_tabla} ADD COLUMN moneda VARCHAR(5)'))
+            except Exception:
+                pass
+    db.session.commit()
 
     # Cajas internas predeterminadas
     if not Caja.query.filter_by(activo=True, moneda='Bs').first():

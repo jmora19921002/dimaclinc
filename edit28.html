@@ -1,0 +1,822 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Editar Emergencia - Medisoft</title>
+    <!-- PWA -->
+    <link rel="manifest" href="/static/manifest.webmanifest">
+    <meta name="theme-color" content="#075985">
+    <meta name="mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+    <meta name="apple-mobile-web-app-title" content="DimaClinic">
+    <link rel="apple-touch-icon" href="/static/apple-touch-icon.png">
+    <link rel="icon" type="image/png" href="/static/icon-192.png">
+    <link href="/static/vendor/bootstrap/bootstrap.min.css" rel="stylesheet">
+    <script src="/static/vendor/tailwind.js"></script>
+    <link rel="stylesheet" href="/static/vendor/fontawesome/css/all.min.css">
+    <link rel="stylesheet" href="/static/css/clinc-modern.css">
+    <style>
+        .sidebar-link:hover { background-color: rgba(255,255,255,0.1); }
+        .sidebar-link.active { background-color: rgba(255,255,255,0.15); border-left: 3px solid #3b82f6; }
+        .sidebar-link { justify-content: center; }
+        .sidebar-link span,
+        .sidebar-link .fa-chevron-down { display: none; }
+        .submenu {
+            position: fixed;
+            left: 5rem;
+            top: 0;
+            min-width: 230px;
+            max-height: 70vh;
+            overflow-y: auto;
+            background: #0f172a;
+            border: 1px solid rgba(148,163,184,0.25);
+            border-radius: 0.75rem;
+            box-shadow: 0 12px 32px rgba(0,0,0,0.45);
+            padding: 0.5rem;
+            display: none;
+            z-index: 70;
+        }
+        .submenu.open { display: block; }
+        .submenu a span { white-space: nowrap; font-size: 0.8rem; }
+        .brand-text { display: none; }
+
+        /* Scroll interno del layout: sin min-height/min-width 0 los hijos
+           flex no pueden encoger y el overflow nunca se activa */
+        aside { min-height: 0; }
+        aside nav { min-height: 0; -webkit-overflow-scrolling: touch; }
+        main { min-height: 0; min-width: 0; }
+        main > div, main > header { min-width: 0; }
+
+        /* ---- Responsive móvil ---- */
+        @media (max-width: 768px) {
+            .sidebar-link { padding-top: 0.55rem !important; padding-bottom: 0.55rem !important; }
+            aside { width: 4rem; }
+            aside nav { padding: 0.35rem !important; }
+            .submenu { left: 4rem !important; min-width: 210px; }
+            header {
+                padding: 0.7rem 0.9rem !important;
+                flex-wrap: wrap;
+                gap: 0.5rem;
+            }
+            header h2 { font-size: 1.05rem !important; }
+            main > div.px-6 {
+                padding-left: 0.9rem !important;
+                padding-right: 0.9rem !important;
+                padding-top: 0.8rem !important;
+                padding-bottom: 0.8rem !important;
+            }
+            #chatModal {
+                left: 8px !important;
+                right: 8px !important;
+                width: auto !important;
+                bottom: 84px !important;
+            }
+            #chatFloatingBtn { bottom: 16px !important; right: 16px !important; width: 52px !important; height: 52px !important; }
+            .d-flex.justify-content-between.flex-wrap { gap: 0.5rem; }
+
+            /* Sidebar como drawer: oculto por defecto, se abre con el botón hamburguesa */
+            #appSidebar {
+                position: fixed;
+                top: 0; left: 0; bottom: 0;
+                z-index: 80;
+                transform: translateX(-105%);
+                transition: transform 0.25s ease;
+                width: 4rem;
+            }
+            body.sidebar-open #appSidebar { transform: translateX(0); }
+            #sidebarBackdrop {
+                display: block;
+                position: fixed; inset: 0;
+                background: rgba(2, 6, 23, 0.55);
+                z-index: 75;
+                opacity: 0;
+                pointer-events: none;
+                transition: opacity 0.25s ease;
+            }
+            body.sidebar-open #sidebarBackdrop { opacity: 1; pointer-events: auto; }
+            #menuToggle { display: inline-flex !important; }
+        }
+        #menuToggle { display: none; }
+        #menuToggle i { font-size: 1.15rem; }
+    </style>
+</head>
+<body class="bg-gray-100">
+
+<div class="flex h-screen overflow-hidden">
+    <!-- Sidebar -->
+    <aside id="appSidebar" class="w-20 bg-slate-900 text-white flex flex-col shadow-xl">
+        <!-- Logo -->
+        <div class="p-3 border-b border-slate-700">
+            <div class="flex items-center justify-center">
+                <img src="/static/dima-clinic.png" alt="Dima Clinic" class="w-10 h-10">
+                <div class="brand-text">
+                    <h1 class="text-xl font-bold">Dima Clinic</h1>
+                    <p class="text-xs text-slate-400">Sistema de Gestión</p>
+                </div>
+            </div>
+        </div>
+
+        <!-- Navigation -->
+        <nav class="flex-1 overflow-y-auto p-2">
+            <ul class="space-y-1">
+                <!-- Dashboard -->
+                <li>
+                    <a href="/" class="sidebar-link flex items-center gap-3 px-4 py-3 rounded-lg text-slate-300 hover:text-white transition-colors">
+                        <i class="fas fa-home w-5"></i>
+                        <span>Dashboard General / Ejecutivo</span>
+                    </a>
+                </li>
+
+                <!-- Atención Clínica -->
+                <li>
+                    <a href="#" onclick="toggleSubmenu('atencion_clinica')" class="sidebar-link flex items-center justify-between px-4 py-3 rounded-lg text-slate-300 hover:text-white transition-colors">
+                        <div class="flex items-center gap-3">
+                            <i class="fas fa-stethoscope w-5"></i>
+                            <span>Atención Clínica</span>
+                        </div>
+                        <i class="fas fa-chevron-down text-xs" id="atencion_clinica-icon"></i>
+                    </a>
+                    <ul id="atencion_clinica" class="submenu space-y-1">
+                        <li><a href="/recepcion" class="flex items-center gap-3 px-4 py-2 rounded-lg text-slate-400 hover:text-white hover:bg-slate-800 transition-colors"><i class="fas fa-clinic-medical w-5"></i><span>Control de Recepción</span></a></li>
+                        <li><a href="/recepcion/triaje" class="flex items-center gap-3 px-4 py-2 rounded-lg text-slate-400 hover:text-white hover:bg-slate-800 transition-colors"><i class="fas fa-clipboard-list w-5"></i><span>Triaje y Admisión</span></a></li>
+                        <li><a href="/consultas" class="flex items-center gap-3 px-4 py-2 rounded-lg text-slate-400 hover:text-white hover:bg-slate-800 transition-colors"><i class="fas fa-stethoscope w-5"></i><span>Consultas</span></a></li>
+                        <li><a href="/emergencias/buscar" class="flex items-center gap-3 px-4 py-2 rounded-lg text-slate-400 hover:text-white hover:bg-slate-800 transition-colors"><i class="fas fa-ambulance w-5"></i><span>Emergencias</span></a></li>
+                        <li><a href="/hospitalizaciones" class="flex items-center gap-3 px-4 py-2 rounded-lg text-slate-400 hover:text-white hover:bg-slate-800 transition-colors"><i class="fas fa-procedures w-5"></i><span>Hospitalizaciones</span></a></li>
+                        <li><a href="/cirugias" class="flex items-center gap-3 px-4 py-2 rounded-lg text-slate-400 hover:text-white hover:bg-slate-800 transition-colors"><i class="fas fa-user-md w-5"></i><span>Cirugías y Quirófano</span></a></li>
+                        <li><a href="/hospitalizaciones/camas" class="flex items-center gap-3 px-4 py-2 rounded-lg text-slate-400 hover:text-white hover:bg-slate-800 transition-colors"><i class="fas fa-bed w-5"></i><span>Gestión de Camas y Habitaciones</span></a></li>
+                        <li><a href="/habitaciones" class="flex items-center gap-3 px-4 py-2 rounded-lg text-slate-400 hover:text-white hover:bg-slate-800 transition-colors"><i class="fas fa-door-open w-5"></i><span>Registro de Habitaciones y Camas</span></a></li>
+                    </ul>
+                </li>
+
+                <!-- Atención Médica -->
+                <li>
+                    <a href="#" onclick="toggleSubmenu('atencion_medica')" class="sidebar-link flex items-center justify-between px-4 py-3 rounded-lg text-slate-300 hover:text-white transition-colors">
+                        <div class="flex items-center gap-3">
+                            <i class="fas fa-notes-medical w-5"></i>
+                            <span>Atención Médica</span>
+                        </div>
+                        <i class="fas fa-chevron-down text-xs" id="atencion_medica-icon"></i>
+                    </a>
+                    <ul id="atencion_medica" class="submenu space-y-1">
+                        <li><a href="/prescripciones" class="flex items-center gap-3 px-4 py-2 rounded-lg text-slate-400 hover:text-white hover:bg-slate-800 transition-colors"><i class="fas fa-list w-5"></i><span>Ver Prescripciones / Récipes</span></a></li>
+                        <li><a href="/agenda/calendario" class="flex items-center gap-3 px-4 py-2 rounded-lg text-slate-400 hover:text-white hover:bg-slate-800 transition-colors"><i class="fas fa-calendar w-5"></i><span>Calendario y Citas Médicas</span></a></li>
+                        <li><a href="/hospitalizaciones/rondas" class="flex items-center gap-3 px-4 py-2 rounded-lg text-slate-400 hover:text-white hover:bg-slate-800 transition-colors"><i class="fas fa-user-nurse w-5"></i><span>Rondas Médicas y Pases de Sala</span></a></li>
+                        <li><a href="/hospitalizaciones/signos" class="flex items-center gap-3 px-4 py-2 rounded-lg text-slate-400 hover:text-white hover:bg-slate-800 transition-colors"><i class="fas fa-heartbeat w-5"></i><span>Signos Vitales y Evaluaciones Médicas</span></a></li>
+                        <li><a href="/hospitalizaciones/prealtas" class="flex items-center gap-3 px-4 py-2 rounded-lg text-slate-400 hover:text-white hover:bg-slate-800 transition-colors"><i class="fas fa-file-medical-alt w-5"></i><span>Pre-Altas Médicas</span></a></li>
+                    </ul>
+                </li>
+
+                <!-- Facturación y Cobranzas -->
+                <li>
+                    <a href="#" onclick="toggleSubmenu('facturacion')" class="sidebar-link flex items-center justify-between px-4 py-3 rounded-lg text-slate-300 hover:text-white transition-colors">
+                        <div class="flex items-center gap-3">
+                            <i class="fas fa-file-invoice-dollar w-5"></i>
+                            <span>Facturación y Cobranzas</span>
+                        </div>
+                        <i class="fas fa-chevron-down text-xs" id="facturacion-icon"></i>
+                    </a>
+                    <ul id="facturacion" class="submenu space-y-1">
+                        <li><a href="/caja" class="flex items-center gap-3 px-4 py-2 rounded-lg text-slate-400 hover:text-white hover:bg-slate-800 transition-colors"><i class="fas fa-cash-register w-5"></i><span>Caja Abierta / Arqueo por Turno</span></a></li>
+                        <li><a href="/facturacion" class="flex items-center gap-3 px-4 py-2 rounded-lg text-slate-400 hover:text-white hover:bg-slate-800 transition-colors"><i class="fas fa-file-invoice-dollar w-5"></i><span>Facturación</span></a></li>
+                        <li><a href="/facturacion/master" class="flex items-center gap-3 px-4 py-2 rounded-lg text-slate-400 hover:text-white hover:bg-slate-800 transition-colors"><i class="fas fa-list-alt w-5"></i><span>Master de Facturación</span></a></li>
+                        <li><a href="/paquetes" class="flex items-center gap-3 px-4 py-2 rounded-lg text-slate-400 hover:text-white hover:bg-slate-800 transition-colors"><i class="fas fa-box-open w-5"></i><span>Paquetes de Servicios</span></a></li>
+                        <li><a href="/cuentas_por_cobrar" class="flex items-center gap-3 px-4 py-2 rounded-lg text-slate-400 hover:text-white hover:bg-slate-800 transition-colors"><i class="fas fa-money-bill-wave w-5"></i><span>Cuentas por Cobrar (Pacientes, Seguros y Empresas)</span></a></li>
+                        <li><a href="/facturacion/anticipos" class="flex items-center gap-3 px-4 py-2 rounded-lg text-slate-400 hover:text-white hover:bg-slate-800 transition-colors"><i class="fas fa-hand-holding-usd w-5"></i><span>Anticipos y Abonos</span></a></li>
+                        <li><a href="/suscripciones" class="flex items-center gap-3 px-4 py-2 rounded-lg text-slate-400 hover:text-white hover:bg-slate-800 transition-colors"><i class="fas fa-id-card w-5"></i><span>Suscripciones y Membresías</span></a></li>
+                        <li><a href="/estado_cuenta" class="flex items-center gap-3 px-4 py-2 rounded-lg text-slate-400 hover:text-white hover:bg-slate-800 transition-colors"><i class="fas fa-file-alt w-5"></i><span>Estado de Cuenta</span></a></li>
+                        <li><a href="/facturacion/retenciones" class="flex items-center gap-3 px-4 py-2 rounded-lg text-slate-400 hover:text-white hover:bg-slate-800 transition-colors"><i class="fas fa-file-invoice-dollar w-5"></i><span>Retenciones ISLR / IVA</span></a></li>
+                        <li><a href="/facturacion/notas/credito" class="flex items-center gap-3 px-4 py-2 rounded-lg text-slate-400 hover:text-white hover:bg-slate-800 transition-colors"><i class="fas fa-file-invoice w-5"></i><span>Notas de Crédito</span></a></li>
+                        <li><a href="/facturacion/notas/debito" class="flex items-center gap-3 px-4 py-2 rounded-lg text-slate-400 hover:text-white hover:bg-slate-800 transition-colors"><i class="fas fa-file-invoice-dollar w-5"></i><span>Notas de Débito</span></a></li>
+                        <li><a href="/facturacion/anulacion" class="flex items-center gap-3 px-4 py-2 rounded-lg text-slate-400 hover:text-white hover:bg-slate-800 transition-colors"><i class="fas fa-ban w-5"></i><span>Anulación de Facturas</span></a></li>
+                    </ul>
+                </li>
+
+                <!-- Enfermería -->
+                <li>
+                    <a href="#" onclick="toggleSubmenu('enfermeria')" class="sidebar-link flex items-center justify-between px-4 py-3 rounded-lg text-slate-300 hover:text-white transition-colors">
+                        <div class="flex items-center gap-3">
+                            <i class="fas fa-user-nurse w-5"></i>
+                            <span>Enfermería</span>
+                        </div>
+                        <i class="fas fa-chevron-down text-xs" id="enfermeria-icon"></i>
+                    </a>
+                    <ul id="enfermeria" class="submenu space-y-1">
+                        <li><a href="/enfermeria/pizarra" class="flex items-center gap-3 px-4 py-2 rounded-lg text-slate-400 hover:text-white hover:bg-slate-800 transition-colors"><i class="fas fa-chalkboard w-5"></i><span>Pizarra Digital de Piso</span></a></li>
+                        <li><a href="/enfermeria/tratamientos" class="flex items-center gap-3 px-4 py-2 rounded-lg text-slate-400 hover:text-white hover:bg-slate-800 transition-colors"><i class="fas fa-pills w-5"></i><span>Administración de Tratamientos y Dosis</span></a></li>
+                    </ul>
+                </li>
+
+                <!-- Estudios y Diagnóstico -->
+                <li>
+                    <a href="#" onclick="toggleSubmenu('estudios_diagnostico')" class="sidebar-link flex items-center justify-between px-4 py-3 rounded-lg text-slate-300 hover:text-white transition-colors">
+                        <div class="flex items-center gap-3">
+                            <i class="fas fa-flask w-5"></i>
+                            <span>Estudios y Diagnóstico</span>
+                        </div>
+                        <i class="fas fa-chevron-down text-xs" id="estudios_diagnostico-icon"></i>
+                    </a>
+                    <ul id="estudios_diagnostico" class="submenu space-y-1">
+                        <li><a href="/laboratorio" class="flex items-center gap-3 px-4 py-2 rounded-lg text-slate-400 hover:text-white hover:bg-slate-800 transition-colors"><i class="fas fa-flask w-5"></i><span>Laboratorio</span></a></li>
+                        <li><a href="/imagenologia" class="flex items-center gap-3 px-4 py-2 rounded-lg text-slate-400 hover:text-white hover:bg-slate-800 transition-colors"><i class="fas fa-x-ray w-5"></i><span>Imagenología / Radiología</span></a></li>
+                        <li><a href="/estudios/externos" class="flex items-center gap-3 px-4 py-2 rounded-lg text-slate-400 hover:text-white hover:bg-slate-800 transition-colors"><i class="fas fa-file-medical w-5"></i><span>Registros y Estudios Externos</span></a></li>
+                    </ul>
+                </li>
+
+                <!-- Compras e Inventario General -->
+                <li>
+                    <a href="#" onclick="toggleSubmenu('compras')" class="sidebar-link flex items-center justify-between px-4 py-3 rounded-lg text-slate-300 hover:text-white transition-colors">
+                        <div class="flex items-center gap-3">
+                            <i class="fas fa-shopping-cart w-5"></i>
+                            <span>Inventario de Clínica</span>
+                        </div>
+                        <i class="fas fa-chevron-down text-xs" id="compras-icon"></i>
+                    </a>
+                    <ul id="compras" class="submenu space-y-1">
+                        <li><a href="/farmacia" class="flex items-center gap-3 px-4 py-2 rounded-lg text-slate-400 hover:text-white hover:bg-slate-800 transition-colors"><i class="fas fa-chart-line w-5"></i><span>Dashboard Farmacia</span></a></li>
+                        <li><a href="/farmacia/inventario" class="flex items-center gap-3 px-4 py-2 rounded-lg text-slate-400 hover:text-white hover:bg-slate-800 transition-colors"><i class="fas fa-boxes w-5"></i><span>Inventario de Medicamentos</span></a></li>
+                        <li><a href="/farmacia/despacho" class="flex items-center gap-3 px-4 py-2 rounded-lg text-slate-400 hover:text-white hover:bg-slate-800 transition-colors"><i class="fas fa-hand-holding-medical w-5"></i><span>Despachos a Pacientes y Piso</span></a></li>
+                        <li><a href="/insumos" class="flex items-center gap-3 px-4 py-2 rounded-lg text-slate-400 hover:text-white hover:bg-slate-800 transition-colors"><i class="fas fa-pills w-5"></i><span>Insumos y Material Médico</span></a></li>
+                        <li><a href="/servicios" class="flex items-center gap-3 px-4 py-2 rounded-lg text-slate-400 hover:text-white hover:bg-slate-800 transition-colors"><i class="fas fa-list w-5"></i><span>Servicios Farmacéuticos</span></a></li>
+                        <li><a href="/compras" class="flex items-center gap-3 px-4 py-2 rounded-lg text-slate-400 hover:text-white hover:bg-slate-800 transition-colors"><i class="fas fa-tachometer-alt w-5"></i><span>Dashboard de Compras</span></a></li>
+                        <li><a href="/compras/solicitudes" class="flex items-center gap-3 px-4 py-2 rounded-lg text-slate-400 hover:text-white hover:bg-slate-800 transition-colors"><i class="fas fa-clipboard-list w-5"></i><span>Solicitudes Internas y Requisiciones</span></a></li>
+                        <li><a href="/proveedores" class="flex items-center gap-3 px-4 py-2 rounded-lg text-slate-400 hover:text-white hover:bg-slate-800 transition-colors"><i class="fas fa-file-signature w-5"></i><span>Licitaciones y Proveedores</span></a></li>
+                        <li><a href="/compras/ordenes" class="flex items-center gap-3 px-4 py-2 rounded-lg text-slate-400 hover:text-white hover:bg-slate-800 transition-colors"><i class="fas fa-file-alt w-5"></i><span>Órdenes de Compra</span></a></li>
+                        <li><a href="/compras/registros" class="flex items-center gap-3 px-4 py-2 rounded-lg text-slate-400 hover:text-white hover:bg-slate-800 transition-colors"><i class="fas fa-receipt w-5"></i><span>Registro de Compras y Gastos</span></a></li>
+                        <li><a href="/compras/ajustes" class="flex items-center gap-3 px-4 py-2 rounded-lg text-slate-400 hover:text-white hover:bg-slate-800 transition-colors"><i class="fas fa-sliders-h w-5"></i><span>Ajustes de Inventario / Kárdex</span></a></li>
+                        <li><a href="/compras/almacenes" class="flex items-center gap-3 px-4 py-2 rounded-lg text-slate-400 hover:text-white hover:bg-slate-800 transition-colors"><i class="fas fa-warehouse w-5"></i><span>Almacenes Múltiples</span></a></li>
+                        <li><a href="/compras/traslados" class="flex items-center gap-3 px-4 py-2 rounded-lg text-slate-400 hover:text-white hover:bg-slate-800 transition-colors"><i class="fas fa-exchange-alt w-5"></i><span>Traslados de Inventario</span></a></li>
+                        <li><a href="/cuentas_por_pagar" class="flex items-center gap-3 px-4 py-2 rounded-lg text-slate-400 hover:text-white hover:bg-slate-800 transition-colors"><i class="fas fa-file-invoice-dollar w-5"></i><span>Cuentas por Pagar (Proveedores)</span></a></li>
+                        <li><a href="/compras/notas-despacho" class="flex items-center gap-3 px-4 py-2 rounded-lg text-slate-400 hover:text-white hover:bg-slate-800 transition-colors"><i class="fas fa-shipping-fast w-5"></i><span>Notas de Despacho</span></a></li>
+                    </ul>
+                </li>
+
+
+                <!-- Administración -->
+                <li>
+                    <a href="#" onclick="toggleSubmenu('administracion')" class="sidebar-link flex items-center justify-between px-4 py-3 rounded-lg text-slate-300 hover:text-white transition-colors">
+                        <div class="flex items-center gap-3">
+                            <i class="fas fa-briefcase w-5"></i>
+                            <span>Administración</span>
+                        </div>
+                        <i class="fas fa-chevron-down text-xs" id="administracion-icon"></i>
+                    </a>
+                    <ul id="administracion" class="submenu space-y-1">
+                        <li><a href="/pacientes" class="flex items-center gap-3 px-4 py-2 rounded-lg text-slate-400 hover:text-white hover:bg-slate-800 transition-colors"><i class="fas fa-users w-5"></i><span>Gestión de Pacientes</span></a></li>
+                        <li><a href="/pacientes/carnetizacion" class="flex items-center gap-3 px-4 py-2 rounded-lg text-slate-400 hover:text-white hover:bg-slate-800 transition-colors"><i class="fas fa-id-card w-5"></i><span>Carnetización y Código QR de Pacientes</span></a></li>
+                        <li><a href="/recordatorios/preventivos" class="flex items-center gap-3 px-4 py-2 rounded-lg text-slate-400 hover:text-white hover:bg-slate-800 transition-colors"><i class="fas fa-bell w-5"></i><span>Recordatorios Preventivos</span></a></li>
+                        <li><a href="/prescripciones/plantillas" class="flex items-center gap-3 px-4 py-2 rounded-lg text-slate-400 hover:text-white hover:bg-slate-800 transition-colors"><i class="fas fa-file-alt w-5"></i><span>Plantillas de Tratamiento</span></a></li>
+                        <li><a href="/administracion" class="flex items-center gap-3 px-4 py-2 rounded-lg text-slate-400 hover:text-white hover:bg-slate-800 transition-colors"><i class="fas fa-chart-line w-5"></i><span>Dashboard Administrativo</span></a></li>
+                        <li><a href="/contabilidad/tarifas" class="flex items-center gap-3 px-4 py-2 rounded-lg text-slate-400 hover:text-white hover:bg-slate-800 transition-colors"><i class="fas fa-tags w-5"></i><span>Tarifas y Costos de Servicios</span></a></li>
+                        <li><a href="/presupuestos" class="flex items-center gap-3 px-4 py-2 rounded-lg text-slate-400 hover:text-white hover:bg-slate-800 transition-colors"><i class="fas fa-file-invoice w-5"></i><span>Emisión y Control de Presupuestos</span></a></li>
+                        <li><a href="/administracion/convenios" class="flex items-center gap-3 px-4 py-2 rounded-lg text-slate-400 hover:text-white hover:bg-slate-800 transition-colors"><i class="fas fa-file-signature w-5"></i><span>Convenios y Baremos de Seguros / Empresas</span></a></li>
+                        <li><a href="/convenios" class="flex items-center gap-3 px-4 py-2 rounded-lg text-slate-400 hover:text-white hover:bg-slate-800 transition-colors"><i class="fas fa-handshake w-5"></i><span>Convenios Empresariales</span></a></li>
+                        <li><a href="/administracion/entidades" class="flex items-center gap-3 px-4 py-2 rounded-lg text-slate-400 hover:text-white hover:bg-slate-800 transition-colors"><i class="fas fa-building w-5"></i><span>Gestión de Empresas, Seguros y Proveedores</span></a></li>
+                        <li><a href="/configuracion/tasas-cambio" class="flex items-center gap-3 px-4 py-2 rounded-lg text-slate-400 hover:text-white hover:bg-slate-800 transition-colors"><i class="fas fa-dollar-sign w-5"></i><span>Tasa de Cambio BCV</span></a></li>
+                        <li><a href="/configuracion/series" class="flex items-center gap-3 px-4 py-2 rounded-lg text-slate-400 hover:text-white hover:bg-slate-800 transition-colors"><i class="fas fa-barcode w-5"></i><span>Series de Facturación</span></a></li>
+                    </ul>
+                </li>
+
+                <!-- Contabilidad -->
+                <li>
+                    <a href="#" onclick="toggleSubmenu('contabilidad')" class="sidebar-link flex items-center justify-between px-4 py-3 rounded-lg text-slate-300 hover:text-white transition-colors">
+                        <div class="flex items-center gap-3">
+                            <i class="fas fa-calculator w-5"></i>
+                            <span>Contabilidad</span>
+                        </div>
+                        <i class="fas fa-chevron-down text-xs" id="contabilidad-icon"></i>
+                    </a>
+                    <ul id="contabilidad" class="submenu space-y-1">
+                        <li><a href="/bancos" class="flex items-center gap-3 px-4 py-2 rounded-lg text-slate-400 hover:text-white hover:bg-slate-800 transition-colors"><i class="fas fa-university w-5"></i><span>Bancos y Cuentas Bancarias</span></a></li>
+                        <li><a href="/contabilidad" class="flex items-center gap-3 px-4 py-2 rounded-lg text-slate-400 hover:text-white hover:bg-slate-800 transition-colors"><i class="fas fa-tachometer-alt w-5"></i><span>Dashboard Contable</span></a></li>
+                        <li><a href="/contabilidad/plan-cuentas" class="flex items-center gap-3 px-4 py-2 rounded-lg text-slate-400 hover:text-white hover:bg-slate-800 transition-colors"><i class="fas fa-sitemap w-5"></i><span>Plan de Cuentas</span></a></li>
+                        <li><a href="/contabilidad/asientos" class="flex items-center gap-3 px-4 py-2 rounded-lg text-slate-400 hover:text-white hover:bg-slate-800 transition-colors"><i class="fas fa-book w-5"></i><span>Asientos Contables</span></a></li>
+                        <li><a href="/contabilidad/libro-diario" class="flex items-center gap-3 px-4 py-2 rounded-lg text-slate-400 hover:text-white hover:bg-slate-800 transition-colors"><i class="fas fa-book-open w-5"></i><span>Libro Diario y Mayor</span></a></li>
+                        <li><a href="/contabilidad/balances" class="flex items-center gap-3 px-4 py-2 rounded-lg text-slate-400 hover:text-white hover:bg-slate-800 transition-colors"><i class="fas fa-file-invoice w-5"></i><span>Balances y Estados Financieros</span></a></li>
+                    </ul>
+                </li>
+
+                <!-- Nómina y Gestión de Personal -->
+                <li>
+                    <a href="#" onclick="toggleSubmenu('nomina')" class="sidebar-link flex items-center justify-between px-4 py-3 rounded-lg text-slate-300 hover:text-white transition-colors">
+                        <div class="flex items-center gap-3">
+                            <i class="fas fa-money-bill-wave w-5"></i>
+                            <span>Nómina y Gestión de Personal</span>
+                        </div>
+                        <i class="fas fa-chevron-down text-xs" id="nomina-icon"></i>
+                    </a>
+                    <ul id="nomina" class="submenu space-y-1">
+                        <li><a href="/personal" class="flex items-center gap-3 px-4 py-2 rounded-lg text-slate-400 hover:text-white hover:bg-slate-800 transition-colors"><i class="fas fa-users w-5"></i><span>Registro de Personal</span></a></li>
+                        <li><a href="/honorarios" class="flex items-center gap-3 px-4 py-2 rounded-lg text-slate-400 hover:text-white hover:bg-slate-800 transition-colors"><i class="fas fa-dollar-sign w-5"></i><span>Liquidación de Honorarios Médicos</span></a></li>
+                        <li><a href="/nomina/pagos_honorarios" class="flex items-center gap-3 px-4 py-2 rounded-lg text-slate-400 hover:text-white hover:bg-slate-800 transition-colors"><i class="fas fa-hand-holding-usd w-5"></i><span>Pagos de Honorarios e Historial</span></a></li>
+                        <li><a href="/nomina/rentabilidad_medicos" class="flex items-center gap-3 px-4 py-2 rounded-lg text-slate-400 hover:text-white hover:bg-slate-800 transition-colors"><i class="fas fa-chart-line w-5"></i><span>Rentabilidad por Médico</span></a></li>
+                        <li><a href="/nomina/enfermeria" class="flex items-center gap-3 px-4 py-2 rounded-lg text-slate-400 hover:text-white hover:bg-slate-800 transition-colors"><i class="fas fa-user-nurse w-5"></i><span>Nómina de Enfermería</span></a></li>
+                        <li><a href="/nomina/bioanalistas" class="flex items-center gap-3 px-4 py-2 rounded-lg text-slate-400 hover:text-white hover:bg-slate-800 transition-colors"><i class="fas fa-vial w-5"></i><span>Nómina de Bioanalistas</span></a></li>
+                        <li><a href="/nomina/radiologos" class="flex items-center gap-3 px-4 py-2 rounded-lg text-slate-400 hover:text-white hover:bg-slate-800 transition-colors"><i class="fas fa-x-ray w-5"></i><span>Nómina de Radiólogos</span></a></li>
+                        <li><a href="/nomina/personal-general" class="flex items-center gap-3 px-4 py-2 rounded-lg text-slate-400 hover:text-white hover:bg-slate-800 transition-colors"><i class="fas fa-id-badge w-5"></i><span>Nómina de Personal General</span></a></li>
+                    </ul>
+                </li>
+
+                <!-- Informes y Analítica -->
+                <li>
+                    <a href="#" onclick="toggleSubmenu('informes')" class="sidebar-link flex items-center justify-between px-4 py-3 rounded-lg text-slate-300 hover:text-white transition-colors">
+                        <div class="flex items-center gap-3">
+                            <i class="fas fa-chart-bar w-5"></i>
+                            <span>Informes y Analítica</span>
+                        </div>
+                        <i class="fas fa-chevron-down text-xs" id="informes-icon"></i>
+                    </a>
+                    <ul id="informes" class="submenu space-y-1">
+                        <li><a href="/historias/seleccionar" class="flex items-center gap-3 px-4 py-2 rounded-lg text-slate-400 hover:text-white hover:bg-slate-800 transition-colors"><i class="fas fa-file-medical w-5"></i><span>Historia Clínica Unificada</span></a></li>
+                        <li><a href="/historias/seleccionar" class="flex items-center gap-3 px-4 py-2 rounded-lg text-slate-400 hover:text-white hover:bg-slate-800 transition-colors"><i class="fas fa-stream w-5"></i><span>Línea de Tiempo del Paciente</span></a></li>
+                        <li><a href="/informes/epidemiologia" class="flex items-center gap-3 px-4 py-2 rounded-lg text-slate-400 hover:text-white hover:bg-slate-800 transition-colors"><i class="fas fa-chart-line w-5"></i><span>Epidemiología y Estadísticas</span></a></li>
+                        <li><a href="/informes/calidad" class="flex items-center gap-3 px-4 py-2 rounded-lg text-slate-400 hover:text-white hover:bg-slate-800 transition-colors"><i class="fas fa-star w-5"></i><span>Indicadores de Calidad Asistencial</span></a></li>
+                        <li><a href="/informes/bi" class="flex items-center gap-3 px-4 py-2 rounded-lg text-slate-400 hover:text-white hover:bg-slate-800 transition-colors"><i class="fas fa-chart-pie w-5"></i><span>Business Intelligence (BI)</span></a></li>
+                    </ul>
+                </li>
+
+                <!-- Comunicación y Portal -->
+                <li>
+                    <a href="#" onclick="toggleSubmenu('comunicacion')" class="sidebar-link flex items-center justify-between px-4 py-3 rounded-lg text-slate-300 hover:text-white transition-colors">
+                        <div class="flex items-center gap-3">
+                            <i class="fas fa-envelope w-5"></i>
+                            <span>Comunicación y Portal</span>
+                        </div>
+                        <i class="fas fa-chevron-down text-xs" id="comunicacion-icon"></i>
+                    </a>
+                    <ul id="comunicacion" class="submenu space-y-1">
+                        <li><a href="/comunicacion/mensajes" class="flex items-center gap-3 px-4 py-2 rounded-lg text-slate-400 hover:text-white hover:bg-slate-800 transition-colors"><i class="fas fa-comment w-5"></i><span>Mensajería Interna</span></a></li>
+                        <li><a href="/comunicacion/alertas" class="flex items-center gap-3 px-4 py-2 rounded-lg text-slate-400 hover:text-white hover:bg-slate-800 transition-colors"><i class="fas fa-exclamation-triangle w-5"></i><span>Centro de Alertas Clínicas</span></a></li>
+                        <li><a href="/comunicacion/comunicados" class="flex items-center gap-3 px-4 py-2 rounded-lg text-slate-400 hover:text-white hover:bg-slate-800 transition-colors"><i class="fas fa-bullhorn w-5"></i><span>Comunicados</span></a></li>
+                        <li><a href="/portal-paciente" class="flex items-center gap-3 px-4 py-2 rounded-lg text-slate-400 hover:text-white hover:bg-slate-800 transition-colors"><i class="fas fa-globe w-5"></i><span>Portal Web del Paciente</span></a></li>
+                    </ul>
+                </li>
+
+                <!-- Soporte y Sistema -->
+                <li>
+                    <a href="#" onclick="toggleSubmenu('soporte')" class="sidebar-link flex items-center justify-between px-4 py-3 rounded-lg text-slate-300 hover:text-white transition-colors">
+                        <div class="flex items-center gap-3">
+                            <i class="fas fa-cogs w-5"></i>
+                            <span>Soporte y Sistema</span>
+                        </div>
+                        <i class="fas fa-chevron-down text-xs" id="soporte-icon"></i>
+                    </a>
+                    <ul id="soporte" class="submenu space-y-1">
+                        <li><a href="/configuracion" class="flex items-center gap-3 px-4 py-2 rounded-lg text-slate-400 hover:text-white hover:bg-slate-800 transition-colors"><i class="fas fa-sliders-h w-5"></i><span>Configuración General del Sistema</span></a></li>
+                        <li><a href="/licencia" class="flex items-center gap-3 px-4 py-2 rounded-lg text-slate-400 hover:text-white hover:bg-slate-800 transition-colors"><i class="fas fa-certificate w-5"></i><span>Licencia del Sistema</span></a></li>
+                        
+                        <li><a href="/usuarios" class="flex items-center gap-3 px-4 py-2 rounded-lg text-slate-400 hover:text-white hover:bg-slate-800 transition-colors"><i class="fas fa-user-cog w-5"></i><span>Gestión de Usuarios y Roles</span></a></li>
+                        <li><a href="/permisos" class="flex items-center gap-3 px-4 py-2 rounded-lg text-slate-400 hover:text-white hover:bg-slate-800 transition-colors"><i class="fas fa-key w-5"></i><span>Matriz de Permisos</span></a></li>
+                        <li><a href="/auditoria" class="flex items-center gap-3 px-4 py-2 rounded-lg text-slate-400 hover:text-white hover:bg-slate-800 transition-colors"><i class="fas fa-clipboard-list w-5"></i><span>Auditoría y Logs de Movimientos</span></a></li>
+                        <li><a href="/accesos_directos" class="flex items-center gap-3 px-4 py-2 rounded-lg text-slate-400 hover:text-white hover:bg-slate-800 transition-colors"><i class="fas fa-star w-5"></i><span>Accesos Directos</span></a></li>
+                        
+                    </ul>
+                </li>
+
+                <!-- Accesos Directos -->
+                
+                    
+                    
+                
+
+                <!-- Usuario actual y cierre de sesión -->
+                
+                <li class="mt-2 pt-2 border-t border-slate-700">
+                    <div class="sidebar-link flex items-center justify-center gap-3 px-4 py-2 text-slate-400" title="soporte">
+                        <i class="fas fa-user w-5"></i>
+                        <span>soporte</span>
+                    </div>
+                    <a href="/logout" class="sidebar-link flex items-center justify-center gap-3 px-4 py-2 rounded-lg text-slate-300 hover:text-white transition-colors" title="Cerrar Sesión">
+                        <i class="fas fa-sign-out-alt w-5"></i>
+                        <span>Cerrar Sesión</span>
+                    </a>
+                </li>
+                
+            </ul>
+        </nav>
+    </aside>
+
+    <!-- Fondo oscuro del drawer móvil -->
+    <div id="sidebarBackdrop"></div>
+
+    <!-- Main Content -->
+    <main class="flex-1 overflow-y-auto bg-gray-100">
+        <!-- Botón menú (solo móvil) -->
+        <button id="menuToggle" type="button" class="fixed top-3 left-3 z-[70] items-center justify-center w-10 h-10 rounded-lg bg-white shadow text-slate-700 hover:bg-gray-100 transition-colors" aria-label="Abrir menú">
+            <i class="fas fa-bars"></i>
+        </button>
+
+        <!-- Flash Messages -->
+        
+            
+        
+
+        <!-- Page Content -->
+        <div class="px-6 py-4">
+            
+<div class="container-fluid">
+    <div class="row">
+        <div class="col-12">
+            <div class="d-flex justify-content-between align-items-center mb-4">
+                <h1 class="h3 mb-0 text-gray-800">
+                    <i class="fas fa-edit text-primary me-2"></i>
+                    Editar Emergencia #28
+                </h1>
+                <a href="/emergencias/28" class="btn btn-secondary">
+                    <i class="fas fa-arrow-left me-1"></i> Volver
+                </a>
+            </div>
+
+            <div class="card shadow">
+                <div class="card-header py-3 bg-primary text-white">
+                    <h6 class="m-0 font-weight-bold">
+                        <i class="fas fa-exclamation-triangle me-2"></i>
+                        Información de la Emergencia
+                    </h6>
+                </div>
+                <div class="card-body">
+                    <form method="POST" id="emergenciaForm">
+                        <div class="row">
+                            <div class="col-md-6">
+                                <div class="mb-3">
+                                    <label for="paciente_id" class="form-label fw-bold">
+                                        <i class="fas fa-user me-1"></i> Paciente <span class="text-danger">*</span>
+                                    </label>
+                                    <select class="form-select" id="paciente_id" name="paciente_id" required>
+                                        <option value="">Seleccione un paciente</option>
+                                        
+                                            <option value="1" 
+                                                >
+                                                36886553 - Zairene Abigail Parra Castro
+                                            </option>
+                                        
+                                            <option value="2" 
+                                                >
+                                                20396747 - javier mora
+                                            </option>
+                                        
+                                            <option value="3" 
+                                                >
+                                                v20396747 - javier mora
+                                            </option>
+                                        
+                                            <option value="4" 
+                                                >
+                                                99887766 - Prueba EndToEnd
+                                            </option>
+                                        
+                                            <option value="5" 
+                                                >
+                                                V-11223344 - Maria TestFE
+                                            </option>
+                                        
+                                            <option value="6" 
+                                                >
+                                                V20396747 - JAVIER ARMANDO MORA MORENO
+                                            </option>
+                                        
+                                            <option value="7" 
+                                                >
+                                                V19214562 - MARIA GRACIELA BRACHO
+                                            </option>
+                                        
+                                            <option value="8" 
+                                                >
+                                                V4660709 - MARIA DEL CARMNE MORENO DE MORA
+                                            </option>
+                                        
+                                            <option value="9" 
+                                                >
+                                                18617132 - JOSE DAVID MORA MORENO
+                                            </option>
+                                        
+                                            <option value="10" 
+                                                >
+                                                V-99887766 - PEDRO PRUEBA
+                                            </option>
+                                        
+                                            <option value="11" 
+                                                >
+                                                J-99999999-9 - TEST EMPRESA
+                                            </option>
+                                        
+                                            <option value="12" 
+                                                selected>
+                                                V-E2E00001 - PRUEBA FLUJO TOTAL
+                                            </option>
+                                        
+                                    </select>
+                                </div>
+
+                                <div class="mb-3">
+                                    <label for="medico_id" class="form-label fw-bold">
+                                        <i class="fas fa-user-md me-1"></i> Médico Atendiente <span class="text-danger">*</span>
+                                    </label>
+                                    <select class="form-select" id="medico_id" name="medico_id" required>
+                                        <option value="">Seleccione un médico</option>
+                                        
+                                            <option value="2" 
+                                                >
+                                                Psiquiatría - MARIA GRACIELA BRACHO BRACHO
+                                            </option>
+                                        
+                                            <option value="1" 
+                                                selected>
+                                                Medicina General - javier mora
+                                            </option>
+                                        
+                                    </select>
+                                </div>
+
+                                <div class="mb-3">
+                                    <label for="tiempo_observacion" class="form-label fw-bold">
+                                        <i class="fas fa-clock me-1"></i> Tiempo de Observación
+                                    </label>
+                                    <input type="text" class="form-control" id="tiempo_observacion" 
+                                           name="tiempo_observacion" 
+                                           value=""
+                                           placeholder="Ej: 2 horas, 30 minutos">
+                                </div>
+                            </div>
+
+                            <div class="col-md-6">
+                                <div class="mb-3">
+                                    <label for="fecha_emergencia" class="form-label fw-bold">
+                                        <i class="fas fa-calendar me-1"></i> Fecha y Hora de Emergencia
+                                    </label>
+                                    <input type="datetime-local" class="form-control" id="fecha_emergencia" 
+                                           name="fecha_emergencia" 
+                                           value="2026-12-28T06:11"
+                                           required>
+                                </div>
+
+                                <div class="mb-3">
+                                    <label class="form-label fw-bold">
+                                        <i class="fas fa-check-circle me-1"></i> Tratamiento Aplicado
+                                    </label>
+                                    <div class="form-check">
+                                        <input class="form-check-input" type="checkbox" id="tratamiento_aplicado" 
+                                               name="tratamiento_aplicado" 
+                                               >
+                                        <label class="form-check-label" for="tratamiento_aplicado">
+                                            Se aplicó tratamiento médico
+                                        </label>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+
+                        <div class="mb-3">
+                            <label for="motivo" class="form-label fw-bold">
+                                <i class="fas fa-exclamation-triangle me-1"></i> Motivo de la Emergencia <span class="text-danger">*</span>
+                            </label>
+                            <textarea class="form-control" id="motivo" name="motivo" rows="3" 
+                                      placeholder="Describa el motivo de la emergencia" required>Dolor toracico</textarea>
+                        </div>
+
+                        <div class="row">
+                            <div class="col-md-6">
+                                <div class="mb-3">
+                                    <label for="medicamentos_aplicados" class="form-label fw-bold">
+                                        <i class="fas fa-pills me-1"></i> Medicamentos Aplicados
+                                    </label>
+                                    <textarea class="form-control" id="medicamentos_aplicados" 
+                                              name="medicamentos_aplicados" rows="4"
+                                              placeholder="Liste los medicamentos aplicados (dosis, vía, horario)"></textarea>
+                                </div>
+                            </div>
+                            <div class="col-md-6">
+                                <div class="mb-3">
+                                    <label for="instrumentos_aplicados" class="form-label fw-bold">
+                                        <i class="fas fa-tools me-1"></i> Instrumentos Utilizados
+                                    </label>
+                                    <textarea class="form-control" id="instrumentos_aplicados" 
+                                              name="instrumentos_aplicados" rows="4"
+                                              placeholder="Liste los instrumentos o equipos utilizados"></textarea>
+                                </div>
+                            </div>
+                        </div>
+
+                        <div class="mb-4">
+                            <label for="observaciones" class="form-label fw-bold">
+                                <i class="fas fa-notes-medical me-1"></i> Observaciones Adicionales
+                            </label>
+                            <textarea class="form-control" id="observaciones" name="observaciones" rows="4"
+                                      placeholder="Observaciones adicionales sobre la emergencia y su manejo"></textarea>
+                        </div>
+
+                        <div class="d-flex justify-content-between">
+                            <a href="/emergencias/28" class="btn btn-secondary">
+                                <i class="fas fa-times me-1"></i> Cancelar
+                            </a>
+                            <button type="submit" class="btn btn-primary">
+                                <i class="fas fa-save me-1"></i> Guardar Cambios
+                            </button>
+                        </div>
+                    </form>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script>
+document.addEventListener('DOMContentLoaded', function() {
+    // Auto-resize textareas
+    const textareas = document.querySelectorAll('textarea');
+    textareas.forEach(textarea => {
+        textarea.addEventListener('input', function() {
+            this.style.height = 'auto';
+            this.style.height = this.scrollHeight + 'px';
+        });
+        
+        // Trigger initial resize
+        textarea.dispatchEvent(new Event('input'));
+    });
+
+    // Form validation
+    const form = document.getElementById('emergenciaForm');
+    form.addEventListener('submit', function(e) {
+        const requiredFields = form.querySelectorAll('[required]');
+        let isValid = true;
+
+        requiredFields.forEach(field => {
+            if (!field.value.trim()) {
+                field.classList.add('is-invalid');
+                isValid = false;
+            } else {
+                field.classList.remove('is-invalid');
+            }
+        });
+
+        if (!isValid) {
+            e.preventDefault();
+            alert('Por favor, complete todos los campos obligatorios.');
+        }
+    });
+
+    // Remove validation styling on input
+    const inputs = form.querySelectorAll('input, select, textarea');
+    inputs.forEach(input => {
+        input.addEventListener('input', function() {
+            this.classList.remove('is-invalid');
+        });
+    });
+});
+</script>
+
+        </div>
+
+        <!-- Chat Floating Button -->
+        <button id="chatFloatingBtn" class="fixed bottom-8 right-8 w-14 h-14 bg-blue-600 text-white rounded-full shadow-lg flex items-center justify-center hover:bg-blue-700 transition-colors z-50">
+            <i class="fas fa-comments text-xl"></i>
+        </button>
+
+        <!-- Chat Modal -->
+        <div id="chatModal" class="hidden fixed bottom-24 right-8 w-96 bg-white rounded-lg shadow-xl border border-gray-200 z-50">
+            <div class="bg-blue-600 text-white px-4 py-3 rounded-t-lg flex items-center justify-between">
+                <h5 class="font-semibold"><i class="fas fa-comments mr-2"></i>Chat General</h5>
+                <button onclick="closeChat()" class="text-white hover:text-gray-200">
+                    <i class="fas fa-times"></i>
+                </button>
+            </div>
+            <div id="chatBox" class="h-64 overflow-y-auto p-4 bg-gray-50">
+                
+            </div>
+            <div class="p-4 border-t">
+                <form id="chatForm" class="flex gap-2">
+                    <input type="text" id="chatMessage" class="flex-1 px-3 py-2 border rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500" placeholder="Escribe tu mensaje..." autocomplete="off" required>
+                    <button type="submit" class="px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700">Enviar</button>
+                </form>
+            </div>
+        </div>
+    </main>
+</div>
+
+<script>
+// Drawer del menú lateral (móvil)
+(function() {
+    var toggle = document.getElementById('menuToggle');
+    var backdrop = document.getElementById('sidebarBackdrop');
+    function cerrar() { document.body.classList.remove('sidebar-open'); }
+    if (toggle) toggle.addEventListener('click', function() {
+        document.body.classList.toggle('sidebar-open');
+    });
+    if (backdrop) backdrop.addEventListener('click', cerrar);
+    document.addEventListener('keydown', function(e) {
+        if (e.key === 'Escape') cerrar();
+    });
+    // Al elegir una opción real del menú, cerrar el drawer
+    document.querySelectorAll('#appSidebar a[href]:not([href="#"])').forEach(function(a) {
+        a.addEventListener('click', cerrar);
+    });
+})();
+
+// Registro del Service Worker (PWA)
+if ('serviceWorker' in navigator) {
+    window.addEventListener('load', function() {
+        navigator.serviceWorker.register("/static/sw.js")
+            .catch(function() { /* PWA no disponible */ });
+    });
+}
+
+let submenuAbierto = null;
+
+function cerrarSubmenu() {
+    if (submenuAbierto) {
+        submenuAbierto.classList.remove('open');
+        submenuAbierto.style.top = '';
+        submenuAbierto = null;
+    }
+}
+
+function toggleSubmenu(id) {
+    const submenu = document.getElementById(id);
+    const icon = document.getElementById(id + '-icon');
+    if (!submenu) return;
+    if (submenu === submenuAbierto) {
+        cerrarSubmenu();
+        return;
+    }
+    cerrarSubmenu();
+    const link = icon ? icon.closest('a') : submenu.previousElementSibling;
+    const rect = (link || submenu).getBoundingClientRect();
+    // Abrir visible para medir la altura real del menú
+    submenu.style.top = Math.max(8, rect.top) + 'px';
+    submenu.classList.add('open');
+    // Si el menú es más alto que el espacio disponible hacia abajo,
+    // subirlo para que quepa completo dentro del viewport
+    const alto = submenu.offsetHeight;
+    const maxTop = window.innerHeight - alto - 8;
+    let top = parseFloat(submenu.style.top) || rect.top;
+    if (top > maxTop) top = Math.max(8, maxTop);
+    submenu.style.top = top + 'px';
+    submenuAbierto = submenu;
+}
+
+document.addEventListener('click', function(e) {
+    if (!submenuAbierto) return;
+    if (submenuAbierto.contains(e.target)) return;
+    const padre = e.target.closest('a[onclick*="toggleSubmenu"]');
+    if (padre) return;
+    cerrarSubmenu();
+});
+
+document.addEventListener('keydown', function(e) {
+    if (e.key === 'Escape') cerrarSubmenu();
+});
+
+// Tooltips: muestra el nombre de la sección al pasar el mouse sobre el icono
+document.querySelectorAll('.sidebar-link').forEach(function(link) {
+    const texto = link.querySelector('span');
+    if (texto && texto.textContent.trim()) {
+        link.title = texto.textContent.trim();
+    }
+});
+
+var _userDropdown = document.getElementById('userDropdown');
+if (_userDropdown) _userDropdown.addEventListener('click', function() {
+    document.getElementById('userMenu').classList.toggle('hidden');
+});
+
+document.getElementById('chatFloatingBtn').addEventListener('click', function() {
+    document.getElementById('chatModal').classList.toggle('hidden');
+});
+
+function closeChat() {
+    document.getElementById('chatModal').classList.add('hidden');
+}
+
+// Envuelve automáticamente toda tabla sin contenedor responsive para que
+// tenga scroll horizontal en pantallas pequeñas.
+document.querySelectorAll('table').forEach(function(table) {
+    if (table.closest('.table-responsive') || table.closest('.tabla-scroll')) return;
+    if (table.closest('#chatModal')) return;
+    var wrap = document.createElement('div');
+    wrap.className = 'table-responsive';
+    table.parentNode.insertBefore(wrap, table);
+    wrap.appendChild(table);
+});
+
+document.getElementById('chatForm').addEventListener('submit', function(e) {
+    e.preventDefault();
+    const message = document.getElementById('chatMessage').value;
+    if (message) {
+        fetch('/chat', {
+            method: 'POST',
+            headers: {'Content-Type': 'application/json'},
+            body: JSON.stringify({mensaje: message})
+        }).then(() => {
+            document.getElementById('chatMessage').value = '';
+            location.reload();
+        });
+    }
+});
+</script>
+
+<script src="/static/vendor/bootstrap/bootstrap.bundle.min.js"></script>
+<script src="/static/js/paciente_select.js"></script>
+
+</body>
+</html>

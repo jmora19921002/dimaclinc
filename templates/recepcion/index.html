@@ -32,34 +32,6 @@
             </div>
         </div>
 
-        <!-- KPI Cards -->
-        <div class="grid grid--4" style="margin-bottom: 2rem;">
-            <div class="kpi-card" style="--kpi-color: var(--color-amber); --kpi-tint: var(--color-amber-soft);">
-                <div class="kpi-card__icon"><i class="fas fa-hourglass-half"></i></div>
-                <div class="kpi-card__value">{{ cola|length }}</div>
-                <div class="kpi-card__label">En Espera</div>
-                <div class="kpi-card__trend"><span>Cola de recepción</span></div>
-            </div>
-            <div class="kpi-card" style="--kpi-color: var(--color-blue); --kpi-tint: var(--color-blue-soft);">
-                <div class="kpi-card__icon"><i class="fas fa-share"></i></div>
-                <div class="kpi-card__value">{{ por_destino.values()|map('length')|sum }}</div>
-                <div class="kpi-card__label">Derivados Pendientes</div>
-                <div class="kpi-card__trend"><span>En sus áreas</span></div>
-            </div>
-            <div class="kpi-card" style="--kpi-color: var(--color-green); --kpi-tint: var(--color-green-soft);">
-                <div class="kpi-card__icon"><i class="fas fa-check-circle"></i></div>
-                <div class="kpi-card__value">{{ atendidos_hoy }}</div>
-                <div class="kpi-card__label">Atendidos Hoy</div>
-                <div class="kpi-card__trend kpi-card__trend--up"><i class="fas fa-arrow-up"></i><span>Hoy</span></div>
-            </div>
-            <div class="kpi-card" style="--kpi-color: var(--color-teal); --kpi-tint: var(--color-teal-soft);">
-                <div class="kpi-card__icon"><i class="fas fa-bed"></i></div>
-                <div class="kpi-card__value">{{ camas_ocupadas }}/{{ camas|length }}</div>
-                <div class="kpi-card__label">Camas Ocupadas</div>
-                <div class="kpi-card__trend"><span>Hospitalización</span></div>
-            </div>
-        </div>
-
         <!-- Tabs por área -->
         <div class="card">
             <div class="card__head">
@@ -92,7 +64,7 @@
                     <div style="max-height: 600px; overflow-y: auto;">
                         {% for r in cola %}
                         <div class="patient-card recep-card" style="margin:0; border-bottom:1px solid var(--color-gray-200); border-radius:0; padding:1.5rem;"
-                             data-search="{{ (r.paciente.nombre ~ ' ' ~ r.paciente.apellido ~ ' ' ~ (r.motivo or '') ~ ' ' ~ (r.medico_asignado.nombre ~ ' ' ~ r.medico_asignado.apellido if r.medico_asignado else '') ~ ' ' ~ r.prioridad)|lower }}">
+                             data-search="{{ (r.paciente.nombre ~ ' ' ~ r.paciente.apellido ~ ' ' ~ (r.paciente.dni or '') ~ ' ' ~ (r.paciente.telefono or '') ~ ' ' ~ (r.motivo or '') ~ ' ' ~ (r.medico_asignado.nombre ~ ' ' ~ r.medico_asignado.apellido if r.medico_asignado else '') ~ ' ' ~ r.prioridad)|lower }}">
                             <div class="patient-card__avatar">{{ r.paciente.nombre[0] }}{{ r.paciente.apellido[0] }}</div>
                             <div class="patient-card__info" style="flex:1;">
                                 <div class="flex justify-between items-center">
@@ -147,7 +119,7 @@
                     <div style="max-height: 600px; overflow-y: auto;">
                         {% for r in por_destino[key] %}
                         <div class="patient-card recep-card" style="margin:0; border-bottom:1px solid var(--color-gray-200); border-radius:0; padding:1.5rem;"
-                             data-search="{{ (r.paciente.nombre ~ ' ' ~ r.paciente.apellido ~ ' ' ~ (r.motivo or '') ~ ' ' ~ (r.medico_asignado.nombre ~ ' ' ~ r.medico_asignado.apellido if r.medico_asignado else ''))|lower }}">
+                             data-search="{{ (r.paciente.nombre ~ ' ' ~ r.paciente.apellido ~ ' ' ~ (r.paciente.dni or '') ~ ' ' ~ (r.paciente.telefono or '') ~ ' ' ~ (r.motivo or '') ~ ' ' ~ r.medico ~ ' ' ~ (r.extra or '') ~ ' ' ~ r.ref)|lower }}">
                             <div class="patient-card__avatar">{{ r.paciente.nombre[0] }}{{ r.paciente.apellido[0] }}</div>
                             <div class="patient-card__info" style="flex:1;">
                                 <div class="flex justify-between items-center">
@@ -156,21 +128,21 @@
                                         <span class="badge badge--{{ info.color }} ms-2">{{ info.label }}</span>
                                         <span class="text-muted" style="margin-left:1rem;">{{ r.paciente.dni }}</span>
                                     </div>
+                                    <span class="badge badge--warning">{{ r.ref }}</span>
                                 </div>
                                 <div class="flex justify-between items-center" style="margin-top:.5rem;">
                                     <div>
                                         <span class="text-muted" style="margin-right:1rem;">
-                                            <i class="fas fa-share"></i> Derivado {{ r.fecha_atencion.strftime('%d/%m %H:%M') if r.fecha_atencion }}
+                                            <i class="fas fa-clock"></i> {{ r.fecha.strftime('%d/%m/%Y %H:%M') if r.fecha }}
                                         </span>
                                         <span class="text-muted">
-                                            <i class="fas fa-user-md"></i> {{ r.medico_asignado.nombre ~ ' ' ~ r.medico_asignado.apellido if r.medico_asignado else '—' }}
+                                            <i class="fas fa-user-md"></i> {{ r.medico }}
                                         </span>
+                                        {% if r.extra %}<span class="text-muted ms-2"><i class="fas fa-info-circle"></i> {{ r.extra }}</span>{% endif %}
                                     </div>
-                                    <form method="POST" action="{{ url_for('completar_recepcion', id=r.id) }}" class="d-inline">
-                                        <button class="button button--ghost button--sm" title="Marcar como atendido">
-                                            <i class="fas fa-check"></i> Atendido
-                                        </button>
-                                    </form>
+                                    <a href="{{ r.url }}" class="button button--ghost button--sm" title="Abrir en {{ info.label }}">
+                                        <i class="fas fa-external-link-alt"></i> Abrir
+                                    </a>
                                 </div>
                                 <div style="margin-top:.75rem; padding:.75rem; background:var(--color-gray-100); border-radius:var(--radius-lg);">
                                     <small class="text-muted"><strong>Motivo:</strong> {{ r.motivo or '—' }}</small>
@@ -363,15 +335,25 @@ tabBtns.forEach(function(btn){
   });
 });
 
-// Búsqueda en tiempo real (filtra dentro del panel activo)
-document.getElementById('searchInput').addEventListener('keyup', function(){
-  var term = this.value.toLowerCase();
-  var panel = document.querySelector('.tab-panel:not([style*="display: none"])') ||
-              document.querySelector('.tab-panel');
-  panel.querySelectorAll('.recep-card').forEach(function(card){
-    var hay = card.dataset.search || card.textContent.toLowerCase();
-    card.style.display = hay.includes(term) ? 'flex' : 'none';
+// Búsqueda global: filtra en TODOS los paneles y salta al área donde aparece
+document.getElementById('searchInput').addEventListener('input', function(){
+  var term = this.value.trim().toLowerCase();
+  var firstWithResults = null;
+  tabPanels.forEach(function(panel){
+    var visibles = 0;
+    panel.querySelectorAll('.recep-card').forEach(function(card){
+      var hay = card.dataset.search || card.textContent.toLowerCase();
+      var show = !term || hay.includes(term);
+      card.style.display = show ? 'flex' : 'none';
+      if (show) visibles++;
+    });
+    if (term && visibles > 0 && !firstWithResults) firstWithResults = panel.id;
   });
+  // Si hay resultados en otro panel, activar esa pestaña
+  if (term && firstWithResults) {
+    var targetBtn = document.querySelector('.tab-btn[data-tab="' + firstWithResults.replace('panel-','') + '"]');
+    if (targetBtn) targetBtn.click();
+  }
 });
 
 var recepcionActual = null;

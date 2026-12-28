@@ -498,19 +498,54 @@ function mostrarDetallesConsulta(consulta) {
             </div>
         </div>
     `;
-    
+
+    // Evaluación médica (JSON guardado desde el formulario)
+    if (consulta.evaluacion_medica) {
+        try {
+            const evalItems = JSON.parse(consulta.evaluacion_medica);
+            const etiquetas = { normal: 'Normal', anormal: 'Anormal', pendiente: 'Pendiente', no_aplica: 'No aplica' };
+            const badgeClass = { normal: 'success', anormal: 'danger', pendiente: 'warning', no_aplica: 'secondary' };
+            let evalHtml = `<div class="row"><div class="col-12">
+                <div class="card border-warning mb-3">
+                    <div class="card-header bg-warning text-dark">
+                        <h6 class="mb-0"><i class="fas fa-clipboard-check me-2"></i>Evaluación Médica</h6>
+                    </div>
+                    <div class="card-body">`;
+            for (const [key, item] of Object.entries(evalItems)) {
+                const label = key.replace(/_/g, ' ').replace(/\b\w/g, c => c.toUpperCase());
+                evalHtml += `<div class="mb-2 pb-2 border-bottom">
+                    <strong>${label}:</strong>
+                    ${item.estado ? `<span class="badge bg-${badgeClass[item.estado] || 'secondary'}">${etiquetas[item.estado] || item.estado}</span>` : ''}
+                    ${item.respuesta ? `<div class="mt-1">${item.respuesta}</div>` : ''}
+                </div>`;
+            }
+            evalHtml += `</div></div></div></div>`;
+            contenido += evalHtml;
+        } catch (e) { /* JSON inválido, ignorar */ }
+    }
+
     modalBody.innerHTML = contenido;
 }
 
 function editarConsulta(id) {
     // Redirigir a la página de edición
-    window.location.href = `/consultas/editar/${id}`;
+    window.location.href = `/consultas/${id}/editar`;
 }
 
 function eliminarConsulta(id) {
-    if (confirm('¿Estás seguro de que quieres eliminar esta consulta?')) {
-        // Aquí implementarías la lógica para eliminar la consulta
-        alert('Funcionalidad de eliminación en desarrollo');
+    if (confirm('¿Estás seguro de que quieres eliminar esta consulta? Esta acción no se puede deshacer.')) {
+        fetch(`/consultas/${id}/eliminar`, { method: 'POST' })
+            .then(response => {
+                if (response.redirected) {
+                    window.location.href = response.url;
+                } else {
+                    window.location.reload();
+                }
+            })
+            .catch(error => {
+                console.error('Error:', error);
+                alert('Error al eliminar la consulta');
+            });
     }
 }
 

@@ -11,87 +11,76 @@
         </a>
     </div>
 
-    <div class="row mb-3">
-        <div class="col-md-4">
-            <input type="text" id="buscarPrescripcion" class="form-control" placeholder="Buscar por paciente o diagnóstico...">
+    {% if hospitalizados %}
+    <div class="card shadow-sm mb-4">
+        <div class="card-header d-flex justify-content-between align-items-center">
+            <h5 class="mb-0"><i class="fas fa-procedures me-2 text-danger"></i>Pacientes Hospitalizados</h5>
+            <span class="badge bg-danger">{{ hospitalizados|length }} activos</span>
         </div>
-    </div>
-
-    <div class="card shadow-sm">
-        <div class="card-header"><h5 class="mb-0"><i class="fas fa-list me-2"></i>Lista de Prescripciones</h5></div>
         <div class="card-body">
-            {% if prescripciones %}
-            <div class="table-responsive">
-                <table class="table table-hover" id="tablaPrescripciones">
-                    <thead>
-                        <tr>
-                            <th>Fecha</th>
-                            <th>Paciente</th>
-                            <th>Médico</th>
-                            <th>Diagnóstico</th>
-                            <th>Medicamentos</th>
-                            <th>Vigencia</th>
-                            <th>Estado</th>
-                        </tr>
-                    </thead>
-                    <tbody>
-                        {% for p in prescripciones %}
-                        {% set meds = p.medicamentos_json|from_json if p.medicamentos_json else [] %}
-                        <tr>
-                            <td>{{ p.fecha.strftime('%d/%m/%Y') }}</td>
-                            <td>{{ p.paciente.nombre }} {{ p.paciente.apellido }}</td>
-                            <td>{{ p.medico.nombre }} {{ p.medico.apellido }}</td>
-                            <td>{{ p.diagnostico or '-' }}</td>
-                            <td>
-                                {% if meds %}
-                                    {% for m in meds[:3] %}
-                                        <span class="badge bg-info">{{ m.nombre }}</span>
-                                    {% endfor %}
-                                    {% if meds|length > 3 %}
-                                        <span class="badge bg-secondary">+{{ meds|length - 3 }} más</span>
+            <div class="row g-3">
+                {% for h in hospitalizados %}
+                {% set ini = ((h.paciente.nombre or '')[:1] ~ (h.paciente.apellido or '')[:1])|upper %}
+                <div class="col-md-6 col-xl-4">
+                    <div class="border rounded-3 p-3 h-100 d-flex flex-column" style="background:#f8fafc;">
+                        <div class="d-flex align-items-center gap-3 mb-2">
+                            <div class="rounded-circle d-flex align-items-center justify-content-center text-white fw-bold"
+                                 style="width:46px;height:46px;background:linear-gradient(135deg,#dc2626,#b91c1c);font-size:.9rem;">
+                                {{ ini or '?' }}
+                            </div>
+                            <div class="flex-grow-1">
+                                <div class="fw-semibold">{{ h.paciente.nombre }} {{ h.paciente.apellido }}</div>
+                                <small class="text-muted">{{ h.paciente.dni }}</small>
+                            </div>
+                            {% if h.cama %}
+                            <span class="badge bg-primary"><i class="fas fa-bed me-1"></i>{{ h.cama.numero }}</span>
+                            {% endif %}
+                        </div>
+                        <div class="small text-muted mb-2">
+                            <i class="fas fa-user-md me-1"></i>{{ h.medico.nombre }} {{ h.medico.apellido }}<br>
+                            <i class="fas fa-calendar-day me-1"></i>{{ h.dias_hospitalizado }} día(s) hospitalizado(s)
+                            {% if h.sintomas_ingreso %}<br><i class="fas fa-notes-medical me-1"></i>{{ h.sintomas_ingreso[:80] }}{% if h.sintomas_ingreso|length > 80 %}...{% endif %}{% endif %}
+                        </div>
+                        {% set ti = trat_info.get(h.paciente_id) %}
+                        {% set prescs = presc_detalle.get(h.paciente_id, []) %}
+                        <div class="small mb-2 d-flex flex-wrap gap-1">
+                            {% if ti and ti.activos %}
+                                <span class="badge bg-success-subtle text-success" title="Plan de enfermería en hospitalización"><i class="fas fa-syringe me-1"></i>Tratamiento: {{ ti.dosis }} dosis{% if ti.ultima %} · {{ ti.ultima }}{% endif %}</span>
+                            {% else %}
+                                <span class="badge bg-secondary-subtle text-secondary" title="Sin plan de tratamiento de enfermería"><i class="fas fa-clock me-1"></i>Sin tratamiento activo</span>
+                            {% endif %}
+                        </div>
+                        {% if prescs %}
+                        <div class="mb-2">
+                            <div class="text-muted" style="font-size:.72rem;text-transform:uppercase;letter-spacing:.04em;">Prescripciones</div>
+                            {% for p in prescs[:4] %}
+                            {% set meds = p.medicamentos_json|from_json if p.medicamentos_json else [] %}
+                            <div class="d-flex align-items-center gap-2 py-1 border-bottom">
+                                <div class="flex-grow-1" style="min-width:0;">
+                                    <span class="fw-semibold" style="font-size:.8rem;">#{{ p.id }} · {{ p.fecha.strftime('%d/%m/%Y') if p.fecha else '' }}</span>
+                                    {% if meds %}
+                                        <span class="text-muted" style="font-size:.75rem;">— {{ meds|length }} med(s): {% for m in meds[:2] %}{{ m.nombre }}{% if not loop.last %}, {% endif %}{% endfor %}{% if meds|length > 2 %} +{{ meds|length - 2 }}{% endif %}</span>
                                     {% endif %}
-                                {% else %}
-                                    -
-                                {% endif %}
-                            </td>
-                            <td>{{ p.vigencia_dias }} días</td>
-                            <td>
-                                {% set vence = p.fecha + timedelta(days=p.vigencia_dias) %}
-                                {% if vence >= now() %}
-                                    <span class="badge bg-success">Vigente</span>
-                                {% else %}
-                                    <span class="badge bg-danger">Vencida</span>
-                                {% endif %}
-                            </td>
-                        </tr>
-                        {% endfor %}
-                    </tbody>
-                </table>
+                                    {% if p.diagnostico %}<div class="text-muted text-truncate" style="font-size:.72rem;" title="{{ p.diagnostico }}">{{ p.diagnostico[:60] }}{% if p.diagnostico|length > 60 %}...{% endif %}</div>{% endif %}
+                                </div>
+                                <a href="{{ url_for('ver_prescripcion', id=p.id) }}" class="btn btn-sm btn-outline-primary py-0 px-1" title="Ver detalle"><i class="fas fa-eye"></i></a>
+                                <a href="{{ url_for('editar_prescripcion', id=p.id) }}" class="btn btn-sm btn-outline-warning py-0 px-1" title="Editar"><i class="fas fa-edit"></i></a>
+                            </div>
+                            {% endfor %}
+                            {% if prescs|length > 4 %}
+                            <div class="text-muted" style="font-size:.75rem;">+{{ prescs|length - 4 }} prescripción(es) más</div>
+                            {% endif %}
+                        </div>
+                        {% endif %}
+                        <a href="{{ url_for('nueva_prescripcion', paciente_id=h.paciente_id) }}" class="btn btn-sm btn-danger mt-auto align-self-start">
+                            <i class="fas fa-prescription me-1"></i>Agregar Prescripción
+                        </a>
+                    </div>
+                </div>
+                {% endfor %}
             </div>
-            {% else %}
-            <div class="alert alert-info mb-0">
-                <i class="fas fa-info-circle"></i> No hay prescripciones registradas. 
-                <a href="{{ url_for('nueva_prescripcion') }}">Crear la primera</a>
-            </div>
-            {% endif %}
         </div>
     </div>
+    {% endif %}
 </div>
-{% endblock %}
-
-{% block scripts %}
-<script>
-document.addEventListener('DOMContentLoaded', function() {
-    const busca = document.getElementById('buscarPrescripcion');
-    const filas = document.querySelectorAll('#tablaPrescripciones tbody tr');
-    if (busca) {
-        busca.addEventListener('input', function() {
-            const texto = this.value.toLowerCase();
-            filas.forEach(function(fila) {
-                fila.style.display = fila.textContent.toLowerCase().indexOf(texto) !== -1 ? '' : 'none';
-            });
-        });
-    }
-});
-</script>
 {% endblock %}

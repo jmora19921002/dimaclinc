@@ -30,7 +30,7 @@
 <div class="bg-white rounded-xl border border-slate-200 p-4 mb-6">
     <p class="text-xs text-slate-500 uppercase tracking-wide">Saldo actual</p>
     <p class="text-3xl font-bold {{ 'text-emerald-700' if cuenta.saldo_actual >= 0 else 'text-red-600' }} mt-1">
-        {{ '{:,.2f}'.format(cuenta.saldo_actual or 0) }} {{ cuenta.moneda if es_caja else 'Bs' }}
+        {{ '{:,.2f}'.format(cuenta.saldo_actual or 0) }} {{ cuenta.moneda or 'Bs' }}
     </p>
 </div>
 
@@ -55,7 +55,7 @@
                 <td class="px-4 py-3 text-sm text-slate-600">{{ m.referencia or '—' }}</td>
                 <td class="px-4 py-3 text-sm text-slate-700">{{ m.concepto or '—' }}</td>
                 <td class="px-4 py-3 text-sm text-right font-bold {{ 'text-emerald-600' if m.tipo == 'Ingreso' else 'text-red-600' }}">
-                    {{ '+' if m.tipo == 'Ingreso' else '-' }}{{ '{:,.2f}'.format(m.monto) }}
+                    {{ '+' if m.tipo == 'Ingreso' else '-' }}{{ '{:,.2f}'.format(m.monto) }} <small class="text-slate-400">{{ m.moneda or cuenta.moneda or 'Bs' }}</small>
                 </td>
             </tr>
             {% endfor %}

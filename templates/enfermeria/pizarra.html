@@ -9,7 +9,7 @@
     <div class="topbar">
         <div class="topbar__search">
             <i class="fas fa-search"></i>
-            <input type="text" placeholder="Buscar paciente...">
+            <input type="text" id="searchPizarra" placeholder="Buscar paciente...">
         </div>
         <div class="flex items-center gap-4">
             <label class="flex items-center gap-2 text-sm" style="color: var(--color-gray-600);">
@@ -28,41 +28,6 @@
             <span class="eyebrow">Enfermería</span>
             <h1>Pizarra Digital de Piso</h1>
             <p>Estación de enfermería: estado del piso, signos vitales, tratamientos y balance hídrico</p>
-        </div>
-
-        <!-- KPIs -->
-        <div class="grid grid--4" style="margin-bottom: 2rem;">
-            <div class="kpi-card" style="--kpi-color: var(--color-blue); --kpi-tint: var(--color-blue-soft);">
-                <div class="kpi-card__icon">
-                    <i class="fas fa-bed"></i>
-                </div>
-                <div class="kpi-card__value" id="kpiTotal">0</div>
-                <div class="kpi-card__label">Camas Totales</div>
-            </div>
-            
-            <div class="kpi-card" style="--kpi-color: var(--color-teal); --kpi-tint: var(--color-teal-soft);">
-                <div class="kpi-card__icon">
-                    <i class="fas fa-user-injured"></i>
-                </div>
-                <div class="kpi-card__value" id="kpiOcupadas">0</div>
-                <div class="kpi-card__label">Ocupadas</div>
-            </div>
-            
-            <div class="kpi-card" style="--kpi-color: var(--color-green); --kpi-tint: var(--color-green-soft);">
-                <div class="kpi-card__icon">
-                    <i class="fas fa-check-circle"></i>
-                </div>
-                <div class="kpi-card__value" id="kpiLibres">0</div>
-                <div class="kpi-card__label">Libres</div>
-            </div>
-            
-            <div class="kpi-card" style="--kpi-color: var(--color-red); --kpi-tint: var(--color-red-soft);">
-                <div class="kpi-card__icon">
-                    <i class="fas fa-exclamation-triangle"></i>
-                </div>
-                <div class="kpi-card__value" id="kpiRojo">0</div>
-                <div class="kpi-card__label">Críticos</div>
-            </div>
         </div>
 
         <!-- Filtro de piso -->
@@ -129,38 +94,253 @@
     </div>
 </div>
 
+<!-- Modal: Suministro de tratamiento -->
+<div id="modalSuministro" class="hidden fixed inset-0 z-50">
+    <div class="absolute inset-0 bg-black/40" data-cerrar-sum></div>
+    <div class="relative mx-auto mt-16 w-[min(520px,92vw)] bg-white rounded-2xl shadow-2xl">
+        <div class="flex items-center justify-between px-6 py-4 border-b border-slate-200">
+            <h3 class="font-semibold text-slate-800"><i class="fas fa-syringe text-danger mr-2"></i>Registrar Suministro</h3>
+            <button class="text-slate-400 hover:text-slate-600" data-cerrar-sum><i class="fas fa-times fa-lg"></i></button>
+        </div>
+        <div class="px-6 py-4">
+            <div id="infoSuministro" class="mb-4 text-sm text-slate-600"></div>
+            <div class="grid grid-cols-1 gap-4">
+                <div>
+                    <label class="block text-xs font-medium text-slate-600 mb-1">Enfermera que suministra *</label>
+                    <select id="sum_enfermera" class="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm">
+                        <option value="">Seleccionar enfermera...</option>
+                        {% for e in enfermeras %}
+                        <option value="{{ e.id }}" {% if e.id == enfermera_actual %}selected{% endif %}>{{ e.nombre }} {{ e.apellido }}</option>
+                        {% endfor %}
+                    </select>
+                </div>
+                <div class="grid grid-cols-2 gap-4">
+                    <div>
+                        <label class="block text-xs font-medium text-slate-600 mb-1">Dosis / Medicamento *</label>
+                        <input id="sum_dosis" type="text" class="w-full rounded-lg border border-slate-300 px-3 py-2" placeholder="Ej: Paracetamol 1g">
+                    </div>
+                    <div>
+                        <label class="block text-xs font-medium text-slate-600 mb-1">Vía</label>
+                        <select id="sum_via" class="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm">
+                            <option value="IV">IV</option><option value="IM">IM</option>
+                            <option value="VO">VO</option><option value="SC">SC</option>
+                            <option value="SL">SL</option><option value="Otro">Otro</option>
+                        </select>
+                    </div>
+                </div>
+                <div>
+                    <label class="block text-xs font-medium text-slate-600 mb-1">Reacción del paciente / Observaciones</label>
+                    <textarea id="sum_reaccion" rows="3" class="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm" placeholder="Ej: toleró bien, sin reacciones adversas, paciente refirió mejoría del dolor..."></textarea>
+                </div>
+            </div>
+        </div>
+        <div class="px-6 py-4 border-t border-slate-200 flex justify-end gap-3">
+            <button class="px-4 py-2 rounded-lg border border-slate-300 text-sm text-slate-600 hover:bg-slate-50" data-cerrar-sum>Cancelar</button>
+            <button id="btnGuardarSuministro" class="px-5 py-2 rounded-lg bg-rose-600 hover:bg-rose-700 text-white text-sm font-medium"><i class="fas fa-check mr-1"></i>Registrar</button>
+        </div>
+    </div>
+</div>
+
+<!-- Modal Evaluación Periódica -->
+<div id="modalEvaluacion" class="hidden fixed inset-0 z-50">
+    <div class="absolute inset-0 bg-black/40" data-cerrar-eval></div>
+    <div class="relative mx-auto mt-10 w-[min(640px,94vw)] bg-white rounded-2xl shadow-2xl max-h-[88vh] overflow-y-auto">
+        <div class="flex items-center justify-between px-6 py-4 border-b border-slate-200">
+            <h3 class="font-semibold text-slate-800"><i class="fas fa-clipboard-check text-indigo-600 mr-2"></i>Evaluación Periódica</h3>
+            <button class="text-slate-400 hover:text-slate-600" data-cerrar-eval><i class="fas fa-times fa-lg"></i></button>
+        </div>
+        <div class="px-6 py-4">
+            <div id="infoEvaluacion" class="mb-4 text-sm text-slate-600"></div>
+            <div class="grid grid-cols-2 gap-3">
+                <div>
+                    <label class="block text-xs font-medium text-slate-600 mb-1">Enfermera *</label>
+                    <select id="ev_enfermera" class="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"></select>
+                </div>
+                <div>
+                    <label class="block text-xs font-medium text-slate-600 mb-1">Nivel de conciencia</label>
+                    <select id="ev_conciencia" class="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm">
+                        <option value="">—</option><option value="alerta">Alerta</option>
+                        <option value="somnoliento">Somnoliento</option><option value="estupor">Estupor</option>
+                        <option value="coma">Coma</option>
+                    </select>
+                </div>
+                <div>
+                    <label class="block text-xs font-medium text-slate-600 mb-1">Nivel de dolor (0-10)</label>
+                    <input id="ev_dolor" type="number" min="0" max="10" class="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm">
+                </div>
+                <div>
+                    <label class="block text-xs font-medium text-slate-600 mb-1">Estado de la piel</label>
+                    <input id="ev_piel" type="text" class="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm" placeholder="Integridad, color, lesiones">
+                </div>
+                <div>
+                    <label class="block text-xs font-medium text-slate-600 mb-1">Mucosas</label>
+                    <input id="ev_mucosas" type="text" class="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm" placeholder="Color, hidratación">
+                </div>
+                <div>
+                    <label class="block text-xs font-medium text-slate-600 mb-1">Respiratorio</label>
+                    <input id="ev_respiratorio" type="text" class="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm" placeholder="Patrón, ruidos">
+                </div>
+                <div>
+                    <label class="block text-xs font-medium text-slate-600 mb-1">Cardiovascular</label>
+                    <input id="ev_cardiovascular" type="text" class="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm" placeholder="Pulso, ruidos">
+                </div>
+                <div>
+                    <label class="block text-xs font-medium text-slate-600 mb-1">Gastrointestinal</label>
+                    <input id="ev_gastrointestinal" type="text" class="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm" placeholder="Abdomen, ruidos">
+                </div>
+                <div>
+                    <label class="block text-xs font-medium text-slate-600 mb-1">Genitourinario</label>
+                    <input id="ev_genitourinario" type="text" class="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm" placeholder="Diuresis, color">
+                </div>
+                <div>
+                    <label class="block text-xs font-medium text-slate-600 mb-1">Musculoesquelético</label>
+                    <input id="ev_musculoesqueletico" type="text" class="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm" placeholder="Movilidad, fuerza">
+                </div>
+                <div class="col-span-2">
+                    <label class="block text-xs font-medium text-slate-600 mb-1">Observaciones</label>
+                    <textarea id="ev_obs" rows="2" class="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"></textarea>
+                </div>
+            </div>
+        </div>
+        <div class="px-6 py-4 border-t border-slate-200 flex justify-end gap-3">
+            <button class="px-4 py-2 rounded-lg border border-slate-300 text-sm text-slate-600 hover:bg-slate-50" data-cerrar-eval>Cancelar</button>
+            <button id="btnGuardarEvaluacion" class="px-5 py-2 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-medium"><i class="fas fa-check mr-1"></i>Registrar</button>
+        </div>
+    </div>
+</div>
+
+<!-- Modal Registro de Curación -->
+<div id="modalCuracion" class="hidden fixed inset-0 z-50">
+    <div class="absolute inset-0 bg-black/40" data-cerrar-cur></div>
+    <div class="relative mx-auto mt-10 w-[min(640px,94vw)] bg-white rounded-2xl shadow-2xl max-h-[88vh] overflow-y-auto">
+        <div class="flex items-center justify-between px-6 py-4 border-b border-slate-200">
+            <h3 class="font-semibold text-slate-800"><i class="fas fa-band-aid text-teal-600 mr-2"></i>Registro de Curación</h3>
+            <button class="text-slate-400 hover:text-slate-600" data-cerrar-cur><i class="fas fa-times fa-lg"></i></button>
+        </div>
+        <div class="px-6 py-4">
+            <div id="infoCuracion" class="mb-4 text-sm text-slate-600"></div>
+            <div class="grid grid-cols-2 gap-3">
+                <div>
+                    <label class="block text-xs font-medium text-slate-600 mb-1">Enfermera *</label>
+                    <select id="cu_enfermera" class="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"></select>
+                </div>
+                <div>
+                    <label class="block text-xs font-medium text-slate-600 mb-1">Localización de herida</label>
+                    <input id="cu_localizacion" type="text" class="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm" placeholder="Ej: Brazo derecho">
+                </div>
+                <div>
+                    <label class="block text-xs font-medium text-slate-600 mb-1">Tipo de herida</label>
+                    <select id="cu_tipo_herida" class="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm">
+                        <option value="">—</option><option value="quirurgica">Quirúrgica</option>
+                        <option value="traumatica">Traumática</option><option value="ulcera">Úlcera</option>
+                        <option value="quemadura">Quemadura</option><option value="otra">Otra</option>
+                    </select>
+                </div>
+                <div>
+                    <label class="block text-xs font-medium text-slate-600 mb-1">Estado de la herida</label>
+                    <select id="cu_estado_herida" class="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm">
+                        <option value="">—</option><option value="limpia">Limpia</option>
+                        <option value="infectada">Infectada</option><option value="granulando">Granulando</option>
+                        <option value="epitelizando">Epitelizando</option>
+                    </select>
+                </div>
+                <div>
+                    <label class="block text-xs font-medium text-slate-600 mb-1">Tamaño</label>
+                    <input id="cu_tamano" type="text" class="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm" placeholder="Ej: 5x3 cm">
+                </div>
+                <div>
+                    <label class="block text-xs font-medium text-slate-600 mb-1">Tipo de curación</label>
+                    <select id="cu_tipo_curacion" class="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm">
+                        <option value="">—</option><option value="limpieza">Limpieza</option>
+                        <option value="aposito">Apósito</option><option value="sutura">Sutura</option>
+                        <option value="drenaje">Drenaje</option>
+                    </select>
+                </div>
+                <div>
+                    <label class="block text-xs font-medium text-slate-600 mb-1">Dolor del procedimiento (0-10)</label>
+                    <input id="cu_dolor" type="number" min="0" max="10" class="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm">
+                </div>
+                <div class="col-span-2">
+                    <label class="block text-xs font-medium text-slate-600 mb-1">Materiales usados</label>
+                    <input id="cu_materiales" type="text" class="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm" placeholder="Gasas, antisépticos, apósitos...">
+                </div>
+                <div class="col-span-2">
+                    <label class="block text-xs font-medium text-slate-600 mb-1">Observaciones</label>
+                    <textarea id="cu_obs" rows="2" class="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"></textarea>
+                </div>
+            </div>
+        </div>
+        <div class="px-6 py-4 border-t border-slate-200 flex justify-end gap-3">
+            <button class="px-4 py-2 rounded-lg border border-slate-300 text-sm text-slate-600 hover:bg-slate-50" data-cerrar-cur>Cancelar</button>
+            <button id="btnGuardarCuracion" class="px-5 py-2 rounded-lg bg-teal-600 hover:bg-teal-700 text-white text-sm font-medium"><i class="fas fa-check mr-1"></i>Registrar</button>
+        </div>
+    </div>
+</div>
+
+<!-- Modal Balance Hídrico -->
+<div id="modalBalance" class="hidden fixed inset-0 z-50">
+    <div class="absolute inset-0 bg-black/40" data-cerrar-bal></div>
+    <div class="relative mx-auto mt-10 w-[min(560px,94vw)] bg-white rounded-2xl shadow-2xl max-h-[88vh] overflow-y-auto">
+        <div class="flex items-center justify-between px-6 py-4 border-b border-slate-200">
+            <h3 class="font-semibold text-slate-800"><i class="fas fa-tint text-blue-600 mr-2"></i>Hoja de Balance Hídrico</h3>
+            <button class="text-slate-400 hover:text-slate-600" data-cerrar-bal><i class="fas fa-times fa-lg"></i></button>
+        </div>
+        <div class="px-6 py-4">
+            <div id="infoBalance" class="mb-3 text-sm text-slate-600"></div>
+            <div id="balanceTotales" class="grid grid-cols-3 gap-2 mb-4 text-center"></div>
+            <div class="grid grid-cols-2 gap-3 mb-3">
+                <div>
+                    <label class="block text-xs font-medium text-slate-600 mb-1">Tipo *</label>
+                    <select id="ba_tipo" class="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm">
+                        <option value="Ingreso">Ingreso</option><option value="Egreso">Egreso</option>
+                    </select>
+                </div>
+                <div>
+                    <label class="block text-xs font-medium text-slate-600 mb-1">Cantidad (mL) *</label>
+                    <input id="ba_cantidad" type="number" min="1" step="any" class="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm" placeholder="Ej: 500">
+                </div>
+            </div>
+            <input id="ba_descripcion" type="text" class="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm mb-4" placeholder="Descripción (ej: Suero fisiológico, Diuresis)">
+            <div id="balanceRegistros" class="text-sm"></div>
+        </div>
+        <div class="px-6 py-4 border-t border-slate-200 flex justify-end gap-3">
+            <button class="px-4 py-2 rounded-lg border border-slate-300 text-sm text-slate-600 hover:bg-slate-50" data-cerrar-bal>Cancelar</button>
+            <button id="btnGuardarBalance" class="px-5 py-2 rounded-lg bg-blue-600 hover:bg-blue-700 text-white text-sm font-medium"><i class="fas fa-check mr-1"></i>Registrar</button>
+        </div>
+    </div>
+</div>
+
 <script>
-// Script de la pizarra (mantener funcionalidad existente)
+const ENFERMERAS = [{% for e in enfermeras %}{id:{{ e.id }}, nombre:{{ (e.nombre ~ ' ' ~ (e.apellido or ''))|tojson }}}{% if not loop.last %},{% endif %}{% endfor %}];
+const ENFERMERA_ACTUAL = {{ enfermera_actual or 'null' }};
 let autoRefresh = true;
 let refreshInterval = null;
+let datosPizarra = null;
+let pisoFiltro = null;
+let hospSignos = null;
+
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 
 document.getElementById('chkAuto').addEventListener('change', function() {
     autoRefresh = this.checked;
-    if (autoRefresh) {
-        startAutoRefresh();
-    } else {
-        stopAutoRefresh();
-    }
+    if (autoRefresh) startAutoRefresh(); else stopAutoRefresh();
 });
-
 document.getElementById('btnRefrescar').addEventListener('click', cargarPizarra);
 
 function startAutoRefresh() {
     if (refreshInterval) clearInterval(refreshInterval);
     refreshInterval = setInterval(cargarPizarra, 30000);
 }
-
 function stopAutoRefresh() {
-    if (refreshInterval) {
-        clearInterval(refreshInterval);
-        refreshInterval = null;
-    }
+    if (refreshInterval) { clearInterval(refreshInterval); refreshInterval = null; }
 }
 
 async function cargarPizarra() {
     try {
-        const response = await fetch('/api/pizarra');
+        const response = await fetch('/api/enfermeria/pizarra/estado');
         const data = await response.json();
+        if (!data.ok) return;
+        datosPizarra = data;
         renderizarPizarra(data);
         document.getElementById('lbActualizado').textContent = 'Actualizado: ' + new Date().toLocaleTimeString();
     } catch (error) {
@@ -168,54 +348,331 @@ async function cargarPizarra() {
     }
 }
 
-function renderizarPizarra(data) {
-    // Actualizar KPIs
-    document.getElementById('kpiTotal').textContent = data.total || 0;
-    document.getElementById('kpiOcupadas').textContent = data.ocupadas || 0;
-    document.getElementById('kpiLibres').textContent = data.libres || 0;
-    document.getElementById('kpiRojo').textContent = data.criticos || 0;
-    
-    // Renderizar pisos
-    const gridPisos = document.getElementById('gridPisos');
-    const selPisos = document.getElementById('selPisos');
-    
-    // Implementar lógica de renderizado según la estructura de datos
-    if (data.pisos && data.pisos.length > 0) {
-        selPisos.innerHTML = data.pisos.map(piso => 
-            `<button class="button button--ghost button--sm" data-piso="${piso.id}">${piso.nombre}</button>`
-        ).join('');
-        
-        gridPisos.innerHTML = data.pisos.map(piso => `
-            <div class="card" style="margin-bottom: 2rem;">
-                <div class="card__head">
-                    <h2>${piso.nombre}</h2>
-                    <span class="badge badge--primary">${piso.camas.length} camas</span>
-                </div>
-                <div class="card__body">
-                    <div class="grid grid--3">
-                        ${piso.camas.map(cama => `
-                            <div class="card" style="padding: 1rem; border: 2px solid ${cama.ocupada ? 'var(--color-teal)' : 'var(--color-gray-200)'};">
-                                <div style="font-weight: 600; margin-bottom: 0.5rem;">${cama.numero}</div>
-                                ${cama.paciente ? `
-                                    <div class="patient-card" style="margin: 0; padding: 0.5rem; background: var(--color-gray-100); border-radius: var(--radius-lg);">
-                                        <div class="patient-card__avatar" style="width: 32px; height: 32px; font-size: 0.75rem;">
-                                            ${cama.paciente.nombre[0]}${cama.paciente.apellido[0]}
-                                        </div>
-                                        <div class="patient-card__info">
-                                            <strong style="font-size: 0.875rem;">${cama.paciente.nombre}</strong>
-                                        </div>
-                                    </div>
-                                ` : '<div class="text-muted" style="font-size: 0.875rem;">Libre</div>'}
-                            </div>
-                        `).join('')}
-                    </div>
-                </div>
-            </div>
-        `).join('');
+function camaCard(cama) {
+    if (!cama.ocupada) {
+        return `<div class="card" style="padding:.9rem;border:1.5px dashed var(--color-gray-200);background:var(--color-gray-50);">
+            <div style="font-weight:600;color:var(--color-gray-500);">Cama ${esc(cama.numero)}</div>
+            <div class="text-muted" style="font-size:.8rem;">Libre</div></div>`;
     }
+    const p = cama.paciente || {};
+    const sig = cama.ultimo_signo;
+    const ini = ((p.nombre||'').charAt(0) + (p.apellido||'').charAt(0)).toUpperCase() || '?';
+    const color = cama.color || '#9ca3af';
+    const trats = (cama.tratamientos || []).map(t => `
+        <div class="d-flex justify-content-between align-items-center py-1 border-bottom" style="font-size:.75rem;">
+            <span class="flex-grow-1" style="min-width:0;"><i class="fas fa-syringe text-danger me-1"></i>${esc(t.nombre)}${t.detalle?` <small class="text-muted">${esc(t.detalle)}</small>`:''}
+                <div class="text-muted" style="font-size:.68rem;">${esc(t.ultima_dosis||'')}</div></span>
+            <button class="button button--primary button--sm ms-1" onclick="suministrar(${t.id}, ${cama.hospitalizacion_id}, '${esc(p.nombre)} ${esc(p.apellido)}', '${esc((t.nombre||'') + (t.detalle?' '+t.detalle:''))}')" title="Registrar suministro"><i class="fas fa-check"></i></button>
+        </div>`).join('');
+    const bal = cama.balance ? `Balance: <strong>${cama.balance.neto_ml>0?'+':''}${cama.balance.neto_ml} mL</strong>` : '';
+    return `<div class="card" style="padding:.9rem;border:2px solid ${color};">
+        <div class="d-flex justify-content-between align-items-start mb-2">
+            <div>
+                <div style="font-weight:700;">Cama ${esc(cama.numero)} <small class="text-muted fw-normal">${esc(cama.tipo||'')}</small></div>
+                <div class="badge" style="background:${color}22;color:${color};border:1px solid ${color}55;">${esc(cama.estado_texto||'')}</div>
+            </div>
+            <div class="d-flex gap-1">
+                <button class="button button--ghost button--sm" onclick="abrirSignos(${cama.hospitalizacion_id}, '${esc(p.nombre)} ${esc(p.apellido)}')" title="Registrar signos vitales"><i class="fas fa-heartbeat"></i></button>
+                <button class="button button--ghost button--sm" style="color:#6366f1;" onclick="abrirEvaluacion(${cama.hospitalizacion_id}, '${esc(p.nombre)} ${esc(p.apellido)}')" title="Evaluación periódica"><i class="fas fa-clipboard-check"></i></button>
+                <button class="button button--ghost button--sm" style="color:#0d9488;" onclick="abrirCuracion(${cama.hospitalizacion_id}, '${esc(p.nombre)} ${esc(p.apellido)}')" title="Registro de curación"><i class="fas fa-band-aid"></i></button>
+                <button class="button button--ghost button--sm" style="color:#2563eb;" onclick="abrirBalance(${cama.hospitalizacion_id}, '${esc(p.nombre)} ${esc(p.apellido)}')" title="Hoja de balance hídrico"><i class="fas fa-tint"></i></button>
+            </div>
+        </div>
+        <div class="patient-card" style="margin:0 0 .5rem;padding:.5rem;background:var(--color-gray-100);border-radius:var(--radius-lg);">
+            <div class="patient-card__avatar" style="width:34px;height:34px;font-size:.75rem;">${ini}</div>
+            <div class="patient-card__info">
+                <strong style="font-size:.85rem;">${esc(p.nombre)} ${esc(p.apellido)}</strong>
+                <small class="text-muted d-block">${esc(p.edad??'')} años · ${esc(p.dni||'')} · ${cama.dias_estancia}d</small>
+            </div>
+        </div>
+        <div class="text-muted" style="font-size:.75rem;margin-bottom:.4rem;">
+            <i class="fas fa-user-md me-1"></i>${esc(cama.medico||'—')}
+        </div>
+        ${sig ? `<div class="small mb-2" style="background:#fef2f2;border-radius:.5rem;padding:.4rem .6rem;">
+            <i class="fas fa-vial me-1 text-danger"></i>
+            PA ${esc(sig.presion_arterial||'—')} · FC ${sig.frecuencia_cardiaca??'—'} · FR ${sig.frecuencia_respiratoria??'—'} · SpO₂ ${sig.saturacion_oxigeno??'—'}% · T ${sig.temperatura??'—'}°C
+            <div class="text-muted" style="font-size:.68rem;">${esc(sig.fecha||'')}</div>
+        </div>` : `<div class="small text-muted mb-2 fst-italic">Sin signos registrados</div>`}
+        ${trats ? `<div class="mb-1">${trats}</div>` : ''}
+        <div class="d-flex justify-content-between align-items-center mt-1">
+            <small class="text-muted">${bal}</small>
+        </div>
+    </div>`;
 }
 
-// Inicializar
+function sinCamaCard(h) {
+    const p = h.paciente || {};
+    const ini = ((p.nombre||'').charAt(0) + (p.apellido||'').charAt(0)).toUpperCase() || '?';
+    const trats = (h.tratamientos || []).map(t => `
+        <div class="d-flex justify-content-between align-items-center py-1 border-bottom" style="font-size:.75rem;">
+            <span class="flex-grow-1" style="min-width:0;"><i class="fas fa-syringe text-danger me-1"></i>${esc(t.nombre)}${t.detalle?` <small class="text-muted">${esc(t.detalle)}</small>`:''}
+                <div class="text-muted" style="font-size:.68rem;">${esc(t.ultima_dosis||'')}</div></span>
+            <button class="button button--primary button--sm ms-1" onclick="suministrar(${t.id}, ${h.hospitalizacion_id}, '${esc(p.nombre)} ${esc(p.apellido)}', '${esc((t.nombre||'') + (t.detalle?' '+t.detalle:''))}')" title="Registrar suministro"><i class="fas fa-check"></i></button>
+        </div>`).join('');
+    return `<div class="card" style="padding:.9rem;border:2px solid #f59e0b;">
+        <div class="d-flex justify-content-between align-items-start mb-2">
+            <div>
+                <div style="font-weight:700;">Sin cama asignada</div>
+                <div class="badge" style="background:#fffbeb;color:#b45309;border:1px solid #fde68a;">Hospitalizado</div>
+            </div>
+            <div class="d-flex gap-1">
+                <button class="button button--ghost button--sm" onclick="abrirSignos(${h.hospitalizacion_id}, '${esc(p.nombre)} ${esc(p.apellido)}')" title="Registrar signos vitales"><i class="fas fa-heartbeat"></i></button>
+                <button class="button button--ghost button--sm" style="color:#6366f1;" onclick="abrirEvaluacion(${h.hospitalizacion_id}, '${esc(p.nombre)} ${esc(p.apellido)}')" title="Evaluación periódica"><i class="fas fa-clipboard-check"></i></button>
+                <button class="button button--ghost button--sm" style="color:#0d9488;" onclick="abrirCuracion(${h.hospitalizacion_id}, '${esc(p.nombre)} ${esc(p.apellido)}')" title="Registro de curación"><i class="fas fa-band-aid"></i></button>
+                <button class="button button--ghost button--sm" style="color:#2563eb;" onclick="abrirBalance(${h.hospitalizacion_id}, '${esc(p.nombre)} ${esc(p.apellido)}')" title="Hoja de balance hídrico"><i class="fas fa-tint"></i></button>
+            </div>
+        </div>
+        <div class="patient-card" style="margin:0 0 .5rem;padding:.5rem;background:var(--color-gray-100);border-radius:var(--radius-lg);">
+            <div class="patient-card__avatar" style="width:34px;height:34px;font-size:.75rem;">${ini}</div>
+            <div class="patient-card__info">
+                <strong style="font-size:.85rem;">${esc(p.nombre)} ${esc(p.apellido)}</strong>
+                <small class="text-muted d-block">${esc(p.edad??'')} años · ${esc(p.dni||'')} · ${h.dias_estancia}d · ingreso ${esc(h.ingreso||'')}</small>
+            </div>
+        </div>
+        <div class="text-muted" style="font-size:.75rem;margin-bottom:.4rem;"><i class="fas fa-user-md me-1"></i>${esc(h.medico||'—')}</div>
+        ${h.motivo ? `<div class="small text-muted mb-2 fst-italic">${esc(h.motivo)}</div>` : ''}
+        ${trats ? `<div class="mb-1">${trats}</div>` : ''}
+    </div>`;
+}
+
+let _pizPacientes = {};
+function renderizarPizarra(data) {
+    _pizPacientes = {};
+    (data.pisos||[]).forEach(p=>p.habitaciones.forEach(h=>h.camas.forEach(c=>{
+        if(c.ocupada&&c.hospitalizacion_id&&c.paciente)
+            _pizPacientes[c.hospitalizacion_id]=(c.paciente.nombre||'')+' '+(c.paciente.apellido||'');
+    })));
+    (data.sin_cama||[]).forEach(h=>{ if(h.hospitalizacion_id&&h.paciente)
+        _pizPacientes[h.hospitalizacion_id]=(h.paciente.nombre||'')+' '+(h.paciente.apellido||''); });
+    const pisos = (data.pisos || []).filter(p => !pisoFiltro || p.piso === pisoFiltro);
+    const selPisos = document.getElementById('selPisos');
+    selPisos.innerHTML = (data.pisos || []).map(p =>
+        `<button class="button ${pisoFiltro===p.piso?'button--primary':'button--ghost'} button--sm" onclick="filtrarPiso('${esc(p.piso)}')">Piso ${esc(p.piso)}</button>`
+    ).join('') + (pisoFiltro ? `<button class="button button--ghost button--sm" onclick="filtrarPiso(null)">Todos</button>` : '');
+
+    let html = '';
+    if (!pisos.length && !(data.sin_cama||[]).length) {
+        html = `<div class="empty"><strong>Sin camas registradas</strong><p>Configure las habitaciones y camas del módulo de Hospitalización.</p></div>`;
+    }
+    pisos.forEach(piso => {
+        const nCamas = piso.habitaciones.reduce((s,h)=>s+h.camas.length,0);
+        html += `<div class="card" style="margin-bottom:1.5rem;">
+            <div class="card__head"><h2>Piso ${esc(piso.piso)}</h2><span class="badge badge--primary">${nCamas} camas</span></div>
+            <div class="card__body">`;
+        piso.habitaciones.forEach(hab => {
+            html += `<h3 class="text-muted" style="font-size:.8rem;text-transform:uppercase;letter-spacing:.05em;margin:1rem 0 .5rem;">Habitación ${esc(hab.habitacion)}</h3>
+                <div class="grid grid--3">${hab.camas.map(camaCard).join('')}</div>`;
+        });
+        html += `</div></div>`;
+    });
+    if ((data.sin_cama||[]).length) {
+        html += `<div class="card" style="margin-bottom:1.5rem;">
+            <div class="card__head"><h2><i class="fas fa-procedures text-warning me-2"></i>Hospitalizados sin cama</h2>
+            <span class="badge badge--primary">${data.sin_cama.length}</span></div>
+            <div class="card__body"><div class="grid grid--3">${data.sin_cama.map(sinCamaCard).join('')}</div></div></div>`;
+    }
+    document.getElementById('gridPisos').innerHTML = html;
+}
+
+function filtrarPiso(p) { pisoFiltro = p; if (datosPizarra) renderizarPizarra(datosPizarra); }
+
+// --- Modal signos vitales ---
+function abrirSignos(hospId, nombre) {
+    hospSignos = hospId;
+    document.getElementById('infoSignos').innerHTML = `<strong>${esc(nombre)}</strong>`;
+    ['piz_sistolica','piz_diastolica','piz_fc','piz_fr','piz_temp','piz_spo2','piz_obs'].forEach(id => document.getElementById(id).value='');
+    document.getElementById('modalSignos').classList.remove('hidden');
+}
+function cerrarModalSignos() { document.getElementById('modalSignos').classList.add('hidden'); hospSignos = null; }
+document.querySelectorAll('#modalSignos [data-cerrar]').forEach(el => el.addEventListener('click', cerrarModalSignos));
+
+document.getElementById('btnGuardarSignos').addEventListener('click', async function() {
+    if (!hospSignos) return;
+    const payload = {
+        hospitalizacion_id: hospSignos,
+        sistolica: document.getElementById('piz_sistolica').value,
+        diastolica: document.getElementById('piz_diastolica').value,
+        frecuencia_cardiaca: document.getElementById('piz_fc').value,
+        frecuencia_respiratoria: document.getElementById('piz_fr').value,
+        temperatura: document.getElementById('piz_temp').value,
+        saturacion_oxigeno: document.getElementById('piz_spo2').value,
+        observaciones: document.getElementById('piz_obs').value,
+    };
+    const r = await fetch('/api/enfermeria/signos', {method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify(payload)});
+    const j = await r.json();
+    if (j.ok) { cerrarModalSignos(); cargarPizarra(); } else { alert(j.error || 'Error al registrar'); }
+});
+
+// --- Modal suministro de tratamiento ---
+let suministroCtx = null;
+function suministrar(tratamientoId, hospId, pacienteNombre, dosisSugerida) {
+    suministroCtx = {tratamientoId, hospId};
+    document.getElementById('infoSuministro').innerHTML =
+        `<strong>${esc(_pizPacientes[hospId] || pacienteNombre || '')}</strong> · Tratamiento #${tratamientoId}`;
+    document.getElementById('sum_dosis').value = dosisSugerida || '';
+    document.getElementById('sum_reaccion').value = '';
+    const selEnf = document.getElementById('sum_enfermera');
+    if (!selEnf.value && selEnf.options.length > 1) selEnf.selectedIndex = 1;
+    document.getElementById('modalSuministro').classList.remove('hidden');
+    setTimeout(() => document.getElementById('sum_dosis').focus(), 50);
+}
+function cerrarModalSuministro() {
+    document.getElementById('modalSuministro').classList.add('hidden');
+    suministroCtx = null;
+}
+document.querySelectorAll('#modalSuministro [data-cerrar-sum]').forEach(el =>
+    el.addEventListener('click', cerrarModalSuministro));
+
+document.getElementById('btnGuardarSuministro').addEventListener('click', async function() {
+    if (!suministroCtx) return;
+    const dosis = document.getElementById('sum_dosis').value.trim();
+    if (!dosis) { alert('Indique la dosis / medicamento administrado.'); return; }
+    const payload = {
+        hospitalizacion_id: suministroCtx.hospId,
+        enfermera_id: document.getElementById('sum_enfermera').value || null,
+        dosis: dosis,
+        via: document.getElementById('sum_via').value,
+        descripcion: document.getElementById('sum_reaccion').value.trim()
+    };
+    const r = await fetch(`/api/enfermeria/tratamientos/${suministroCtx.tratamientoId}/suministrar`, {
+        method:'POST', headers:{'Content-Type':'application/json'},
+        body: JSON.stringify(payload)
+    });
+    const j = await r.json();
+    if (j.ok) { cerrarModalSuministro(); cargarPizarra(); }
+    else { alert(j.error || 'Error al registrar el suministro'); }
+});
+
+// --- Helpers modales ---
+function llenarEnfermeras(selectId) {
+    const sel = document.getElementById(selectId);
+    sel.innerHTML = ENFERMERAS.map(e =>
+        `<option value="${e.id}" ${e.id===ENFERMERA_ACTUAL?'selected':''}>${esc(e.nombre)}</option>`).join('');
+}
+function tituloModal(idInfo, nombre) {
+    document.getElementById(idInfo).innerHTML = `<strong>${esc(_pizPacientes[currentHosp] || nombre || '')}</strong>`;
+}
+let currentHosp = null;
+
+// --- Modal Evaluación Periódica ---
+function abrirEvaluacion(hospId, nombre) {
+    currentHosp = hospId;
+    tituloModal('infoEvaluacion', nombre);
+    llenarEnfermeras('ev_enfermera');
+    ['ev_conciencia','ev_dolor','ev_piel','ev_mucosas','ev_respiratorio','ev_cardiovascular',
+     'ev_gastrointestinal','ev_genitourinario','ev_musculoesqueletico','ev_obs'].forEach(id => {
+        const el = document.getElementById(id); if (el) el.value = '';
+    });
+    document.getElementById('modalEvaluacion').classList.remove('hidden');
+}
+function cerrarModalEvaluacion() { document.getElementById('modalEvaluacion').classList.add('hidden'); currentHosp = null; }
+document.querySelectorAll('#modalEvaluacion [data-cerrar-eval]').forEach(el => el.addEventListener('click', cerrarModalEvaluacion));
+
+document.getElementById('btnGuardarEvaluacion').addEventListener('click', async function() {
+    if (!currentHosp) return;
+    const payload = {
+        enfermera_id: document.getElementById('ev_enfermera').value || null,
+        nivel_conciencia: document.getElementById('ev_conciencia').value,
+        nivel_dolor: document.getElementById('ev_dolor').value,
+        estado_piel: document.getElementById('ev_piel').value,
+        estado_mucosas: document.getElementById('ev_mucosas').value,
+        estado_respiratorio: document.getElementById('ev_respiratorio').value,
+        estado_cardiovascular: document.getElementById('ev_cardiovascular').value,
+        estado_gastrointestinal: document.getElementById('ev_gastrointestinal').value,
+        estado_genitourinario: document.getElementById('ev_genitourinario').value,
+        estado_musculoesqueletico: document.getElementById('ev_musculoesqueletico').value,
+        observaciones: document.getElementById('ev_obs').value,
+    };
+    const r = await fetch(`/api/enfermeria/evaluacion/${currentHosp}`, {
+        method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify(payload)});
+    const j = await r.json();
+    if (j.ok) { cerrarModalEvaluacion(); cargarPizarra(); }
+    else { alert(j.error || 'Error al registrar la evaluación'); }
+});
+
+// --- Modal Curación ---
+function abrirCuracion(hospId, nombre) {
+    currentHosp = hospId;
+    tituloModal('infoCuracion', nombre);
+    llenarEnfermeras('cu_enfermera');
+    ['cu_localizacion','cu_tipo_herida','cu_estado_herida','cu_tamano','cu_tipo_curacion',
+     'cu_dolor','cu_materiales','cu_obs'].forEach(id => { document.getElementById(id).value = ''; });
+    document.getElementById('modalCuracion').classList.remove('hidden');
+}
+function cerrarModalCuracion() { document.getElementById('modalCuracion').classList.add('hidden'); currentHosp = null; }
+document.querySelectorAll('#modalCuracion [data-cerrar-cur]').forEach(el => el.addEventListener('click', cerrarModalCuracion));
+
+document.getElementById('btnGuardarCuracion').addEventListener('click', async function() {
+    if (!currentHosp) return;
+    const payload = {
+        enfermera_id: document.getElementById('cu_enfermera').value || null,
+        localizacion_herida: document.getElementById('cu_localizacion').value,
+        tipo_herida: document.getElementById('cu_tipo_herida').value,
+        estado_herida: document.getElementById('cu_estado_herida').value,
+        tamano_herida: document.getElementById('cu_tamano').value,
+        tipo_curacion: document.getElementById('cu_tipo_curacion').value,
+        materiales_usados: document.getElementById('cu_materiales').value,
+        dolor_procedimiento: document.getElementById('cu_dolor').value,
+        observaciones: document.getElementById('cu_obs').value,
+    };
+    const r = await fetch(`/api/enfermeria/curacion/${currentHosp}`, {
+        method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify(payload)});
+    const j = await r.json();
+    if (j.ok) { cerrarModalCuracion(); cargarPizarra(); }
+    else { alert(j.error || 'Error al registrar la curación'); }
+});
+
+// --- Modal Balance Hídrico ---
+async function cargarBalance(hospId) {
+    const r = await fetch(`/api/enfermeria/balance/${hospId}`);
+    const j = await r.json();
+    if (!j.ok) return;
+    document.getElementById('balanceTotales').innerHTML = `
+        <div class="rounded-lg bg-emerald-50 border border-emerald-200 p-2"><div class="text-xs text-slate-500">Ingresos</div><div class="font-bold text-emerald-700">${j.ingresos_ml} mL</div></div>
+        <div class="rounded-lg bg-rose-50 border border-rose-200 p-2"><div class="text-xs text-slate-500">Egresos</div><div class="font-bold text-rose-700">${j.egresos_ml} mL</div></div>
+        <div class="rounded-lg bg-blue-50 border border-blue-200 p-2"><div class="text-xs text-slate-500">Neto</div><div class="font-bold text-blue-700">${j.neto_ml>0?'+':''}${j.neto_ml} mL</div></div>`;
+    document.getElementById('balanceRegistros').innerHTML = (j.registros||[]).length
+        ? `<div class="font-medium text-slate-600 mb-1">Últimos registros</div>` + j.registros.map(rg =>
+            `<div class="d-flex justify-content-between border-bottom py-1" style="font-size:.78rem;">
+                <span><span class="badge ${rg.tipo==='Ingreso'?'bg-success':'bg-danger'}">${rg.tipo}</span> ${esc(rg.descripcion||'')}</span>
+                <span class="text-muted">${rg.cantidad_ml} mL · ${rg.fecha}</span></div>`).join('')
+        : '<div class="text-muted fst-italic">Sin registros de balance.</div>';
+}
+function abrirBalance(hospId, nombre) {
+    currentHosp = hospId;
+    tituloModal('infoBalance', nombre);
+    ['ba_cantidad','ba_descripcion'].forEach(id => document.getElementById(id).value = '');
+    document.getElementById('balanceTotales').innerHTML = '';
+    document.getElementById('balanceRegistros').innerHTML = '<div class="text-muted">Cargando...</div>';
+    document.getElementById('modalBalance').classList.remove('hidden');
+    cargarBalance(hospId);
+}
+function cerrarModalBalance() { document.getElementById('modalBalance').classList.add('hidden'); currentHosp = null; }
+document.querySelectorAll('#modalBalance [data-cerrar-bal]').forEach(el => el.addEventListener('click', cerrarModalBalance));
+
+document.getElementById('btnGuardarBalance').addEventListener('click', async function() {
+    if (!currentHosp) return;
+    const cantidad = parseFloat(document.getElementById('ba_cantidad').value);
+    if (!cantidad || cantidad <= 0) { alert('Indique una cantidad válida en mL.'); return; }
+    const payload = {
+        tipo: document.getElementById('ba_tipo').value,
+        cantidad_ml: cantidad,
+        descripcion: document.getElementById('ba_descripcion').value,
+    };
+    const r = await fetch(`/api/enfermeria/balance/${currentHosp}`, {
+        method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify(payload)});
+    const j = await r.json();
+    if (j.ok) { await cargarBalance(currentHosp); document.getElementById('ba_cantidad').value=''; document.getElementById('ba_descripcion').value=''; cargarPizarra(); }
+    else { alert(j.error || 'Error al registrar el balance'); }
+});
+
+document.getElementById('searchPizarra').addEventListener('input', function() {
+    const q = this.value.trim().toLowerCase();
+    document.querySelectorAll('#gridPisos .grid--3 > .card').forEach(c => {
+        c.style.display = !q || c.textContent.toLowerCase().includes(q) ? '' : 'none';
+    });
+});
+
 document.addEventListener('DOMContentLoaded', function() {
     cargarPizarra();
     startAutoRefresh();

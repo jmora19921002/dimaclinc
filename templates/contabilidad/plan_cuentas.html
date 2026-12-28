@@ -22,7 +22,7 @@
                     {% for c in cuentas %}
                     <tr class="{{ 'table-warning' if c.nivel == 1 else ('table-light' if c.nivel == 2 else '') }}">
                         <td>
-                            <strong>{{ '&nbsp;'*(c.nivel-1)*4|safe }}{{ c.codigo }}</strong>
+                            <strong>{{ c.codigo }}</strong>
                         </td>
                         <td>
                             <span style="padding-left: {{ (c.nivel-1)*20 }}px">

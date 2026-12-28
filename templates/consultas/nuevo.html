@@ -2,220 +2,308 @@
 
 {% block content %}
 <div class="container-fluid">
-    <div class="d-flex justify-content-between flex-wrap flex-md-nowrap align-items-center pt-3 pb-2 mb-3 border-bottom">
-        <h1 class="h2"><i class="fas fa-stethoscope me-2"></i>Nueva Consulta Médica</h1>
-        <div class="btn-toolbar mb-2 mb-md-0">
-            <a href="{{ url_for('consultas') }}" class="btn btn-secondary">
-                <i class="fas fa-arrow-left me-2"></i>Volver a Consultas
-            </a>
+    <!-- Cabecera -->
+    <div class="d-flex justify-content-between flex-wrap flex-md-nowrap align-items-center pt-3 pb-3 mb-3">
+        <div class="d-flex align-items-center gap-3">
+            <div class="rounded-3 d-flex align-items-center justify-content-center" style="width:42px;height:42px;background:#e0f2fe;color:#0284c7;">
+                <i class="fas fa-stethoscope"></i>
+            </div>
+            <div>
+                <h1 class="h4 mb-0 fw-bold">Nueva Consulta Médica</h1>
+                <small class="text-muted">DimaClinic · Módulo de Atenciones Médicas</small>
+            </div>
         </div>
+        <a href="{{ url_for('consultas') }}" class="btn btn-secondary">
+            <i class="fas fa-arrow-left me-1"></i>Volver a Consultas
+        </a>
     </div>
 
-    <div class="row">
-        <div class="col-12">
-            <div class="card shadow">
-                <div class="card-header">
-                    <h5 class="mb-0"><i class="fas fa-edit me-2"></i>Información de la Consulta</h5>
+    <!-- Alerta del paciente (alergias/antecedentes) -->
+    <div id="alertaPacienteConsulta"></div>
+
+    <form method="POST" id="consultaForm" class="needs-validation" novalidate onsubmit="return prepararFormulario()">
+
+        <!-- 1. Admisión e Identificación -->
+        <div class="card shadow-sm mb-4">
+            <div class="card-header bg-light">
+                <h6 class="mb-0 text-uppercase fw-semibold" style="font-size:.8rem;letter-spacing:.05em;color:#334155;">
+                    <i class="fas fa-id-card text-primary me-2"></i>1. Admisión e Identificación
+                </h6>
+            </div>
+            <div class="card-body">
+                <div class="row g-3">
+                    <div class="col-md-6">
+                        <label for="paciente_id" class="form-label fw-semibold">
+                            <i class="fas fa-user-injured text-muted me-1"></i>Paciente <span class="text-danger">*</span>
+                        </label>
+                        <div class="d-flex gap-2">
+                            <select class="form-select" id="paciente_id" name="paciente_id" required>
+                                <option value="">Seleccionar paciente...</option>
+                                {% for paciente in pacientes %}
+                                <option value="{{ paciente.id }}">
+                                    {{ paciente.nombre }} {{ paciente.apellido }} - Cédula/RIF: {{ paciente.dni }}
+                                </option>
+                                {% endfor %}
+                            </select>
+                            <button type="button" class="btn btn-outline-primary text-nowrap" data-bs-toggle="modal" data-bs-target="#modalNuevoPaciente">
+                                <i class="fas fa-user-plus me-1"></i>Registrar paciente
+                            </button>
+                        </div>
+                        <div class="invalid-feedback">Por favor selecciona un paciente.</div>
+                    </div>
+                    <div class="col-md-6">
+                        <label for="medico_id" class="form-label fw-semibold">
+                            <i class="fas fa-user-md text-muted me-1"></i>Médico Atendiente <span class="text-danger">*</span>
+                        </label>
+                        <select class="form-select" id="medico_id" name="medico_id" required>
+                            <option value="">Seleccionar médico...</option>
+                            {% for medico in medicos %}
+                            <option value="{{ medico.id }}">
+                                Dr. {{ medico.nombre }} {{ medico.apellido }} - {{ medico.especialidad }}
+                            </option>
+                            {% endfor %}
+                        </select>
+                        <div class="invalid-feedback">Por favor selecciona un médico.</div>
+                    </div>
+                    <div class="col-md-4">
+                        <label for="tipo_consulta" class="form-label fw-semibold">
+                            <i class="fas fa-tag text-muted me-1"></i>Tipo de Consulta
+                        </label>
+                        <select class="form-select" id="tipo_consulta" name="tipo_consulta">
+                            <option value="">General</option>
+                            <option value="consulta_general">Consulta General</option>
+                            <option value="consulta_especializada">Consulta Especializada</option>
+                        </select>
+                    </div>
                 </div>
-                <div class="card-body">
-                    <form method="POST" id="consultaForm" class="needs-validation" novalidate onsubmit="return prepararFormulario()">
-                        <div class="row">
-                            <!-- Selección de Paciente -->
-                            <div class="col-md-6 mb-3">
-                                <label for="paciente_id" class="form-label d-flex justify-content-between align-items-center">
-                                    <span><i class="fas fa-user-injured me-2"></i>Paciente *</span>
-                                    <button type="button" class="btn btn-sm btn-outline-primary" data-bs-toggle="modal" data-bs-target="#modalNuevoPaciente">
-                                        <i class="fas fa-user-plus me-1"></i>Registrar paciente
-                                    </button>
-                                </label>
-                                <select class="form-select" id="paciente_id" name="paciente_id" required>
-                                    <option value="">Seleccionar paciente...</option>
-                                    {% for paciente in pacientes %}
-                                    <option value="{{ paciente.id }}">
-                                        {{ paciente.nombre }} {{ paciente.apellido }} - Cédula/RIF: {{ paciente.dni }}
-                                    </option>
-                                    {% endfor %}
-                                </select>
-                                <div class="invalid-feedback">
-                                    Por favor selecciona un paciente.
-                                </div>
-                                <div id="alertaPacienteConsulta"></div>
-                            </div>
+            </div>
+        </div>
 
-                            <!-- Selección de Médico -->
-                            <div class="col-md-6 mb-3">
-                                <label for="medico_id" class="form-label">
-                                    <i class="fas fa-user-md me-2"></i>Médico Atendiente *
-                                </label>
-                                <select class="form-select" id="medico_id" name="medico_id" required>
-                                    <option value="">Seleccionar médico...</option>
-                                    {% for medico in medicos %}
-                                    <option value="{{ medico.id }}">
-                                        Dr. {{ medico.nombre }} {{ medico.apellido }} - {{ medico.especialidad }}
-                                    </option>
-                                    {% endfor %}
-                                </select>
-                                <div class="invalid-feedback">
-                                    Por favor selecciona un médico.
-                                </div>
-                            </div>
+        <!-- 2. Anamnesis y Motivo -->
+        <div class="card shadow-sm mb-4">
+            <div class="card-header bg-light d-flex justify-content-between align-items-center">
+                <h6 class="mb-0 text-uppercase fw-semibold" style="font-size:.8rem;letter-spacing:.05em;color:#334155;">
+                    <i class="fas fa-notes-medical text-primary me-2"></i>2. Anamnesis y Motivo de Consulta
+                </h6>
+                <button type="button" class="btn btn-sm btn-warning fw-semibold" id="btnEvaluacionMedica" onclick="abrirEvaluacionMedica()">
+                    <i class="fas fa-clipboard-check me-1"></i>Evaluación Médica
+                </button>
+            </div>
+            <div class="card-body">
+                <div class="mb-3">
+                    <label for="motivo" class="form-label fw-semibold">
+                        Motivo de la Consulta <span class="text-danger">*</span>
+                    </label>
+                    <textarea class="form-control" id="motivo" name="motivo" rows="2"
+                              placeholder="Describa el motivo principal de la consulta..." required></textarea>
+                    <div class="invalid-feedback">Por favor describe el motivo de la consulta.</div>
+                </div>
+                <div class="mb-0">
+                    <label for="enfermedadActualInput" class="form-label fw-semibold">Enfermedad Actual / Evolución</label>
+                    <textarea class="form-control" id="enfermedadActualInput" rows="3"
+                              placeholder="Relato cronológico de síntomas, duración, intensidad y evolución desde la última atención..."></textarea>
+                </div>
+            </div>
+        </div>
+
+        <!-- 3. Signos Vitales y Examen Físico (colapsable) -->
+        <div class="card shadow-sm mb-4">
+            <button type="button" class="card-header bg-light w-100 border-0 d-flex justify-content-between align-items-center" id="toggleSignosBtn">
+                <h6 class="mb-0 text-uppercase fw-semibold" style="font-size:.8rem;letter-spacing:.05em;color:#334155;">
+                    <i class="fas fa-heart-pulse text-danger me-2"></i>3. Signos Vitales y Examen Físico
+                </h6>
+                <span class="text-muted small"><span id="toggleSignosLabel">Ocultar</span> <i class="fas fa-chevron-up" id="toggleSignosIcon"></i></span>
+            </button>
+            <div class="card-body" id="signosBody">
+                <div class="row g-2 mb-2">
+                    <div class="col-6 col-md-3"><label class="form-label small text-muted mb-1">PA (mmHg)</label><input id="paInput" type="text" class="form-control form-control-sm" placeholder="120/80"></div>
+                    <div class="col-6 col-md-3"><label class="form-label small text-muted mb-1">FC (lpm)</label><input id="fcInput" type="number" class="form-control form-control-sm" placeholder="72"></div>
+                    <div class="col-6 col-md-3"><label class="form-label small text-muted mb-1">FR (rpm)</label><input id="frInput" type="number" class="form-control form-control-sm" placeholder="16"></div>
+                    <div class="col-6 col-md-3"><label class="form-label small text-muted mb-1">Temp (°C)</label><input id="tempInput" type="number" step="0.1" class="form-control form-control-sm" placeholder="36.5"></div>
+                    <div class="col-6 col-md-3"><label class="form-label small text-muted mb-1">SpO2 (%)</label><input id="spo2Input" type="number" class="form-control form-control-sm" placeholder="98"></div>
+                    <div class="col-6 col-md-3"><label class="form-label small text-muted mb-1">Peso (kg)</label><input id="pesoInput" type="number" step="0.1" class="form-control form-control-sm" placeholder="74"></div>
+                    <div class="col-6 col-md-3"><label class="form-label small text-muted mb-1">Talla (cm)</label><input id="tallaInput" type="number" step="1" class="form-control form-control-sm" placeholder="175"></div>
+                    <div class="col-6 col-md-3"><label class="form-label small fw-semibold text-primary mb-1">IMC</label><input id="imcOutput" type="text" readonly class="form-control form-control-sm fw-bold text-center bg-light"></div>
+                </div>
+                <div class="mb-3"><small class="text-muted" id="imcBadge">Ingrese peso y talla para calcular IMC.</small></div>
+                <div>
+                    <label for="examenFisicoInput" class="form-label fw-semibold">Examen Físico / Hallazgos</label>
+                    <textarea class="form-control" id="examenFisicoInput" rows="2"
+                              placeholder="Estado general, consciencia, orientación, examen por sistemas y hallazgos relevantes..."></textarea>
+                </div>
+            </div>
+        </div>
+
+        <!-- 4. Diagnóstico -->
+        <div class="card shadow-sm mb-4">
+            <div class="card-header bg-light">
+                <h6 class="mb-0 text-uppercase fw-semibold" style="font-size:.8rem;letter-spacing:.05em;color:#334155;">
+                    <i class="fas fa-stethoscope text-primary me-2"></i>4. Diagnóstico
+                </h6>
+            </div>
+            <div class="card-body">
+                <div class="row g-3">
+                    <div class="col-md-3">
+                        <label for="cie10Input" class="form-label fw-semibold">Código CIE-10</label>
+                        <input id="cie10Input" type="text" class="form-control" placeholder="Ej. F41.1">
+                    </div>
+                    <div class="col-md-6">
+                        <label for="diagPrincipalInput" class="form-label fw-semibold">Diagnóstico Principal</label>
+                        <input id="diagPrincipalInput" type="text" class="form-control" placeholder="Descripción clínica del diagnóstico principal...">
+                    </div>
+                    <div class="col-md-3">
+                        <label for="tipoDiagSelect" class="form-label fw-semibold">Tipo de Diagnóstico</label>
+                        <select id="tipoDiagSelect" class="form-select">
+                            <option value="Presuntivo">Presuntivo</option>
+                            <option value="Definitivo">Definitivo</option>
+                        </select>
+                    </div>
+                </div>
+                <div class="mt-3">
+                    <label class="form-label fw-semibold">Diagnósticos Secundarios</label>
+                    <div class="d-flex gap-2">
+                        <input id="diagSecundarioInput" type="text" class="form-control" placeholder="Agregar código CIE-10 o descripción...">
+                        <button type="button" id="addDiagSecBtn" class="btn btn-outline-secondary text-nowrap">
+                            <i class="fas fa-plus me-1"></i>Agregar
+                        </button>
+                    </div>
+                    <div id="diagSecList" class="mt-2 d-flex flex-wrap gap-2">
+                        <small class="text-muted" id="diagSecEmpty">Sin diagnósticos secundarios agregados.</small>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- 5. Exámenes y Tratamiento (2 columnas) -->
+        <div class="row g-4 mb-4">
+            <!-- 5A. Exámenes -->
+            <div class="col-lg-6">
+                <div class="card shadow-sm h-100">
+                    <div class="card-header bg-light">
+                        <h6 class="mb-0 text-uppercase fw-semibold" style="font-size:.8rem;letter-spacing:.05em;color:#334155;">
+                            <i class="fas fa-flask text-primary me-2"></i>5A. Exámenes y Órdenes
+                        </h6>
+                    </div>
+                    <div class="card-body">
+                        <h6 class="fw-semibold small mb-2">Exámenes Realizados</h6>
+                        <button type="button" class="btn btn-primary w-100 mb-2" data-bs-toggle="modal" data-bs-target="#modalAdicionarExamen">
+                            <i class="fas fa-plus me-1"></i>Agregar Exámenes
+                        </button>
+                        <div id="examenesSeleccionadosList" class="mb-3">
+                            <small class="text-muted">No se han seleccionado exámenes</small>
                         </div>
-
-                        <div class="row">
-                            <!-- Tipo de Consulta / Tarifa -->
-                            <div class="col-md-4 mb-3">
-                                <label for="tipo_consulta" class="form-label">
-                                    <i class="fas fa-tags me-2"></i>Tipo de Consulta
-                                </label>
-                                <select class="form-select" id="tipo_consulta" name="tipo_consulta" onchange="cargarTarifasConsulta()">
-                                    <option value="">Sin tarifa (manual)</option>
-                                    <option value="consulta_general">Consulta General</option>
-                                    <option value="consulta_especializada">Consulta Especializada</option>
-                                </select>
-                            </div>
-                            <div class="col-md-5 mb-3">
-                                <label for="tarifa_id" class="form-label">
-                                    <i class="fas fa-dollar-sign me-2"></i>Tarifa de Servicio
-                                </label>
-                                <select class="form-select" id="tarifa_id" name="tarifa_id" onchange="mostrarPrecioTarifa()">
-                                    <option value="">— Seleccione tipo primero —</option>
-                                </select>
-                                <small class="text-muted" id="precioTarifaHint"></small>
-                            </div>
-                            <div class="col-md-3 mb-3">
-                                <label class="form-label fw-semibold">Precio consulta (USD)</label>
-                                <div class="input-group">
-                                    <span class="input-group-text">$</span>
-                                    <input type="text" id="precio_consulta_display" class="form-control" readonly placeholder="0.00">
-                                </div>
-                                <small class="text-muted">Se resuelve según paciente (particular/seguro/empresa)</small>
-                            </div>
+                        <label for="ordenes_medicas" class="form-label fw-semibold">Órdenes de Exámenes Solicitadas</label>
+                        <textarea class="form-control" id="ordenes_medicas" name="ordenes_medicas" rows="4"
+                                  placeholder="Ej: Hematología completa, perfil tiroideo, glicemia en ayunas..."></textarea>
+                    </div>
+                </div>
+            </div>
+            <!-- 5B. Tratamiento y Récipe -->
+            <div class="col-lg-6">
+                <div class="card shadow-sm h-100">
+                    <div class="card-header bg-light">
+                        <h6 class="mb-0 text-uppercase fw-semibold" style="font-size:.8rem;letter-spacing:.05em;color:#334155;">
+                            <i class="fas fa-prescription-bottle-medical text-success me-2"></i>5B. Tratamiento y Récipe
+                        </h6>
+                    </div>
+                    <div class="card-body">
+                        <h6 class="fw-semibold small mb-2">Tratamiento Aplicado</h6>
+                        <button type="button" class="btn btn-success w-100 mb-2" data-bs-toggle="modal" data-bs-target="#modalTratamientoConsulta">
+                            <i class="fas fa-plus me-1"></i>Agregar Tratamiento
+                        </button>
+                        <div id="tratamientosSeleccionadosList" class="mb-3">
+                            <small class="text-muted">No se han seleccionado tratamientos</small>
                         </div>
-
-                        <!-- Motivo de Consulta -->
-                        <div class="mb-3">
-                            <label for="motivo" class="form-label">
-                                <i class="fas fa-question-circle me-2"></i>Motivo de la Consulta *
-                            </label>
-                            <textarea class="form-control" id="motivo" name="motivo" rows="3" 
-                                      placeholder="Describa el motivo principal de la consulta..." required></textarea>
-                            <div class="invalid-feedback">
-                                Por favor describe el motivo de la consulta.
-                            </div>
+                        <div class="d-flex justify-content-between align-items-center mb-2">
+                            <label class="form-label fw-semibold mb-0">Récipe e Indicaciones</label>
+                            <small class="text-muted" id="recipeCount">0 medicamentos</small>
                         </div>
-
-                        <div class="row">
-                            <!-- Exámenes Realizados -->
-                            <div class="col-md-6 mb-3">
-                                <label class="form-label">
-                                    <i class="fas fa-flask me-2"></i>Exámenes Realizados
-                                </label>
-                                <div class="d-grid">
-                                    <button type="button" class="btn btn-info" data-bs-toggle="modal" data-bs-target="#modalAdicionarExamen">
-                                        <i class="fas fa-plus me-2"></i>Agregar Exámenes
-                                    </button>
-                                </div>
-                                <!-- Lista de exámenes seleccionados -->
-                                <div id="examenesSeleccionadosList" class="mt-2">
-                                    <small class="text-muted">No se han seleccionado exámenes</small>
-                                </div>
-                            </div>
-
-                            <!-- Tratamiento Aplicado -->
-                            <div class="col-md-6 mb-3">
-                                <label class="form-label">
-                                    <i class="fas fa-heartbeat me-2"></i>Tratamiento Aplicado
-                                </label>
-                                <div class="d-grid">
-                                    <button type="button" class="btn btn-success" data-bs-toggle="modal" data-bs-target="#modalTratamientoConsulta">
-                                        <i class="fas fa-plus me-2"></i>Agregar Tratamiento
-                                    </button>
-                                </div>
-                                <div id="tratamientosSeleccionadosList" class="mt-2">
-                                    <small class="text-muted">No se han seleccionado tratamientos</small>
-                                </div>
-                            </div>
+                        <div class="row g-1 mb-2">
+                            <div class="col-5"><input id="medNombre" type="text" class="form-control form-control-sm" placeholder="Medicamento"></div>
+                            <div class="col-2"><input id="medDosis" type="text" class="form-control form-control-sm" placeholder="Dosis"></div>
+                            <div class="col-2"><input id="medFrecuencia" type="text" class="form-control form-control-sm" placeholder="Frecuencia"></div>
+                            <div class="col-2"><input id="medDuracion" type="text" class="form-control form-control-sm" placeholder="Duración"></div>
+                            <div class="col-1"><button type="button" id="addMedBtn" class="btn btn-sm btn-primary w-100" title="Agregar"><i class="fas fa-plus"></i></button></div>
                         </div>
+                        <ul id="recipeList" class="list-unstyled mb-0" style="max-height:190px;overflow-y:auto;">
+                            <li id="recipeEmpty" class="text-center text-muted small border border-dashed rounded py-3">Agregue medicamentos para armar el récipe.</li>
+                        </ul>
+                    </div>
+                </div>
+            </div>
+        </div>
 
-                        <div class="row">
-                            <!-- Observaciones -->
-                            <div class="col-md-6 mb-3">
-                                <label for="observaciones" class="form-label">
-                                    <i class="fas fa-clipboard me-2"></i>Observaciones
-                                </label>
-                                <textarea class="form-control" id="observaciones" name="observaciones" rows="3"
-                                          placeholder="Observaciones adicionales del médico..."></textarea>
-                            </div>
+        <!-- 6. Cierre y Seguimiento -->
+        <div class="card shadow-sm mb-4">
+            <div class="card-header bg-light">
+                <h6 class="mb-0 text-uppercase fw-semibold" style="font-size:.8rem;letter-spacing:.05em;color:#334155;">
+                    <i class="fas fa-clipboard-list text-primary me-2"></i>6. Cierre y Seguimiento
+                </h6>
+            </div>
+            <div class="card-body">
+                <div class="row g-3">
+                    <div class="col-md-7">
+                        <label for="observaciones" class="form-label fw-semibold">Observaciones Médicas (Internas)</label>
+                        <textarea class="form-control" id="observaciones" name="observaciones" rows="3"
+                                  placeholder="Notas privadas de evolución, adherencia al tratamiento o consideraciones para el próximo control..."></textarea>
+                    </div>
+                    <div class="col-md-5">
+                        <label class="form-label fw-semibold">Próxima Cita / Control</label>
+                        <button type="button" class="btn btn-outline-primary w-100" id="btnProximaCita" onclick="abrirProximaCita()">
+                            <i class="fas fa-calendar-plus me-1"></i>Programar próxima cita
+                        </button>
+                        <small class="text-muted d-block mt-2">La cita queda agendada en el calendario del paciente y médico.</small>
+                    </div>
+                </div>
+            </div>
+        </div>
 
-                            <!-- Órdenes Médicas -->
-                            <div class="col-md-6 mb-3">
-                                <label for="ordenes_medicas" class="form-label">
-                                    <i class="fas fa-prescription me-2"></i>Órdenes Médicas
-                                </label>
-                                <textarea class="form-control" id="ordenes_medicas" name="ordenes_medicas" rows="3"
-                                          placeholder="Órdenes médicas, recetas, indicaciones..."></textarea>
-                            </div>
-                        </div>
+        <input type="hidden" name="evaluacion_medica" id="evaluacion_medica" value="">
+        <input type="hidden" name="tratamiento_aplicado" id="tratamiento_aplicado" value="">
 
-                        <!-- Botones de Acción -->
-                        <div class="row mt-4">
-                            <div class="col-12 text-center">
-                                <div class="d-flex justify-content-center flex-wrap gap-2">
-                                    <button type="submit" class="btn btn-success btn-lg action-btn">
-                                        <i class="fas fa-save me-2"></i>Guardar Consulta
-                                    </button>
-                                    <a href="{{ url_for('consultas') }}" class="btn btn-secondary btn-lg action-btn">
-                                        <i class="fas fa-times me-2"></i>Cancelar
-                                    </a>
-                                    <button type="button" class="btn btn-primary btn-lg action-btn" onclick="imprimirReceta()" id="btnImprimirReceta" disabled>
-                                        <i class="fas fa-print me-2"></i>Imprimir Receta
-                                    </button>
-                                    <button type="button" class="btn btn-info btn-lg action-btn" onclick="imprimirOrdenExamenes()" id="btnImprimirOrdenExamenes" disabled>
-                                        <i class="fas fa-print me-2"></i>Imprimir Orden de Exámenes
-                                    </button>
-                                    <form method="POST" id="formEnviarReceta" action="{{ url_for('enviar_receta', paciente_id=0) }}" style="display:inline;">
-                                        <input type="hidden" name="nombre_paciente" id="nombre_paciente_receta" value="">
-                                        <input type="hidden" name="tratamientos_json" id="tratamientos_json_receta" value="">
-                                        <input type="hidden" name="instrucciones" id="instrucciones_receta" value="{{ ordenes_medicas if ordenes_medicas else '' }}">
-                                        <input type="hidden" name="email" id="email_receta" value="">
-                                        <button type="button" class="btn btn-outline-primary btn-lg action-btn" id="btnEnviarReceta" disabled onclick="enviarRecetaPorCorreo()">
-                                            <i class="fas fa-envelope me-2"></i>Enviar Receta por Correo
-                                        </button>
-                                    </form>
-                                    <form method="POST" id="formEnviarOrdenExamenes" action="{{ url_for('enviar_orden_examenes', paciente_id=0) }}" style="display:inline;">
-                                        <input type="hidden" name="nombre_paciente" id="nombre_paciente_examenes" value="">
-                                        <input type="hidden" name="examenes_json" id="examenes_json_examenes" value="">
-                                        <input type="hidden" name="instrucciones" id="instrucciones_examenes" value="{{ ordenes_medicas if ordenes_medicas else '' }}">
-                                        <input type="hidden" name="email" id="email_examenes" value="">
-                                        <button type="button" class="btn btn-outline-info btn-lg action-btn" id="btnEnviarOrdenExamenes" disabled onclick="enviarOrdenExamenesPorCorreo()">
-                                            <i class="fas fa-envelope me-2"></i>Orden de Examen
-                                        </button>
-                                    </form>
-                                </div>
-                            </div>
-                        </div>
-                    </form>
-<style>
-.action-btn {
-    min-width: 180px;
-    min-height: 54px;
-    max-width: 220px;
-    max-height: 54px;
-    border-radius: 8px !important;
-    font-size: 1.1rem;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    margin-bottom: 0 !important;
-}
-@media (max-width: 768px) {
-    .action-btn {
-        min-width: 120px;
-        font-size: 0.95rem;
-        padding: 0.5rem 0.5rem;
-    }
-}
-</style>
+        <!-- Formularios de envío por correo (fuera del form principal) -->
+    </form>
+
+    <form method="POST" id="formEnviarReceta" action="{{ url_for('enviar_receta', paciente_id=0) }}" style="display:none;">
+        <input type="hidden" name="nombre_paciente" id="nombre_paciente_receta" value="">
+        <input type="hidden" name="tratamientos_json" id="tratamientos_json_receta" value="">
+        <input type="hidden" name="instrucciones" id="instrucciones_receta" value="">
+        <input type="hidden" name="email" id="email_receta" value="">
+        <button type="button" id="btnEnviarReceta" disabled onclick="enviarRecetaPorCorreo()"></button>
+    </form>
+    <form method="POST" id="formEnviarOrdenExamenes" action="{{ url_for('enviar_orden_examenes', paciente_id=0) }}" style="display:none;">
+        <input type="hidden" name="nombre_paciente" id="nombre_paciente_examenes" value="">
+        <input type="hidden" name="examenes_json" id="examenes_json_examenes" value="">
+        <input type="hidden" name="instrucciones" id="instrucciones_examenes" value="">
+        <input type="hidden" name="email" id="email_examenes" value="">
+        <button type="button" id="btnEnviarOrdenExamenes" disabled onclick="enviarOrdenExamenesPorCorreo()"></button>
+    </form>
+
+<!-- Barra de acciones -->
+<div class="bg-white border rounded shadow-sm mt-4">
+    <div class="container-fluid d-flex flex-wrap align-items-center justify-content-between gap-2 py-2">
+        <a href="{{ url_for('consultas') }}" class="btn btn-secondary">
+            <i class="fas fa-xmark me-1"></i>Cancelar
+        </a>
+        <div class="d-flex align-items-center gap-2">
+            <div class="dropdown">
+                <button class="btn btn-outline-secondary dropdown-toggle" type="button" data-bs-toggle="dropdown">
+                    <i class="fas fa-print me-1"></i>Imprimir / Enviar
+                </button>
+                <ul class="dropdown-menu dropdown-menu-end">
+                    <li><button class="dropdown-item" type="button" onclick="imprimirReceta()" id="btnImprimirReceta"><i class="fas fa-file-prescription text-primary me-2"></i>Imprimir receta</button></li>
+                    <li><button class="dropdown-item" type="button" onclick="imprimirOrdenExamenes()" id="btnImprimirOrdenExamenes"><i class="fas fa-vial text-primary me-2"></i>Imprimir orden de exámenes</button></li>
+                    <li><hr class="dropdown-divider"></li>
+                    <li><button class="dropdown-item" type="button" onclick="enviarRecetaPorCorreo()"><i class="fas fa-envelope text-primary me-2"></i>Enviar receta por correo</button></li>
+                    <li><button class="dropdown-item" type="button" onclick="enviarOrdenExamenesPorCorreo()"><i class="fas fa-file-medical text-primary me-2"></i>Orden de examen</button></li>
+                </ul>
+            </div>
+            <button type="submit" form="consultaForm" class="btn btn-success px-4">
+                <i class="fas fa-check me-1"></i>Finalizar consulta
+            </button>
+        </div>
+    </div>
+</div>
 <script>
 // Serializa la lista de tratamientos seleccionados a JSON antes de enviar por correo
 function prepararTratamientosParaCorreo() {
@@ -311,14 +399,13 @@ const pacientesData = {};
         const pid = document.getElementById('paciente_id').value;
         alertaPc.innerHTML = '';
         window.pacienteFinanciamiento = 'particular';
-        if (!pid) { mostrarPrecioTarifa(); return; }
+        if (!pid) { return; }
         fetch(`/pacientes/${pid}/detalle`)
             .then(r => r.json())
             .then(p => {
                 if (p.afiliacion && p.afiliacion.tipo) {
                     window.pacienteFinanciamiento = p.afiliacion.tipo.toLowerCase();
                 }
-                mostrarPrecioTarifa();
                 let html = '';
                 if (p.alergias) html += `<div class="alert alert-warning alert-sm py-1 px-2 mt-2 mb-0"><i class="fas fa-allergies me-1"></i><strong>Alergias:</strong> ${p.alergias}</div>`;
                 else if (p.alergias_ninguna) html += `<div class="alert alert-success alert-sm py-1 px-2 mt-2 mb-0"><i class="fas fa-check me-1"></i>Alergias: ninguna conocida</div>`;
@@ -411,45 +498,6 @@ document.addEventListener('DOMContentLoaded', function() {
     }
 });
 </script>
-                        </div>
-                    </div>
-                    </form>
-                </div>
-            </div>
-        </div>
-    </div>
-
-    <!-- Información Adicional -->
-    <div class="row mt-4">
-        <div class="col-12">
-            <div class="card border-info">
-                <div class="card-header bg-info text-white">
-                    <h6 class="mb-0"><i class="fas fa-info-circle me-2"></i>Información Importante</h6>
-                </div>
-                <div class="card-body">
-                    <div class="row">
-                        <div class="col-md-6">
-                            <h6>Campos Obligatorios:</h6>
-                            <ul class="mb-0">
-                                <li><strong>Paciente:</strong> Selecciona el paciente que consulta</li>
-                                <li><strong>Médico:</strong> Médico que atiende la consulta</li>
-                                <li><strong>Motivo:</strong> Razón principal de la consulta</li>
-                            </ul>
-                        </div>
-                        <div class="col-md-6">
-                            <h6>Campos Opcionales:</h6>
-                            <ul class="mb-0">
-                                <li><strong>Exámenes:</strong> Usa el botón para agregar exámenes</li>
-                                <li><strong>Tratamiento:</strong> Usa el botón para agregar tratamientos con medicamentos</li>
-                                <li><strong>Observaciones:</strong> Notas adicionales</li>
-                                <li><strong>Órdenes:</strong> Recetas e indicaciones</li>
-                            </ul>
-                        </div>
-                    </div>
-                </div>
-            </div>
-        </div>
-    </div>
 </div>
 
 <!-- Modal para Adicionar Exámenes -->
@@ -666,6 +714,79 @@ document.addEventListener('DOMContentLoaded', function() {
             </div>
         </div>
     </div>
+</div>
+
+<!-- Modal Evaluación Médica -->
+<div class="modal fade" id="modalEvaluacionMedica" tabindex="-1" aria-hidden="true">
+  <div class="modal-dialog modal-lg modal-dialog-scrollable">
+    <div class="modal-content">
+      <div class="modal-header bg-warning text-dark">
+        <h5 class="modal-title"><i class="fas fa-clipboard-check me-2"></i>Evaluación Médica</h5>
+        <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+      </div>
+      <div class="modal-body">
+        <p class="text-muted small mb-3">Marque el estado de cada ítem y escriba los hallazgos. Solo se guardan los ítems con respuesta.</p>
+        <div id="evalItemsContainer"></div>
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancelar</button>
+        <button type="button" class="btn btn-success" onclick="guardarEvaluacionMedica()">
+          <i class="fas fa-save me-2"></i>Guardar Evaluación
+        </button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Modal Programar Próxima Cita -->
+<div class="modal fade" id="modalProximaCita" tabindex="-1" aria-hidden="true">
+  <div class="modal-dialog">
+    <div class="modal-content">
+      <div class="modal-header bg-primary text-white">
+        <h5 class="modal-title"><i class="fas fa-calendar-plus me-2"></i>Programar Próxima Cita</h5>
+        <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+      </div>
+      <div class="modal-body">
+        <div class="alert alert-info small">
+          <i class="fas fa-info-circle me-1"></i>
+          Se agendará una cita de <strong>control / próxima revisión</strong> en el calendario del paciente y médico seleccionados en este formulario.
+        </div>
+        <div class="mb-3">
+          <label class="form-label fw-semibold">Fecha y Hora *</label>
+          <input type="datetime-local" id="citaFechaHora" class="form-control">
+        </div>
+        <div class="row g-2 mb-3">
+          <div class="col-6">
+            <label class="form-label fw-semibold">Tipo</label>
+            <select id="citaTipo" class="form-select">
+              <option value="control" selected>Control / Revisión</option>
+              <option value="consulta">Consulta</option>
+              <option value="emergencia">Emergencia</option>
+            </select>
+          </div>
+          <div class="col-6">
+            <label class="form-label fw-semibold">Duración (min)</label>
+            <input type="number" id="citaDuracion" class="form-control" value="30" min="5" step="5">
+          </div>
+        </div>
+        <div class="mb-3">
+          <label class="form-label fw-semibold">Motivo</label>
+          <input type="text" id="citaMotivo" class="form-control" placeholder="Próxima revisión / control">
+        </div>
+        <div class="mb-1">
+          <label class="form-label fw-semibold">Observaciones</label>
+          <textarea id="citaObservaciones" class="form-control" rows="2" placeholder="Notas para la próxima cita"></textarea>
+        </div>
+        <div id="citaError" class="alert alert-danger small mt-2" style="display:none;"></div>
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancelar</button>
+        <button type="button" class="btn btn-primary" id="btnGuardarCita" onclick="guardarProximaCita()">
+          <i class="fas fa-save me-1"></i>Agendar Cita
+        </button>
+      </div>
+    </div>
+  </div>
 </div>
 
 {% include 'pacientes/_modal_nuevo.html' %}
@@ -1293,57 +1414,130 @@ function eliminarTratamientoSeleccionado(index) {
     actualizarListaTratamientosSeleccionados();
 }
 
-// Función para preparar el formulario antes del envío
-// ===== Tarifa de consulta =====
-let tarifasCache = {};
-async function cargarTarifasConsulta() {
-    const tipo = document.getElementById('tipo_consulta').value;
-    const sel = document.getElementById('tarifa_id');
-    sel.innerHTML = '<option value="">— Cargando... —</option>';
-    document.getElementById('precioTarifaHint').textContent = '';
-    document.getElementById('precio_consulta_display').value = '';
-    if (!tipo) { sel.innerHTML = '<option value="">— Seleccione tipo primero —</option>'; return; }
-    try {
-        const resp = await fetch(`/contabilidad/tarifas/api/lista?categoria=${tipo}`);
-        const tarifas = await resp.json();
-        sel.innerHTML = '<option value="">— Seleccione tarifa —</option>';
-        tarifas.forEach(t => {
-            const opt = document.createElement('option');
-            opt.value = t.id;
-            opt.textContent = `${t.nombre} — $${t.precio_base.toFixed(2)}`;
-            opt.dataset.base = t.precio_base;
-            opt.dataset.seguro = t.precio_seguro || '';
-            opt.dataset.empresa = t.precio_empresa || '';
-            opt.dataset.bs = t.precio_base_bs ? ` (Ref. Bs ${Number(t.precio_base_bs).toLocaleString('es-VE',{minimumFractionDigits:2})})` : '';
-            sel.appendChild(opt);
-        });
-        if (!tarifas.length) {
-            sel.innerHTML = '<option value="">— Sin tarifas en esta categoría —</option>';
-            document.getElementById('precioTarifaHint').textContent = 'No hay tarifas configuradas. Créalas en Administración → Tarifas.';
-        }
-    } catch (e) {
-        sel.innerHTML = '<option value="">— Error al cargar —</option>';
-    }
+// ===== Evaluación Médica =====
+const EVAL_ITEMS = [
+    { key: 'enfermedad_actual',        label: 'Enfermedad actual' },
+    { key: 'antecedentes_patologicos', label: 'Antecedentes patológicos' },
+    { key: 'antecedentes_familiares',  label: 'Antecedentes familiares' },
+    { key: 'habitos',                  label: 'Hábitos (tabaco/alcohol/drogas)' },
+    { key: 'alergias',                 label: 'Alergias' },
+    { key: 'medicamentos_actuales',    label: 'Medicamentos actuales' },
+    { key: 'signos_vitales',           label: 'Signos vitales (PA, FC, FR, Temp, SatO2)' },
+    { key: 'examen_fisico_general',    label: 'Examen físico general' },
+    { key: 'examen_por_aparatos',      label: 'Examen por aparatos' },
+    { key: 'diagnostico',              label: 'Diagnóstico' },
+    { key: 'plan_indicaciones',        label: 'Plan e indicaciones' }
+];
+
+function abrirEvaluacionMedica() {
+    const cont = document.getElementById('evalItemsContainer');
+    cont.innerHTML = '';
+    EVAL_ITEMS.forEach(item => {
+        const row = document.createElement('div');
+        row.className = 'border rounded p-2 mb-2 bg-light';
+        row.innerHTML = `
+            <div class="d-flex justify-content-between align-items-center mb-1">
+                <strong class="small">${item.label}</strong>
+                <select class="form-select form-select-sm eval-estado" data-key="${item.key}" style="width:auto;">
+                    <option value="">— Estado —</option>
+                    <option value="normal">Normal</option>
+                    <option value="anormal">Anormal</option>
+                    <option value="pendiente">Pendiente</option>
+                    <option value="no_aplica">No aplica</option>
+                </select>
+            </div>
+            <textarea class="form-control form-control-sm eval-respuesta" data-key="${item.key}" rows="1"
+                      placeholder="Respuesta / hallazgos..."></textarea>`;
+        cont.appendChild(row);
+    });
+    new bootstrap.Modal(document.getElementById('modalEvaluacionMedica')).show();
 }
-function mostrarPrecioTarifa() {
-    const sel = document.getElementById('tarifa_id');
-    const opt = sel.options[sel.selectedIndex];
-    const hint = document.getElementById('precioTarifaHint');
-    const disp = document.getElementById('precio_consulta_display');
-    if (!opt || !opt.value) { hint.textContent=''; disp.value=''; return; }
-    const base = parseFloat(opt.dataset.base) || 0;
-    const seguro = (opt.dataset.seguro !== '' && opt.dataset.seguro !== undefined) ? parseFloat(opt.dataset.seguro) : base;
-    const empresa = (opt.dataset.empresa !== '' && opt.dataset.empresa !== undefined) ? parseFloat(opt.dataset.empresa) : base;
-    const fin = window.pacienteFinanciamiento || 'particular';
-    const precios = {particular: base, seguro: seguro, empresa: empresa};
-    const precio = precios[fin] !== undefined ? precios[fin] : base;
-    disp.value = precio ? precio.toFixed(2) : '';
-    const fmt = v => (v && v > 0) ? '$' + v.toFixed(2) : '—';
-    const etiquetas = {particular: 'Particular', seguro: 'Seguro', empresa: 'Empresa'};
-    let html = `Particular ${fmt(base)} · Seguro ${fmt(seguro)} · Empresa ${fmt(empresa)}`;
-    html += ` — <strong class="text-success">${etiquetas[fin] || 'Particular'}: ${fmt(precio)}</strong>`;
-    if (opt.dataset.bs) html += ` <span class="text-muted">${opt.dataset.bs}</span>`;
-    hint.innerHTML = html;
+
+// ===== Programar próxima cita =====
+function abrirProximaCita() {
+    const pacienteId = document.getElementById('paciente_id').value;
+    const medicoId = document.getElementById('medico_id').value;
+    const err = document.getElementById('citaError');
+    err.style.display = 'none';
+    if (!pacienteId || !medicoId) {
+        err.textContent = 'Debe seleccionar el paciente y el médico antes de programar la cita.';
+        err.style.display = 'block';
+        // abrir modal igual para mostrar el error
+    }
+    // Fecha sugerida: +30 días a las 9:00 AM
+    const sugerida = new Date();
+    sugerida.setDate(sugerida.getDate() + 30);
+    sugerida.setHours(9, 0, 0, 0);
+    const pad = n => String(n).padStart(2, '0');
+    const local = `${sugerida.getFullYear()}-${pad(sugerida.getMonth() + 1)}-${pad(sugerida.getDate())}T${pad(sugerida.getHours())}:${pad(sugerida.getMinutes())}`;
+    if (!document.getElementById('citaFechaHora').value) {
+        document.getElementById('citaFechaHora').value = local;
+    }
+    if (!document.getElementById('citaMotivo').value) {
+        document.getElementById('citaMotivo').value = 'Próxima revisión';
+    }
+    new bootstrap.Modal(document.getElementById('modalProximaCita')).show();
+}
+
+function guardarProximaCita() {
+    const err = document.getElementById('citaError');
+    err.style.display = 'none';
+    const pacienteId = document.getElementById('paciente_id').value;
+    const medicoId = document.getElementById('medico_id').value;
+    const fechaHora = document.getElementById('citaFechaHora').value;
+    if (!pacienteId || !medicoId) {
+        err.textContent = 'Seleccione paciente y médico en el formulario primero.';
+        err.style.display = 'block'; return;
+    }
+    if (!fechaHora) {
+        err.textContent = 'Indique la fecha y hora de la cita.';
+        err.style.display = 'block'; return;
+    }
+    const btn = document.getElementById('btnGuardarCita');
+    btn.disabled = true;
+    fetch('/agenda/citas/nuevo', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/x-www-form-urlencoded', 'X-Requested-With': 'XMLHttpRequest' },
+        body: new URLSearchParams({
+            paciente_id: pacienteId,
+            medico_id: medicoId,
+            fecha_hora: fechaHora,
+            tipo: document.getElementById('citaTipo').value,
+            duracion_minutos: document.getElementById('citaDuracion').value || 30,
+            motivo: document.getElementById('citaMotivo').value || 'Próxima revisión',
+            observaciones: document.getElementById('citaObservaciones').value || ''
+        })
+    })
+    .then(r => r.json())
+    .then(data => {
+        if (data.success) {
+            bootstrap.Modal.getInstance(document.getElementById('modalProximaCita')).hide();
+            alert('Cita programada correctamente. La verá en Agenda → Citas.');
+        } else {
+            err.textContent = 'No se pudo agendar la cita.';
+            err.style.display = 'block';
+        }
+    })
+    .catch(() => {
+        err.textContent = 'Error de conexión al agendar la cita.';
+        err.style.display = 'block';
+    })
+    .finally(() => { btn.disabled = false; });
+}
+
+function guardarEvaluacionMedica() {
+    const respuestas = {};
+    document.querySelectorAll('#evalItemsContainer .eval-estado').forEach(sel => {
+        const key = sel.dataset.key;
+        const resp = document.querySelector(`#evalItemsContainer .eval-respuesta[data-key="${key}"]`).value.trim();
+        if (sel.value || resp) respuestas[key] = { estado: sel.value, respuesta: resp };
+    });
+    document.getElementById('evaluacion_medica').value = JSON.stringify(respuestas);
+    const n = Object.keys(respuestas).length;
+    document.getElementById('btnEvaluacionMedica').innerHTML =
+        `<i class="fas fa-clipboard-check me-2"></i>Evaluación Médica` +
+        (n ? ` <span class="badge bg-light text-dark">${n}/${EVAL_ITEMS.length}</span>` : '');
+    bootstrap.Modal.getInstance(document.getElementById('modalEvaluacionMedica')).hide();
 }
 
 function prepararFormulario() {
@@ -1370,7 +1564,47 @@ function prepararFormulario() {
         input.value = JSON.stringify(tratamiento);
         form.appendChild(input);
     });
-    
+
+    // ===== Fusionar signos vitales / examen físico / diagnóstico / enfermedad / récipe en evaluacion_medica =====
+    try {
+        let evalData = {};
+        const evalRaw = document.getElementById('evaluacion_medica').value;
+        if (evalRaw) evalData = JSON.parse(evalRaw);
+
+        const gv = id => (document.getElementById(id) ? document.getElementById(id).value.trim() : '');
+        const signos = {
+            pa: gv('paInput'), fc: gv('fcInput'), fr: gv('frInput'), temp: gv('tempInput'),
+            spo2: gv('spo2Input'), peso: gv('pesoInput'), talla: gv('tallaInput'), imc: gv('imcOutput')
+        };
+        if (Object.values(signos).some(v => v)) {
+            evalData['signos_vitales'] = { estado: '', respuesta: JSON.stringify(signos) };
+        }
+        const examenFisico = gv('examenFisicoInput');
+        if (examenFisico) evalData['examen_fisico_general'] = { estado: '', respuesta: examenFisico };
+        const enfActual = gv('enfermedadActualInput');
+        if (enfActual) evalData['enfermedad_actual'] = { estado: '', respuesta: enfActual };
+
+        const diag = {
+            cie10: gv('cie10Input'), principal: gv('diagPrincipalInput'),
+            tipo: gv('tipoDiagSelect'), secundarios: (window.diagSecundarios || [])
+        };
+        if (diag.cie10 || diag.principal || diag.secundarios.length) {
+            evalData['diagnostico'] = { estado: '', respuesta: JSON.stringify(diag) };
+        }
+
+        // Récipe rápido -> tratamiento_aplicado (texto) y eval JSON
+        const meds = (window.recipeMeds || []).map(m =>
+            `${m.nombre} ${m.dosis} ${m.frecuencia} ${m.duracion}`.replace(/\s+/g, ' ').trim()
+        ).filter(Boolean);
+        if (meds.length) {
+            evalData['recipe'] = { estado: '', respuesta: meds.join('; ') };
+            const ta = document.getElementById('tratamiento_aplicado');
+            if (ta && !ta.value.trim()) ta.value = 'RECIPE: ' + meds.join(' | ');
+        }
+
+        document.getElementById('evaluacion_medica').value = JSON.stringify(evalData);
+    } catch (e) { console.error('Error armando evaluación médica', e); }
+
     return true;
 }
 
@@ -1626,15 +1860,6 @@ document.addEventListener('DOMContentLoaded', function() {
         selMed.value = '{{ medico_fijo.id }}';
         selMed.disabled = true;
         selMed.title = 'Médico asignado a su usuario';
-        {% if tarifa_fija %}
-        document.getElementById('tipo_consulta').value = '{{ tarifa_fija.categoria }}';
-        cargarTarifasConsulta().then(() => {
-            document.getElementById('tarifa_id').value = '{{ tarifa_fija.id }}';
-            mostrarPrecioTarifa();
-            document.getElementById('tarifa_id').disabled = true;
-            document.getElementById('tipo_consulta').disabled = true;
-        });
-        {% endif %}
     })();
     {% endif %}
 });
@@ -1651,4 +1876,115 @@ document.addEventListener('DOMContentLoaded', function() {
     box-shadow: 0 4px 8px rgba(0,0,0,0.1) !important;
 }
 </style>
+
+<script>
+// ===== Secciones nuevas: IMC, acordeón, diagnósticos, récipe =====
+(function(){
+    const $ = id => document.getElementById(id);
+
+    // 1. IMC automático
+    const pesoInput = $('pesoInput'), tallaInput = $('tallaInput');
+    function calcularIMC() {
+        const peso = parseFloat(pesoInput.value), tallaCm = parseFloat(tallaInput.value);
+        const out = $('imcOutput'), badge = $('imcBadge');
+        if (peso > 0 && tallaCm > 0) {
+            const imc = peso / Math.pow(tallaCm / 100, 2);
+            out.value = imc.toFixed(1);
+            let cls = 'Bajo peso', col = 'text-warning';
+            if (imc >= 18.5 && imc < 25) { cls = 'Normal'; col = 'text-success'; }
+            else if (imc >= 25 && imc < 30) { cls = 'Sobrepeso'; col = 'text-warning'; }
+            else if (imc >= 30) { cls = 'Obesidad'; col = 'text-danger'; }
+            badge.className = 'text-xs fw-semibold ' + col;
+            badge.textContent = 'Clasificación IMC: ' + cls;
+        } else {
+            out.value = '';
+            badge.className = 'text-xs text-muted';
+            badge.textContent = 'Ingrese peso y talla para calcular IMC.';
+        }
+    }
+    if (pesoInput) { pesoInput.addEventListener('input', calcularIMC); tallaInput.addEventListener('input', calcularIMC); }
+
+    // 2. Acordeón signos vitales
+    const btnSignos = $('toggleSignosBtn'), bodySignos = $('signosBody');
+    if (btnSignos) btnSignos.addEventListener('click', function(){
+        const oculto = bodySignos.classList.toggle('d-none');
+        $('toggleSignosLabel').textContent = oculto ? 'Mostrar' : 'Ocultar';
+        $('toggleSignosIcon').classList.toggle('fa-chevron-down', oculto);
+        $('toggleSignosIcon').classList.toggle('fa-chevron-up', !oculto);
+    });
+
+    // 3. Diagnósticos secundarios (chips)
+    window.diagSecundarios = [];
+    const diagInput = $('diagSecundarioInput'), addBtn = $('addDiagSecBtn'), diagList = $('diagSecList');
+    function renderDiagSec() {
+        diagList.innerHTML = '';
+        if (!window.diagSecundarios.length) {
+            diagList.innerHTML = '<small class="text-muted" id="diagSecEmpty">Sin diagnósticos secundarios agregados.</small>';
+            return;
+        }
+        window.diagSecundarios.forEach((d, i) => {
+            const chip = document.createElement('span');
+            chip.className = 'badge bg-light text-dark border d-inline-flex align-items-center gap-1';
+            chip.innerHTML = `<span>${d}</span><button type="button" class="btn-close btn-close-sm" style="font-size:.6rem;" aria-label="Quitar"></button>`;
+            chip.querySelector('button').addEventListener('click', () => {
+                window.diagSecundarios.splice(i, 1); renderDiagSec();
+            });
+            diagList.appendChild(chip);
+        });
+    }
+    function addDiagSec() {
+        const v = diagInput.value.trim();
+        if (!v) return;
+        window.diagSecundarios.push(v);
+        diagInput.value = ''; diagInput.focus(); renderDiagSec();
+    }
+    if (addBtn) {
+        addBtn.addEventListener('click', addDiagSec);
+        diagInput.addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); addDiagSec(); } });
+        renderDiagSec();
+    }
+
+    // 4. Récipe rápido
+    window.recipeMeds = [];
+    const mN = $('medNombre'), mD = $('medDosis'), mF = $('medFrecuencia'), mDu = $('medDuracion');
+    const recipeList = $('recipeList'), recipeCount = $('recipeCount');
+    function renderRecipe() {
+        recipeList.innerHTML = '';
+        recipeCount.textContent = window.recipeMeds.length + ' medicamento' + (window.recipeMeds.length === 1 ? '' : 's');
+        if (!window.recipeMeds.length) {
+            recipeList.innerHTML = '<li class="text-center text-muted small border border-dashed rounded py-3">Agregue medicamentos para armar el récipe.</li>';
+            return;
+        }
+        window.recipeMeds.forEach((m, i) => {
+            const li = document.createElement('li');
+            li.className = 'd-flex justify-content-between align-items-center border rounded px-2 py-1 mb-1 bg-light small';
+            li.innerHTML = `<div><strong>${m.nombre}</strong> <span class="text-muted">${m.dosis} · ${m.frecuencia} · ${m.duracion}</span></div>
+                            <button type="button" class="btn btn-sm btn-outline-danger py-0"><i class="fas fa-times"></i></button>`;
+            li.querySelector('button').addEventListener('click', () => {
+                window.recipeMeds.splice(i, 1); renderRecipe();
+            });
+            recipeList.appendChild(li);
+        });
+    }
+    const addMedBtn = $('addMedBtn');
+    if (addMedBtn) {
+        addMedBtn.addEventListener('click', function(){
+            const nombre = mN.value.trim();
+            if (!nombre) { mN.focus(); return; }
+            window.recipeMeds.push({
+                nombre,
+                dosis: mD.value.trim() || 'Según indicación',
+                frecuencia: mF.value.trim() || 'Según indicación',
+                duracion: mDu.value.trim() || 'Continuo'
+            });
+            mN.value = mD.value = mF.value = mDu.value = '';
+            mN.focus(); renderRecipe();
+        });
+        [mD, mF, mDu].forEach(el => el.addEventListener('keydown', e => {
+            if (e.key === 'Enter') { e.preventDefault(); addMedBtn.click(); }
+        }));
+        renderRecipe();
+    }
+})();
+</script>
 {% endblock %}

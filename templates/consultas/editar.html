@@ -1,0 +1,212 @@
+{% extends "base.html" %}
+
+{% block title %}Editar Consulta{% endblock %}
+
+{% block content %}
+<div class="container-fluid">
+    <div class="d-flex justify-content-between flex-wrap flex-md-nowrap align-items-center pt-3 pb-2 mb-3 border-bottom">
+        <h1 class="h2"><i class="fas fa-edit me-2"></i>Editar Consulta #{{ consulta.id }}</h1>
+        <div class="btn-toolbar mb-2 mb-md-0">
+            <a href="{{ url_for('consultas') }}" class="btn btn-secondary">
+                <i class="fas fa-arrow-left me-2"></i>Volver a Consultas
+            </a>
+        </div>
+    </div>
+
+    <div class="row">
+        <div class="col-12">
+            <div class="card shadow">
+                <div class="card-header">
+                    <h5 class="mb-0"><i class="fas fa-stethoscope me-2"></i>Información de la Consulta</h5>
+                </div>
+                <div class="card-body">
+                    <form method="POST" class="needs-validation" novalidate>
+                        <div class="row">
+                            <div class="col-md-6 mb-3">
+                                <label for="paciente_id" class="form-label">
+                                    <i class="fas fa-user-injured me-2"></i>Paciente *
+                                </label>
+                                <select class="form-select" id="paciente_id" name="paciente_id" required>
+                                    {% for paciente in pacientes %}
+                                    <option value="{{ paciente.id }}" {% if paciente.id == consulta.paciente_id %}selected{% endif %}>
+                                        {{ paciente.nombre }} {{ paciente.apellido }} - Cédula/RIF: {{ paciente.dni }}
+                                    </option>
+                                    {% endfor %}
+                                </select>
+                                <div class="invalid-feedback">Por favor selecciona un paciente.</div>
+                            </div>
+                            <div class="col-md-6 mb-3">
+                                <label for="medico_id" class="form-label">
+                                    <i class="fas fa-user-md me-2"></i>Médico Atendiente *
+                                </label>
+                                <select class="form-select" id="medico_id" name="medico_id" required>
+                                    {% for medico in medicos %}
+                                    <option value="{{ medico.id }}" {% if medico.id == consulta.medico_id %}selected{% endif %}>
+                                        Dr. {{ medico.nombre }} {{ medico.apellido }} - {{ medico.especialidad }}
+                                    </option>
+                                    {% endfor %}
+                                </select>
+                                <div class="invalid-feedback">Por favor selecciona un médico.</div>
+                            </div>
+                        </div>
+
+                        <div class="row">
+                            <div class="col-md-4 mb-3">
+                                <label for="tipo_consulta" class="form-label">
+                                    <i class="fas fa-tags me-2"></i>Tipo de Consulta
+                                </label>
+                                <select class="form-select" id="tipo_consulta" name="tipo_consulta" onchange="cargarTarifas()">
+                                    <option value="" {% if not consulta.tipo_consulta %}selected{% endif %}>Sin tarifa (manual)</option>
+                                    <option value="consulta_general" {% if consulta.tipo_consulta == 'consulta_general' %}selected{% endif %}>Consulta General</option>
+                                    <option value="consulta_especializada" {% if consulta.tipo_consulta == 'consulta_especializada' %}selected{% endif %}>Consulta Especializada</option>
+                                </select>
+                            </div>
+                            <div class="col-md-5 mb-3">
+                                <label for="tarifa_id" class="form-label">
+                                    <i class="fas fa-dollar-sign me-2"></i>Tarifa de Servicio
+                                </label>
+                                <select class="form-select" id="tarifa_id" name="tarifa_id">
+                                    <option value="">— Seleccione tipo primero —</option>
+                                </select>
+                                <small class="text-muted" id="precioTarifaHint"></small>
+                            </div>
+                            <div class="col-md-3 mb-3">
+                                <label class="form-label fw-semibold">Precio consulta (USD)</label>
+                                <div class="input-group">
+                                    <span class="input-group-text">$</span>
+                                    <input type="text" id="precio_consulta_display" class="form-control" readonly
+                                           value="{{ '%.2f'|format(consulta.precio_consulta) if consulta.precio_consulta else '' }}">
+                                </div>
+                                <small class="text-muted">Precio actual: <strong>${{ '%.2f'|format(consulta.precio_consulta) if consulta.precio_consulta else '0.00' }}</strong></small>
+                            </div>
+                        </div>
+
+                        <div class="mb-3">
+                            <label for="motivo" class="form-label">
+                                <i class="fas fa-question-circle me-2"></i>Motivo de la Consulta *
+                            </label>
+                            <textarea class="form-control" id="motivo" name="motivo" rows="3" required>{{ consulta.motivo }}</textarea>
+                            <div class="invalid-feedback">Por favor describe el motivo de la consulta.</div>
+                        </div>
+
+                        <div class="row">
+                            <div class="col-md-6 mb-3">
+                                <label for="examenes_realizados" class="form-label">
+                                    <i class="fas fa-flask me-2"></i>Exámenes Realizados
+                                </label>
+                                <textarea class="form-control" id="examenes_realizados" name="examenes_realizados" rows="3"
+                                          placeholder="Exámenes realizados durante la consulta...">{{ consulta.examenes_realizados or '' }}</textarea>
+                            </div>
+                            <div class="col-md-6 mb-3">
+                                <label for="tratamiento_aplicado" class="form-label">
+                                    <i class="fas fa-heartbeat me-2"></i>Tratamiento Aplicado
+                                </label>
+                                <textarea class="form-control" id="tratamiento_aplicado" name="tratamiento_aplicado" rows="3"
+                                          placeholder="Tratamiento, medicamentos e indicaciones...">{{ consulta.tratamiento_aplicado or '' }}</textarea>
+                                <small class="text-muted">Si se completa, la consulta deja de aparecer como pendiente.</small>
+                            </div>
+                        </div>
+
+                        <div class="row">
+                            <div class="col-md-6 mb-3">
+                                <label for="observaciones" class="form-label">
+                                    <i class="fas fa-clipboard me-2"></i>Observaciones
+                                </label>
+                                <textarea class="form-control" id="observaciones" name="observaciones" rows="3"
+                                          placeholder="Observaciones adicionales del médico...">{{ consulta.observaciones or '' }}</textarea>
+                            </div>
+                            <div class="col-md-6 mb-3">
+                                <label for="ordenes_medicas" class="form-label">
+                                    <i class="fas fa-prescription me-2"></i>Órdenes Médicas
+                                </label>
+                                <textarea class="form-control" id="ordenes_medicas" name="ordenes_medicas" rows="3"
+                                          placeholder="Órdenes médicas, recetas, indicaciones...">{{ consulta.ordenes_medicas or '' }}</textarea>
+                            </div>
+                        </div>
+
+                        <div class="row mt-4">
+                            <div class="col-12 text-center">
+                                <div class="d-flex justify-content-center flex-wrap gap-2">
+                                    <button type="submit" class="btn btn-success btn-lg">
+                                        <i class="fas fa-save me-2"></i>Guardar Cambios
+                                    </button>
+                                    <a href="{{ url_for('consultas') }}" class="btn btn-secondary btn-lg">
+                                        <i class="fas fa-times me-2"></i>Cancelar
+                                    </a>
+                                    <a href="{{ url_for('ver_consulta', id=consulta.id) }}" class="btn btn-info btn-lg">
+                                        <i class="fas fa-eye me-2"></i>Ver Detalle
+                                    </a>
+                                </div>
+                            </div>
+                        </div>
+                    </form>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+const tarifaActualId = {{ consulta.tarifa_id or 'null' }};
+const precioActual = {{ consulta.precio_consulta or 'null' }};
+
+async function cargarTarifas() {
+    const tipo = document.getElementById('tipo_consulta').value;
+    const sel = document.getElementById('tarifa_id');
+    const hint = document.getElementById('precioTarifaHint');
+    if (!tipo) {
+        sel.innerHTML = '<option value="">— Seleccione tipo primero —</option>';
+        hint.textContent = '';
+        return;
+    }
+    sel.innerHTML = '<option value="">— Cargando... —</option>';
+    try {
+        const resp = await fetch(`/contabilidad/tarifas/api/lista?categoria=${tipo}`);
+        const tarifas = await resp.json();
+        sel.innerHTML = '<option value="">— Seleccione tarifa —</option>';
+        tarifas.forEach(t => {
+            const opt = document.createElement('option');
+            opt.value = t.id;
+            opt.textContent = `${t.nombre} — $${t.precio_base.toFixed(2)}`;
+            opt.dataset.base = t.precio_base;
+            sel.appendChild(opt);
+        });
+        if (!tarifas.length) {
+            sel.innerHTML = '<option value="">— Sin tarifas en esta categoría —</option>';
+            hint.textContent = 'No hay tarifas configuradas.';
+        }
+        // Preseleccionar la tarifa actual si pertenece a esta categoría
+        if (tarifaActualId) {
+            const existe = [...sel.options].some(o => o.value == tarifaActualId);
+            if (existe) {
+                sel.value = tarifaActualId;
+                hint.textContent = 'Tarifa actual de la consulta.';
+            }
+        }
+    } catch (e) {
+        sel.innerHTML = '<option value="">— Error al cargar —</option>';
+    }
+}
+
+function mostrarPrecioTarifa() {
+    const sel = document.getElementById('tarifa_id');
+    const opt = sel.options[sel.selectedIndex];
+    const disp = document.getElementById('precio_consulta_display');
+    if (opt && opt.value && opt.dataset.base) {
+        disp.value = parseFloat(opt.dataset.base).toFixed(2);
+    } else if (precioActual && !sel.value) {
+        disp.value = precioActual.toFixed(2);
+    } else {
+        disp.value = '';
+    }
+}
+
+document.getElementById('tarifa_id').addEventListener('change', mostrarPrecioTarifa);
+// Cargar tarifas al inicio si la consulta ya tiene tipo
+document.addEventListener('DOMContentLoaded', function(){
+    if (document.getElementById('tipo_consulta').value) cargarTarifas();
+});
+</script>
+{% endblock %}

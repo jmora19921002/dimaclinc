@@ -328,7 +328,9 @@ def asegurar_esquema_fiscal():
 # Núcleo de negocio: MULTIPAGO + IGTF
 # ---------------------------------------------------------------------------
 def _caja_para_moneda(moneda):
-    return (Caja.query.filter_by(activo=True, moneda=moneda).first()
+    # Las cajas usan 'Bs'/'USD'; el pago llega como 'VES'/'USD'
+    moneda_caja = 'USD' if (moneda or '').upper() == 'USD' else 'Bs'
+    return (Caja.query.filter_by(activo=True, moneda=moneda_caja).first()
             or Caja.query.filter_by(activo=True).first())
 
 
@@ -353,7 +355,7 @@ def calcular_igtf(metodo_pago, monto_moneda, moneda):
 
 def _registrar_igtf(factura, metodo, igtf_usd, igtf_moneda, moneda, referencia):
     """Caja recibe el IGTF; pasivo fiscal (2.1.02.02) por asiento automático."""
-    caja = _caja_para_moneda('USD' if moneda == 'USD' else 'VES')
+    caja = _caja_para_moneda('USD' if moneda == 'USD' else 'Bs')
     if not caja or igtf_moneda <= 0:
         return None
     try:
@@ -498,7 +500,8 @@ def procesar_multipago(factura, filas, usuario_id):
             _asiento, _mov = financiar_pago_cobro(
                 legado, factura,
                 caja_id=caja_id if destino == 'caja' else None,
-                cuenta_bancaria_id=cuenta_id if destino == 'banco' else None)
+                cuenta_bancaria_id=cuenta_id if destino == 'banco' else None,
+                detalle=detalle)
             if destino and not (_asiento or _mov):
                 avisos.append(
                     f'{fila["metodo_pago"]}: no se generó asiento/movimiento '

@@ -1,157 +1,400 @@
 {% extends "base.html" %}
 
-{% block title %}Nueva Emergencia - Medisoft{% endblock %}
+{% block title %}{{ 'Editar' if emergencia else 'Nueva' }} Emergencia - DimaClinic{% endblock %}
 
 {% block content %}
+{% set editando = emergencia is defined and emergencia %}
+{% set sv = (datos.signos_vitales if datos is defined and datos.signos_vitales is defined else {}) %}
+<style>
+.emg-section { background:#fff; border:1px solid #e5e7eb; border-radius:1rem; overflow:hidden; margin-bottom:1.25rem; }
+.emg-section > .emg-head { padding:.85rem 1.25rem; border-bottom:1px solid #f1f5f9; background:#f9fafb; display:flex; align-items:center; justify-content:space-between; gap:.5rem; }
+.emg-section > .emg-body { padding:1.25rem; }
+.emg-label { font-size:.78rem; font-weight:600; color:#374151; margin-bottom:.4rem; display:block; }
+.emg-req { color:#dc2626; }
+.emg-input, .emg-select, .emg-textarea { width:100%; border:1px solid #d1d5db; border-radius:.6rem; padding:.55rem .8rem; font-size:.875rem; background:#fff; transition:border-color .15s, box-shadow .15s; }
+.emg-input:focus, .emg-select:focus, .emg-textarea:focus { outline:none; border-color:#dc2626; box-shadow:0 0 0 3px rgba(220,38,38,.12); }
+.emg-vital { border:1px solid #e5e7eb; border-radius:.75rem; padding:.75rem; background:#fff; }
+.emg-vital input { width:100%; border:1px solid #d1d5db; border-radius:.5rem; padding:.45rem .6rem; font-size:.85rem; }
+.emg-vital input:focus { outline:none; border-color:#dc2626; }
+.triage-btn { padding:.4rem .9rem; border-radius:9999px; font-size:.75rem; font-weight:600; border:1px solid transparent; cursor:pointer; transition:all .15s; display:inline-flex; align-items:center; gap:.4rem; white-space:nowrap; }
+.triage-btn .dot { width:.5rem; height:.5rem; border-radius:50%; }
+.med-card { border:1px solid #e5e7eb; border-radius:.75rem; padding:.7rem .85rem; transition:all .15s; }
+.med-card.sel { border-color:#fca5a5; background:#fef2f2; }
+.med-card.oos { background:#fff7ed; border-color:#fed7aa; }
+.chk-icon { width:1.25rem; height:1.25rem; border-radius:50%; border:1px solid #d1d5db; display:inline-flex; align-items:center; justify-content:center; flex-shrink:0; transition:all .15s; }
+.chk-done .chk-icon { background:#dc2626; border-color:#dc2626; }
+.chk-done .chk-icon i { opacity:1 !important; color:#fff; }
+.chk-done span.lbl { color:#111827; }
+.side-card { background:#fff; border:1px solid #e5e7eb; border-radius:1rem; overflow:hidden; margin-bottom:1.25rem; }
+.side-card .side-head { padding:.7rem 1rem; border-bottom:1px solid #f1f5f9; background:#f9fafb; display:flex; align-items:center; justify-content:space-between; }
+.side-card .side-body { padding:1rem; }
+.item-scroll { max-height:380px; overflow-y:auto; }
+.mini-input { width:100%; border:1px solid #d1d5db; border-radius:.45rem; padding:.3rem .5rem; font-size:.75rem; }
+.mini-input:focus { outline:none; border-color:#dc2626; }
+.mini-select { width:100%; border:1px solid #d1d5db; border-radius:.45rem; padding:.3rem .4rem; font-size:.75rem; background:#fff; }
+.badge-stock { font-size:.68rem; font-weight:600; padding:.1rem .45rem; border-radius:9999px; }
+</style>
+
 <div class="container-fluid">
-    <div class="d-flex justify-content-between align-items-center mb-4">
-        <h2><i class="fas fa-ambulance text-danger me-2"></i>Nueva Emergencia</h2>
-    <a href="{{ url_for('buscar_emergencias') }}" class="btn btn-outline-secondary">
-            <i class="fas fa-arrow-left me-2"></i>Volver
-        </a>
-    </div>
-
-    <div class="row">
-        <div class="col-lg-8">
-            <div class="card">
-                <div class="card-header bg-danger text-white">
-                    <h5 class="mb-0"><i class="fas fa-exclamation-triangle me-2"></i>Registro de Emergencia</h5>
-                </div>
-                <div class="card-body">
-                    <form method="POST" action="{{ url_for('nueva_emergencia') }}" onsubmit="capturarMedicamentosInsumos(event)">
-                        <div class="row">
-                            <div class="col-md-6 mb-3">
-                                <label for="paciente_id" class="form-label d-flex justify-content-between align-items-center">
-                                    Paciente *
-                                    <button type="button" class="btn btn-sm btn-outline-primary" data-bs-toggle="modal" data-bs-target="#modalNuevoPaciente">
-                                        <i class="fas fa-user-plus me-1"></i>Registrar paciente
-                                    </button>
-                                </label>
-                                <select class="form-select" id="paciente_id" name="paciente_id" required>
-                                    <option value="">Seleccionar paciente</option>
-                                    {% for paciente in pacientes %}
-                                    <option value="{{ paciente.id }}">
-                                        {{ paciente.apellido }}, {{ paciente.nombre }} - Cédula/RIF: {{ paciente.dni }}
-                                    </option>
-                                    {% endfor %}
-                                </select>
-                            </div>
-                            <div class="col-md-6 mb-3">
-                                <label for="medico_id" class="form-label">Médico Atendiente *</label>
-                                <select class="form-select" id="medico_id" name="medico_id" required>
-                                    <option value="">Seleccionar médico</option>
-                                    {% for medico in medicos %}
-                                    <option value="{{ medico.id }}">
-                                        Dr. {{ medico.apellido }} - {{ medico.especialidad }}
-                                    </option>
-                                    {% endfor %}
-                                </select>
-                            </div>
-                        </div>
-
-                        <div class="mb-3">
-                            <label for="motivo" class="form-label">Motivo de Emergencia *</label>
-                            <textarea class="form-control" id="motivo" name="motivo" rows="3" 
-                                      placeholder="Describa el motivo de la emergencia..." required></textarea>
-                        </div>
-
-                        <div class="row">
-                            <div class="col-md-6 mb-3">
-                                <label for="medicamentos_aplicados" class="form-label">Medicamentos Aplicados</label>
-                                <input type="text" class="form-control mb-2" placeholder="Buscar medicamentos..." onkeyup="filtrarMedicamentos(this.value)">
-                                <div class="border p-3 rounded" style="max-height:150px; overflow-y:auto;" id="listaMedicamentos">
-                                    {% for medicamento in medicamentos %}
-                                    <div class="form-check item-medicamento">
-                                        <input class="form-check-input" type="checkbox" name="medicamento_{{ medicamento.id }}" id="medicamento_{{ medicamento.id }}" value="{{ medicamento.id }}">
-                                        <label class="form-check-label" for="medicamento_{{ medicamento.id }}">
-                                            {{ medicamento.nombre }} <small class="text-muted">({{ medicamento.stock }} disponibles)</small>
-                                        </label>
-                                    </div>
-                                    {% endfor %}
-                                </div>
-                                <input type="hidden" name="medicamentos_seleccionados" id="medicamentosSeleccionados">
-                            </div>
-                            <div class="col-md-6 mb-3">
-                                <label for="instrumentos_aplicados" class="form-label">Instrumentos Utilizados</label>
-                                <input type="text" class="form-control mb-2" placeholder="Buscar insumos..." onkeyup="filtrarInsumos(this.value)">
-                                <div class="border p-3 rounded" style="max-height:150px; overflow-y:auto;" id="listaInsumos">
-                                    {% for insumo in insumos %}
-                                    <div class="form-check item-insumo">
-                                        <input class="form-check-input" type="checkbox" name="insumo_{{ insumo.id }}" id="insumo_{{ insumo.id }}" value="{{ insumo.id }}">
-                                        <label class="form-check-label" for="insumo_{{ insumo.id }}">
-                                            {{ insumo.nombre }} <small class="text-muted">({{ insumo.cantidad_actual }} disponibles)</small>
-                                        </label>
-                                    </div>
-                                    {% endfor %}
-                                </div>
-                                <input type="hidden" name="insumos_seleccionados" id="insumosSeleccionados">
-                            </div>
-                        </div>
-
-                        <div class="row">
-                            <div class="col-md-6 mb-3">
-                                <label for="tiempo_observacion" class="form-label">Tiempo de Observación</label>
-                                <input type="text" class="form-control" id="tiempo_observacion" name="tiempo_observacion" 
-                                       placeholder="Ej: 2 horas, 30 minutos">
-                            </div>
-                            <div class="col-md-6 mb-3">
-                                <div class="form-check mt-4">
-                                    <input class="form-check-input" type="checkbox" id="tratamiento_aplicado" name="tratamiento_aplicado">
-                                    <label class="form-check-label" for="tratamiento_aplicado">
-                                        Tratamiento Aplicado
-                                    </label>
-                                </div>
-                            </div>
-                        </div>
-
-                        <div class="mb-3">
-                            <label for="observaciones" class="form-label">Observaciones Adicionales</label>
-                            <textarea class="form-control" id="observaciones" name="observaciones" 
-                                      rows="4" placeholder="Observaciones importantes, estado del paciente, etc..."></textarea>
-                        </div>
-
-                        <div class="d-grid gap-2 d-md-flex justify-content-md-end">
-                            <button type="submit" class="btn btn-danger btn-lg">
-                                <i class="fas fa-save me-2"></i>Registrar Emergencia
-                            </button>
-                        </div>
-                    </form>
-                </div>
+    <!-- Cabecera -->
+    <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-3">
+        <div class="d-flex align-items-center gap-3">
+            <div class="rounded-3 bg-danger text-white d-flex align-items-center justify-content-center" style="width:42px;height:42px;">
+                <i class="fas fa-ambulance"></i>
+            </div>
+            <div>
+                <h4 class="mb-0 fw-bold">{{ 'Editar Emergencia' if editando else 'Nueva Emergencia' }}</h4>
+                <small class="text-muted">DimaClinic · Módulo de Atención de Urgencias</small>
             </div>
         </div>
+        <div class="d-flex align-items-center gap-2">
+            <span id="headerTriageBadge" class="badge border" style="background:#fee2e2;color:#b91c1c;border-color:#fecaca;">
+                <span class="dot d-inline-block rounded-circle me-1" style="width:8px;height:8px;background:#dc2626;"></span>I - Resucitación
+            </span>
+            <span class="text-muted small"><i class="fas fa-clock me-1 text-danger"></i><span id="liveClock">--:--</span></span>
+            <a href="{{ url_for('buscar_emergencias') }}" class="btn btn-sm btn-outline-secondary">
+                <i class="fas fa-arrow-left me-1"></i>Volver
+            </a>
+        </div>
+    </div>
 
-        <div class="col-lg-4">
-            <div class="card">
-                <div class="card-header bg-info text-white">
-                    <h6 class="mb-0"><i class="fas fa-info-circle me-2"></i>Información Importante</h6>
-                </div>
-                <div class="card-body">
-                    <div class="alert alert-warning">
-                        <i class="fas fa-exclamation-triangle me-2"></i>
-                        <strong>Emergencia:</strong> Registre inmediatamente toda la información disponible.
+    <!-- Selector de triage -->
+    <div class="d-flex flex-wrap align-items-center gap-2 mb-4">
+        <span class="small fw-semibold text-muted me-1">Prioridad:</span>
+        <button type="button" class="triage-btn" data-triage="red" style="background:#dc2626;color:#fff;border-color:#dc2626;">
+            <span class="dot" style="background:#fff;"></span>Rojo (I)
+        </button>
+        <button type="button" class="triage-btn" data-triage="orange" style="background:#fff;color:#c2410c;border-color:#fed7aa;">
+            <span class="dot" style="background:#ea580c;"></span>Naranja (II)
+        </button>
+        <button type="button" class="triage-btn" data-triage="yellow" style="background:#fff;color:#b45309;border-color:#fde68a;">
+            <span class="dot" style="background:#f59e0b;"></span>Amarillo (III)
+        </button>
+        <button type="button" class="triage-btn" data-triage="green" style="background:#fff;color:#047857;border-color:#a7f3d0;">
+            <span class="dot" style="background:#10b981;"></span>Verde (IV)
+        </button>
+    </div>
+
+    <form method="POST" action="{{ url_for('editar_emergencia', id=emergencia.id) if editando else url_for('nueva_emergencia') }}" id="emgForm" onsubmit="prepararEnvio(event)">
+        <div class="row">
+            <!-- ============ COLUMNA IZQUIERDA ============ -->
+            <div class="col-lg-8">
+
+                <!-- 1. Admisión Rápida -->
+                <section class="emg-section">
+                    <div class="emg-head">
+                        <div class="d-flex align-items-center gap-2">
+                            <i class="fas fa-user-plus text-danger"></i>
+                            <h6 class="mb-0 fw-semibold">1. Admisión Rápida</h6>
+                        </div>
+                        <small class="text-muted">Los campos con * son obligatorios</small>
                     </div>
-                    <ul class="list-unstyled">
-                        <li class="mb-2">
-                            <i class="fas fa-check text-success me-2"></i>
-                            Complete todos los campos obligatorios
-                        </li>
-                        <li class="mb-2">
-                            <i class="fas fa-check text-success me-2"></i>
-                            Describa detalladamente el motivo
-                        </li>
-                        <li class="mb-2">
-                            <i class="fas fa-check text-success me-2"></i>
-                            Registre medicamentos e instrumentos
-                        </li>
-                        <li class="mb-2">
-                            <i class="fas fa-check text-success me-2"></i>
-                            Incluya observaciones relevantes
-                        </li>
-                    </ul>
+                    <div class="emg-body">
+                        <div class="mb-3">
+                            <label class="emg-label d-flex justify-content-between align-items-center">
+                                Paciente <span class="emg-req">*</span>
+                                <button type="button" class="btn btn-sm btn-outline-primary" data-bs-toggle="modal" data-bs-target="#modalNuevoPaciente">
+                                    <i class="fas fa-user-plus me-1"></i>Registrar paciente
+                                </button>
+                            </label>
+                            <select class="form-select" id="paciente_id" name="paciente_id" required>
+                                <option value="">Seleccionar paciente...</option>
+                                {% for paciente in pacientes %}
+                                <option value="{{ paciente.id }}" {% if editando and paciente.id == emergencia.paciente_id %}selected{% endif %}>
+                                    {{ paciente.apellido }}, {{ paciente.nombre }} - Cédula/RIF: {{ paciente.dni }}
+                                </option>
+                                {% endfor %}
+                            </select>
+                            <div id="nnAlert" class="alert alert-warning py-2 px-3 mt-2 mb-0 small d-none">
+                                <i class="fas fa-exclamation-triangle me-1"></i>
+                                <strong>Modo Ingreso NN:</strong> seleccione "Registrar paciente" para crear la ficha temporal sin datos filiatorios.
+                            </div>
+                        </div>
+                        <div class="row g-3">
+                            <div class="col-md-6">
+                                <label for="medico_id" class="emg-label">Médico Atendiente <span class="emg-req">*</span></label>
+                                <select class="form-select" id="medico_id" name="medico_id" required>
+                                    <option value="">Seleccionar médico...</option>
+                                    {% for medico in medicos %}
+                                    <option value="{{ medico.id }}" {% if editando and medico.id == emergencia.medico_id %}selected{% endif %}>Dr(a). {{ medico.nombre }} {{ medico.apellido }} - {{ medico.especialidad }}</option>
+                                    {% endfor %}
+                                </select>
+                            </div>
+                            <div class="col-md-6">
+                                <label for="prioridad" class="emg-label">Nivel de Triage</label>
+                                <input type="hidden" name="prioridad" id="prioridad" value="rojo">
+                                <select class="form-select" id="prioridadSelect" disabled>
+                                    <option value="rojo">I - Resucitación</option>
+                                    <option value="orange">II - Emergencia</option>
+                                    <option value="yellow">III - Urgente</option>
+                                    <option value="green">IV - Menor</option>
+                                </select>
+                                <small class="text-muted">Use los botones de prioridad de arriba.</small>
+                            </div>
+                        </div>
+                    </div>
+                </section>
+
+                <!-- 2. Triage y Signos Vitales -->
+                <section class="emg-section">
+                    <div class="emg-head">
+                        <div class="d-flex align-items-center gap-2">
+                            <i class="fas fa-heartbeat text-danger"></i>
+                            <h6 class="mb-0 fw-semibold">2. Triage y Signos Vitales</h6>
+                        </div>
+                        <small class="text-muted">Registro rápido al ingreso</small>
+                    </div>
+                    <div class="emg-body">
+                        <div class="row g-3">
+                            <div class="col-6 col-md-4"><div class="emg-vital"><label class="emg-label">PA (mmHg)</label><input type="text" id="sv_pa" placeholder="120/80" value="{{ sv.pa or '' if editando }}"></div></div>
+                            <div class="col-6 col-md-4"><div class="emg-vital"><label class="emg-label">FC (lpm)</label><input type="number" id="sv_fc" min="0" placeholder="78" value="{{ sv.fc or '' if editando }}"></div></div>
+                            <div class="col-6 col-md-4"><div class="emg-vital"><label class="emg-label">FR (rpm)</label><input type="number" id="sv_fr" min="0" placeholder="16" value="{{ sv.fr or '' if editando }}"></div></div>
+                            <div class="col-6 col-md-4"><div class="emg-vital"><label class="emg-label">SpO₂ (%)</label><input type="number" id="sv_spo2" min="0" max="100" placeholder="98" value="{{ sv.spo2 or '' if editando }}"></div></div>
+                            <div class="col-6 col-md-4"><div class="emg-vital"><label class="emg-label">Temp (°C)</label><input type="number" id="sv_temp" step="0.1" min="25" max="45" placeholder="36.8" value="{{ sv.temp or '' if editando }}"></div></div>
+                            <div class="col-6 col-md-4"><div class="emg-vital"><label class="emg-label">Dolor (0-10)</label><input type="number" id="sv_dolor" min="0" max="10" placeholder="0" value="{{ sv.dolor or '' if editando }}"></div></div>
+                        </div>
+                    </div>
+                </section>
+
+                <!-- 3. Motivo e Impresión Diagnóstica -->
+                <section class="emg-section">
+                    <div class="emg-head">
+                        <div class="d-flex align-items-center gap-2">
+                            <i class="fas fa-file-medical text-danger"></i>
+                            <h6 class="mb-0 fw-semibold">3. Motivo e Impresión Diagnóstica</h6>
+                        </div>
+                    </div>
+                    <div class="emg-body">
+                        <div class="mb-3">
+                            <label for="motivo" class="emg-label">Motivo de Emergencia <span class="emg-req">*</span></label>
+                            <textarea class="emg-textarea" id="motivo" name="motivo" rows="3" required
+                                placeholder="Describa brevemente el cuadro clínico, síntomas de ingreso, mecanismo de lesión o evento desencadenante...">{{ emergencia.motivo if editando }}</textarea>
+                        </div>
+                        <div>
+                            <label for="diagnostico" class="emg-label">Diagnóstico presuntivo / CIE-10 <small class="text-muted fw-normal">(opcional)</small></label>
+                            <input type="text" class="emg-input" id="diagnostico" name="diagnostico"
+                                value="{{ datos.diagnostico if editando and datos.diagnostico }}"
+                                placeholder="Ej: R07.4 Dolor en el pecho, no especificado...">
+                        </div>
+                    </div>
+                </section>
+
+                <!-- 4. Consumo de Medicamentos e Insumos -->
+                <section class="emg-section">
+                    <div class="emg-head">
+                        <div class="d-flex align-items-center gap-2">
+                            <i class="fas fa-pills text-danger"></i>
+                            <h6 class="mb-0 fw-semibold">4. Consumo de Medicamentos e Insumos</h6>
+                        </div>
+                        <small class="text-muted">Se descontará del inventario al registrar</small>
+                    </div>
+                    <div class="emg-body">
+                        <div class="row g-4">
+                            <div class="col-xl-6">
+                                <div class="d-flex justify-content-between align-items-center mb-2">
+                                    <h6 class="mb-0 small fw-semibold text-uppercase"><i class="fas fa-syringe text-danger me-1"></i>Medicamentos Aplicados</h6>
+                                    <div class="form-check form-check-inline mb-0">
+                                        <input class="form-check-input" type="checkbox" id="onlyInStockMeds">
+                                        <label class="form-check-label small" for="onlyInStockMeds">Solo con stock</label>
+                                    </div>
+                                </div>
+                                <input type="text" class="emg-input mb-2" id="searchMeds" placeholder="Buscar medicamento...">
+                                <div id="medsList" class="item-scroll d-flex flex-column gap-2">
+                                    {% for medicamento in medicamentos %}
+                                    {% set _md = med_det.get(medicamento.id|string) if editando else none %}
+                                    <div class="med-card {% if medicamento.stock <= 0 %}oos{% endif %}" data-stock="{{ medicamento.stock }}" data-name="{{ medicamento.nombre|lower }}">
+                                        <label class="d-flex align-items-start gap-2 mb-0 {% if medicamento.stock <= 0 %}opacity-75{% endif %}">
+                                            <input class="form-check-input mt-1 med-check" type="checkbox" name="medicamento_{{ medicamento.id }}" value="{{ medicamento.id }}"
+                                                data-id="{{ medicamento.id }}" data-nombre="{{ medicamento.nombre }}" {% if medicamento.stock <= 0 and not _md %}disabled{% endif %} {% if _md %}checked{% endif %}>
+                                            <span class="flex-grow-1">
+                                                <span class="d-block small fw-semibold">{{ medicamento.nombre }}</span>
+                                                <span class="badge-stock {% if medicamento.stock > 0 %}bg-success-subtle text-success{% else %}bg-danger-subtle text-danger{% endif %}">
+                                                    {{ medicamento.stock }} disponibles{% if medicamento.stock <= 0 %} · Sin stock{% endif %}
+                                                </span>
+                                            </span>
+                                        </label>
+                                        <div class="med-fields {% if not _md %}d-none{% endif %} mt-2 pt-2 border-top">
+                                            <div class="row g-2">
+                                                <div class="col-4"><label class="emg-label mb-1">Cantidad</label><input type="number" min="1" value="{{ _md.cantidad if _md else 1 }}" class="mini-input med-qty" data-id="{{ medicamento.id }}"></div>
+                                                <div class="col-4"><label class="emg-label mb-1">Dosis</label><input type="text" class="mini-input med-dose" data-id="{{ medicamento.id }}" value="{{ _md.dosis if _md }}" placeholder="500mg"></div>
+                                                <div class="col-4"><label class="emg-label mb-1">Vía</label>
+                                                    <select class="mini-select med-via" data-id="{{ medicamento.id }}">
+                                                        <option value="VO" {% if _md and _md.via == 'VO' %}selected{% endif %}>VO</option><option value="IV" {% if _md and _md.via == 'IV' %}selected{% endif %}>IV</option><option value="IM" {% if _md and _md.via == 'IM' %}selected{% endif %}>IM</option><option value="SC" {% if _md and _md.via == 'SC' %}selected{% endif %}>SC</option><option value="SL" {% if _md and _md.via == 'SL' %}selected{% endif %}>SL</option>
+                                                    </select>
+                                                </div>
+                                            </div>
+                                        </div>
+                                    </div>
+                                    {% endfor %}
+                                </div>
+                            </div>
+                            <div class="col-xl-6">
+                                <div class="d-flex justify-content-between align-items-center mb-2">
+                                    <h6 class="mb-0 small fw-semibold text-uppercase"><i class="fas fa-box-open text-danger me-1"></i>Instrumentos / Insumos</h6>
+                                    <small class="text-muted">Stock en sala</small>
+                                </div>
+                                <input type="text" class="emg-input mb-2" id="searchSupplies" placeholder="Buscar insumo...">
+                                <div id="suppliesList" class="item-scroll d-flex flex-column gap-2">
+                                    {% for insumo in insumos %}
+                                    {% set _ins = ins_det.get(insumo.id|string) if editando else none %}
+                                    <div class="med-card {% if insumo.stock <= 0 %}oos{% endif %}" data-stock="{{ insumo.stock }}" data-name="{{ insumo.nombre|lower }}">
+                                        <label class="d-flex align-items-start gap-2 mb-0 {% if insumo.stock <= 0 %}opacity-75{% endif %}">
+                                            <input class="form-check-input mt-1 ins-check" type="checkbox" name="insumo_{{ insumo.id }}" value="{{ insumo.id }}"
+                                                data-id="{{ insumo.id }}" data-nombre="{{ insumo.nombre }}" {% if insumo.stock <= 0 and not _ins %}disabled{% endif %} {% if _ins %}checked{% endif %}>
+                                            <span class="flex-grow-1">
+                                                <span class="d-block small fw-semibold">{{ insumo.nombre }}</span>
+                                                <span class="badge-stock {% if insumo.stock > 0 %}bg-success-subtle text-success{% else %}bg-danger-subtle text-danger{% endif %}">
+                                                    {{ insumo.stock }} disponibles{% if insumo.stock <= 0 %} · Sin stock{% endif %}
+                                                </span>
+                                            </span>
+                                        </label>
+                                        <div class="med-fields {% if not _ins %}d-none{% endif %} mt-2 pt-2 border-top">
+                                            <label class="emg-label mb-1">Cantidad</label>
+                                            <input type="number" min="1" value="{{ _ins.cantidad if _ins else 1 }}" class="mini-input ins-qty" data-id="{{ insumo.id }}">
+                                        </div>
+                                    </div>
+                                    {% endfor %}
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </section>
+
+                <!-- 5. Observación y Disposición -->
+                <section class="emg-section">
+                    <div class="emg-head">
+                        <div class="d-flex align-items-center gap-2">
+                            <i class="fas fa-clipboard-check text-danger"></i>
+                            <h6 class="mb-0 fw-semibold">5. Observación y Disposición / Egreso</h6>
+                        </div>
+                    </div>
+                    <div class="emg-body">
+                        <div class="row g-3 mb-3">
+                            <div class="col-md-6">
+                                <label for="tiempo_observacion" class="emg-label">Tiempo de Observación</label>
+                                <input type="text" class="emg-input" id="tiempo_observacion" name="tiempo_observacion" value="{{ emergencia.tiempo_observacion if editando }}" placeholder="Ej: 2 horas, 30 minutos">
+                            </div>
+                            <div class="col-md-6">
+                                <label for="destino" class="emg-label">Destino / Disposición</label>
+                                <select class="form-select" id="destino" name="destino">
+                                    <option value="En observación" {% if editando and datos.destino == 'En observación' %}selected{% endif %}>En observación</option>
+                                    <option value="Alta a domicilio" {% if editando and datos.destino == 'Alta a domicilio' %}selected{% endif %}>Alta a domicilio</option>
+                                    <option value="Hospitalización" {% if editando and datos.destino == 'Hospitalización' %}selected{% endif %}>Hospitalización</option>
+                                    <option value="Quirófano" {% if editando and datos.destino == 'Quirófano' %}selected{% endif %}>Quirófano</option>
+                                    <option value="Traslado / Referencia" {% if editando and datos.destino == 'Traslado / Referencia' %}selected{% endif %}>Traslado / Referencia</option>
+                                </select>
+                            </div>
+                        </div>
+                        <div class="mb-3">
+                            <label for="tratamiento_aplicado" class="emg-label d-flex align-items-center gap-2">
+                                <input type="checkbox" class="form-check-input mt-0" id="tratamiento_aplicado" name="tratamiento_aplicado" {% if editando and emergencia.tratamiento_aplicado %}checked{% endif %}>
+                                Tratamiento Aplicado
+                            </label>
+                        </div>
+                        <div>
+                            <label for="observaciones" class="emg-label">Observaciones Adicionales</label>
+                            <textarea class="emg-textarea" id="observaciones" name="observaciones" rows="3"
+                                placeholder="Evolución clínica, respuesta al tratamiento, entrega de pertenencias o indicaciones al familiar...">{{ emergencia.observaciones if editando }}</textarea>
+                        </div>
+                    </div>
+                </section>
+            </div>
+
+            <!-- ============ COLUMNA DERECHA ============ -->
+            <div class="col-lg-4">
+                <div class="sticky-top" style="top:1rem;">
+                    <!-- Estado / Triage -->
+                    <div class="side-card">
+                        <div class="side-body d-flex align-items-center justify-content-between gap-2">
+                            <div>
+                                <p class="text-uppercase text-muted mb-1" style="font-size:.68rem;letter-spacing:.05em;">Nivel de Triage</p>
+                                <p id="sideTriageTitle" class="mb-0 fw-bold text-danger">I - Resucitación</p>
+                            </div>
+                            <span id="sideTriagePill" class="badge border" style="background:#fee2e2;color:#b91c1c;border-color:#fecaca;">Atención inmediata</span>
+                        </div>
+                    </div>
+
+                    <!-- Alerta clínica -->
+                    <div class="side-card">
+                        <div class="side-head">
+                            <div class="d-flex align-items-center gap-2">
+                                <i class="fas fa-shield-alt text-danger"></i>
+                                <h6 class="mb-0 small fw-bold text-uppercase">Alerta Clínica</h6>
+                            </div>
+                        </div>
+                        <div class="side-body">
+                            <div id="allergyDisplay" class="rounded p-2 px-3 small d-none" style="background:#fef2f2;border:1px solid #fecaca;color:#991b1b;">
+                                <i class="fas fa-exclamation-circle me-1"></i>
+                                <strong>Alergia reportada:</strong> <span id="allergyText"></span>
+                            </div>
+                            <p id="allergyEmpty" class="small text-muted mb-0">Seleccione un paciente para ver alergias y grupo sanguíneo.</p>
+                            <div class="d-flex align-items-center justify-content-between pt-2 mt-2 border-top">
+                                <span class="small text-muted"><i class="fas fa-tint text-danger me-1"></i>Grupo sanguíneo</span>
+                                <select id="grupo_sanguineo" class="form-select form-select-sm" style="width:auto;">
+                                    <option value="">—</option>
+                                    <option>O+</option><option>O-</option><option>A+</option><option>A-</option>
+                                    <option>B+</option><option>B-</option><option>AB+</option><option>AB-</option>
+                                    <option>Desconocido</option>
+                                </select>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Resumen de consumo -->
+                    <div class="side-card">
+                        <div class="side-head">
+                            <div class="d-flex align-items-center gap-2">
+                                <i class="fas fa-shopping-bag text-danger"></i>
+                                <h6 class="mb-0 small fw-bold text-uppercase">Resumen de Consumo</h6>
+                            </div>
+                            <span id="summaryTotalCount" class="badge bg-secondary">0 ítems</span>
+                        </div>
+                        <div class="side-body">
+                            <div id="outOfStockWarning" class="alert alert-warning py-2 px-2 small d-none mb-2">
+                                <i class="fas fa-exclamation-triangle me-1"></i>Hay ítems <strong>sin stock</strong> deshabilitados.
+                            </div>
+                            <div id="summaryContent" class="small">
+                                <p class="text-muted fst-italic text-center py-3 mb-0">Aún no ha seleccionado medicamentos ni insumos.</p>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Checklist -->
+                    <div class="side-card">
+                        <div class="side-head">
+                            <div class="d-flex align-items-center gap-2">
+                                <i class="fas fa-clipboard-list text-danger"></i>
+                                <h6 class="mb-0 small fw-bold text-uppercase">Checklist Rápido</h6>
+                            </div>
+                            <span id="checklistProgress" class="small fw-semibold text-muted">0/4</span>
+                        </div>
+                        <ul class="side-body list-unstyled mb-0 d-flex flex-column gap-2 small" id="checklist">
+                            <li class="d-flex align-items-center gap-2 chk" data-chk="paciente"><span class="chk-icon"><i class="fas fa-check" style="font-size:.6rem;opacity:0;"></i></span><span class="lbl">Paciente identificado</span></li>
+                            <li class="d-flex align-items-center gap-2 chk" data-chk="medico"><span class="chk-icon"><i class="fas fa-check" style="font-size:.6rem;opacity:0;"></i></span><span class="lbl">Médico atendiente asignado</span></li>
+                            <li class="d-flex align-items-center gap-2 chk" data-chk="motivo"><span class="chk-icon"><i class="fas fa-check" style="font-size:.6rem;opacity:0;"></i></span><span class="lbl">Motivo de emergencia descrito</span></li>
+                            <li class="d-flex align-items-center gap-2 chk" data-chk="vital"><span class="chk-icon"><i class="fas fa-check" style="font-size:.6rem;opacity:0;"></i></span><span class="lbl">Al menos un signo vital</span></li>
+                        </ul>
+                    </div>
                 </div>
             </div>
         </div>
-    </div>
+
+        <!-- Barra de acciones -->
+        <div class="bg-white border rounded shadow-sm mt-2 mb-4">
+            <div class="container-fluid d-flex flex-wrap align-items-center justify-content-between gap-2 py-3">
+                <a href="{{ url_for('buscar_emergencias') }}" class="btn btn-outline-secondary">
+                    <i class="fas fa-xmark me-1"></i>Cancelar
+                </a>
+                <button type="submit" class="btn btn-danger px-4">
+                    <i class="fas fa-save me-1"></i>{{ 'Guardar Cambios' if editando else 'Registrar Emergencia' }}
+                </button>
+            </div>
+        </div>
+
+        <input type="hidden" name="medicamentos_seleccionados" id="medicamentosSeleccionados">
+        <input type="hidden" name="insumos_seleccionados" id="insumosSeleccionados">
+        <input type="hidden" name="datos_adicionales" id="datosAdicionales">
+    </form>
 </div>
 
 {% include 'pacientes/_modal_nuevo.html' %}
@@ -159,66 +402,191 @@
 
 {% block scripts %}
 <script>
-function capturarMedicamentosInsumos(event) {
-    // Capturar medicamentos seleccionados
-    const medicamentosSeleccionados = [];
-    document.querySelectorAll('input[name^="medicamento_"]:checked').forEach(checkbox => {
-        const id = checkbox.value;
-        const label = document.querySelector(`label[for="medicamento_${id}"]`).textContent;
-        medicamentosSeleccionados.push({
-            id: id,
-            nombre: label.split('(')[0].trim()
-        });
-    });
-    document.getElementById('medicamentosSeleccionados').value = JSON.stringify(medicamentosSeleccionados);
-    
-    // Capturar insumos seleccionados
-    const insumosSeleccionados = [];
-    document.querySelectorAll('input[name^="insumo_"]:checked').forEach(checkbox => {
-        const id = checkbox.value;
-        const label = document.querySelector(`label[for="insumo_${id}"]`).textContent;
-        insumosSeleccionados.push({
-            id: id,
-            nombre: label.split('(')[0].trim()
-        });
-    });
-    document.getElementById('insumosSeleccionados').value = JSON.stringify(insumosSeleccionados);
-    
-    // Permitir que el formulario se envíe
-    return true;
-}
+const TRIAGE = {
+    red:    {label:'I - Resucitación', pill:'Atención inmediata', color:'#dc2626', bg:'#fee2e2', border:'#fecaca', text:'#b91c1c', dot:'#dc2626'},
+    orange: {label:'II - Emergencia',  pill:'Muy urgente (<10 min)', color:'#ea580c', bg:'#fff7ed', border:'#fed7aa', text:'#c2410c', dot:'#ea580c'},
+    yellow: {label:'III - Urgente',    pill:'Prioridad media', color:'#d97706', bg:'#fffbeb', border:'#fde68a', text:'#b45309', dot:'#f59e0b'},
+    green:  {label:'IV - Menor',       pill:'No urgente', color:'#059669', bg:'#ecfdf5', border:'#a7f3d0', text:'#047857', dot:'#10b981'},
+};
+let triageActual = 'red';
+const TRIAGE_INICIAL = {{ (datos.prioridad if editando and datos is defined and datos.prioridad else 'red')|tojson }};
 
-// Funciones de filtrado
-function filtrarMedicamentos(busqueda) {
-    const termino = busqueda.toLowerCase();
-    document.querySelectorAll('.item-medicamento').forEach(item => {
-        const texto = item.textContent.toLowerCase();
-        item.style.display = texto.includes(termino) ? '' : 'none';
-    });
-}
+function updateClock(){ const n=new Date(); document.getElementById('liveClock').textContent=n.toLocaleTimeString('es-VE',{hour:'2-digit',minute:'2-digit'}); }
+updateClock(); setInterval(updateClock,1000);
 
-function filtrarInsumos(busqueda) {
-    const termino = busqueda.toLowerCase();
-    document.querySelectorAll('.item-insumo').forEach(item => {
-        const texto = item.textContent.toLowerCase();
-        item.style.display = texto.includes(termino) ? '' : 'none';
+function setTriage(level){
+    triageActual = level;
+    const cfg = TRIAGE[level];
+    document.querySelectorAll('.triage-btn').forEach(b=>{
+        const on = b.dataset.triage === level;
+        b.style.background = on ? cfg.color : '#fff';
+        b.style.color = on ? '#fff' : cfg.text;
+        b.style.borderColor = on ? cfg.color : cfg.border;
+        b.querySelector('.dot').style.background = on ? '#fff' : cfg.dot;
     });
+    const badge = document.getElementById('headerTriageBadge');
+    badge.style.background = cfg.bg; badge.style.color = cfg.text; badge.style.borderColor = cfg.border;
+    badge.innerHTML = `<span class="dot d-inline-block rounded-circle me-1" style="width:8px;height:8px;background:${cfg.dot};"></span>${cfg.label}`;
+    document.getElementById('prioridad').value = level;
+    document.getElementById('prioridadSelect').value = level;
+    const side = document.getElementById('sideTriageTitle');
+    side.textContent = cfg.label; side.style.color = cfg.text;
+    const pill = document.getElementById('sideTriagePill');
+    pill.textContent = cfg.pill; pill.style.background = cfg.bg; pill.style.color = cfg.text; pill.style.borderColor = cfg.border;
 }
+document.querySelectorAll('.triage-btn').forEach(b=>b.addEventListener('click',()=>setTriage(b.dataset.triage)));
+setTriage(TRIAGE_INICIAL);
 
-document.addEventListener('DOMContentLoaded', function() {
-    // Validación del formulario
-    const form = document.querySelector('form');
-    form.addEventListener('submit', function(e) {
-        const paciente = document.getElementById('paciente_id').value;
-        const medico = document.getElementById('medico_id').value;
-        const motivo = document.getElementById('motivo').value.trim();
-        
-        if (!paciente || !medico || !motivo) {
-            e.preventDefault();
-            alert('Por favor complete todos los campos obligatorios.');
-            return false;
-        }
+// --- Paciente: alerta clínica (alergias / grupo sanguíneo) ---
+const pacienteSelect = document.getElementById('paciente_id');
+function cargarAlertaPaciente(){
+    const id = pacienteSelect.value;
+    const disp = document.getElementById('allergyDisplay');
+    const empty = document.getElementById('allergyEmpty');
+    const txt = document.getElementById('allergyText');
+    const gs = document.getElementById('grupo_sanguineo');
+    gs.value = '';
+    if(!id){ disp.classList.add('d-none'); empty.classList.remove('d-none'); updateChecklist(); return; }
+    fetch(`/pacientes/${id}/detalle`).then(r=>r.json()).then(d=>{
+        gs.value = d.grupo_sanguineo || '';
+        const tieneAlergia = d.alertas_medicas || (d.alergias && !d.alergias_ninguna);
+        if(tieneAlergia){
+            txt.textContent = d.alertas_medicas || d.alergias;
+            disp.classList.remove('d-none'); empty.classList.add('d-none');
+        } else { disp.classList.add('d-none'); empty.classList.remove('d-none'); empty.textContent='Sin alergias registradas.'; }
+    }).catch(()=>{});
+    updateChecklist();
+}
+pacienteSelect.addEventListener('change', cargarAlertaPaciente);
+// paciente_select.js también dispara 'change'
+
+// --- Medicamentos / insumos ---
+document.querySelectorAll('.med-check').forEach(cb=>{
+    cb.addEventListener('change',()=>{
+        const card = cb.closest('.med-card');
+        const fields = card.querySelector('.med-fields');
+        card.classList.toggle('sel', cb.checked);
+        fields.classList.toggle('d-none', !cb.checked);
+        updateSummary(); updateChecklist();
     });
 });
+document.querySelectorAll('.ins-check').forEach(cb=>{
+    cb.addEventListener('change',()=>{
+        const card = cb.closest('.med-card');
+        const fields = card.querySelector('.med-fields');
+        card.classList.toggle('sel', cb.checked);
+        fields.classList.toggle('d-none', !cb.checked);
+        updateSummary(); updateChecklist();
+    });
+});
+function filtrarLista(inputId, listId){
+    const q = document.getElementById(inputId).value.toLowerCase();
+    document.querySelectorAll('#'+listId+' .med-card').forEach(c=>{
+        c.style.display = c.dataset.name.includes(q) ? '' : 'none';
+    });
+}
+document.getElementById('searchMeds').addEventListener('input',()=>filtrarLista('searchMeds','medsList'));
+document.getElementById('searchSupplies').addEventListener('input',()=>filtrarLista('searchSupplies','suppliesList'));
+document.getElementById('onlyInStockMeds').addEventListener('change',function(){
+    document.querySelectorAll('#medsList .med-card').forEach(c=>{
+        c.style.display = (!this.checked || parseInt(c.dataset.stock)>0) ? '' : 'none';
+    });
+});
+
+function updateSummary(){
+    const meds = [...document.querySelectorAll('.med-check:checked')];
+    const ins = [...document.querySelectorAll('.ins-check:checked')];
+    const total = meds.length + ins.length;
+    document.getElementById('summaryTotalCount').textContent = total + ' ítems';
+    const box = document.getElementById('summaryContent');
+    if(!total){ box.innerHTML = '<p class="text-muted fst-italic text-center py-3 mb-0">Aún no ha seleccionado medicamentos ni insumos.</p>'; return; }
+    let html = '<ul class="list-unstyled mb-0">';
+    meds.forEach(cb=>{
+        const id = cb.dataset.id;
+        const qty = cb.closest('.med-card').querySelector('.med-qty').value;
+        const dose = cb.closest('.med-card').querySelector('.med-dose').value || '—';
+        const via = cb.closest('.med-card').querySelector('.med-via').value;
+        html += `<li class="d-flex justify-content-between py-1 border-bottom"><span>${cb.dataset.nombre}</span><span class="text-muted">${qty} × ${dose} ${via}</span></li>`;
+    });
+    ins.forEach(cb=>{
+        const qty = cb.closest('.med-card').querySelector('.ins-qty').value;
+        html += `<li class="d-flex justify-content-between py-1 border-bottom"><span>${cb.dataset.nombre}</span><span class="text-muted">×${qty}</span></li>`;
+    });
+    box.innerHTML = html + '</ul>';
+}
+
+// --- Checklist ---
+function updateChecklist(){
+    const checks = {
+        paciente: !!pacienteSelect.value,
+        medico: !!document.getElementById('medico_id').value,
+        motivo: document.getElementById('motivo').value.trim().length > 3,
+        vital: ['sv_pa','sv_fc','sv_fr','sv_spo2','sv_temp','sv_dolor'].some(id=>document.getElementById(id).value.trim()!==''),
+    };
+    let done = 0;
+    document.querySelectorAll('#checklist .chk').forEach(li=>{
+        const ok = checks[li.dataset.chk];
+        if(ok) done++;
+        li.classList.toggle('chk-done', ok);
+        li.style.color = ok ? '#111827' : '#6b7280';
+    });
+    document.getElementById('checklistProgress').textContent = done + '/4';
+}
+['paciente_id','medico_id','motivo','sv_pa','sv_fc','sv_fr','sv_spo2','sv_temp','sv_dolor'].forEach(id=>{
+    document.getElementById(id).addEventListener('input', updateChecklist);
+    document.getElementById(id).addEventListener('change', updateChecklist);
+});
+
+// --- Preparar envío ---
+function prepararEnvio(e){
+    if(!pacienteSelect.value || !document.getElementById('medico_id').value || !document.getElementById('motivo').value.trim()){
+        e.preventDefault(); alert('Complete los campos obligatorios: paciente, médico y motivo.'); return false;
+    }
+    // Medicamentos con detalle
+    const meds = [];
+    document.querySelectorAll('.med-check:checked').forEach(cb=>{
+        const card = cb.closest('.med-card');
+        meds.push({
+            id: cb.value,
+            nombre: cb.dataset.nombre,
+            cantidad: parseInt(card.querySelector('.med-qty').value)||1,
+            dosis: card.querySelector('.med-dose').value,
+            via: card.querySelector('.med-via').value
+        });
+    });
+    document.getElementById('medicamentosSeleccionados').value = JSON.stringify(meds);
+    const ins = [];
+    document.querySelectorAll('.ins-check:checked').forEach(cb=>{
+        ins.push({ id: cb.value, nombre: cb.dataset.nombre, cantidad: parseInt(cb.closest('.med-card').querySelector('.ins-qty').value)||1 });
+    });
+    document.getElementById('insumosSeleccionados').value = JSON.stringify(ins);
+    // Datos adicionales (triage, vitales, CIE-10, destino, sangre)
+    const datos = {
+        prioridad: triageActual,
+        signos_vitales: {
+            pa: document.getElementById('sv_pa').value,
+            fc: document.getElementById('sv_fc').value,
+            fr: document.getElementById('sv_fr').value,
+            spo2: document.getElementById('sv_spo2').value,
+            temp: document.getElementById('sv_temp').value,
+            dolor: document.getElementById('sv_dolor').value
+        },
+        diagnostico: document.getElementById('diagnostico').value,
+        destino: document.getElementById('destino').value,
+        grupo_sanguineo: document.getElementById('grupo_sanguineo').value
+    };
+    document.getElementById('datosAdicionales').value = JSON.stringify(datos);
+    return true;
+}
+// Modo edición: marcar cards seleccionadas y precargar datos clínicos
+if({{ 'true' if editando else 'false' }}){
+    document.querySelectorAll('.med-check:checked, .ins-check:checked').forEach(cb=>{
+        cb.closest('.med-card').classList.add('sel');
+    });
+    document.getElementById('grupo_sanguineo').value = {{ (datos.grupo_sanguineo if editando and datos is defined and datos.grupo_sanguineo else '')|tojson }};
+    if(pacienteSelect.value) cargarAlertaPaciente();
+}
+updateSummary();
+updateChecklist();
 </script>
 {% endblock %}

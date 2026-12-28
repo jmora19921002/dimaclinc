@@ -16,6 +16,7 @@ El módulo se registra al final de app.py:
 """
 import base64
 import io
+import json
 import uuid as uuid_lib
 from datetime import datetime, date
 
@@ -30,6 +31,8 @@ from app import (
     Paciente, Seguro, EmpresaAfiliadora, Medico, Enfermera,
     Hospitalizacion, Cama, SignosVitales, Tratamiento,
     AdministracionTratamientoEnfermeria,
+    EvaluacionEnfermeria, RegistroCuracionEnfermeria, Medicamento,
+    CuentaPorCobrar, _crear_cargo,
 )
 
 clinico_bp = Blueprint('clinico', __name__)
@@ -163,6 +166,54 @@ class BalanceHidrico(db.Model):
 # ---------------------------------------------------------------------------
 # Utilidades
 # ---------------------------------------------------------------------------
+def _items_medicamentos_tratamiento(tratamiento):
+    """Devuelve una fila por medicamento del tratamiento.
+
+    Soporta tres formatos en medicamentos_suministrados:
+    - JSON: [{"medicamento_id": "1", "dosis": "...", ...}] (módulo hospitalización)
+    - Texto plano separado por ';': "APIRET 500mg c/8h (5 dias); LAFARCAINA 1g ..."
+    - Vacío -> una fila genérica del tratamiento.
+    """
+    texto = (tratamiento.medicamentos_suministrados or '').strip()
+    items = []
+    if texto.startswith('['):
+        try:
+            arr = json.loads(texto)
+        except Exception:
+            arr = None
+        if isinstance(arr, list):
+            cache_nombres = {}
+            for m in arr:
+                if not isinstance(m, dict):
+                    continue
+                mid = m.get('medicamento_id') or m.get('id')
+                nombre = m.get('nombre') or m.get('medicamento') or ''
+                if not nombre and mid:
+                    try:
+                        mid_int = int(str(mid).replace('med_', ''))
+                    except (TypeError, ValueError):
+                        mid_int = None
+                    if mid_int is None and str(mid).isdigit():
+                        mid_int = int(mid)
+                    if mid_int not in cache_nombres:
+                        med = Medicamento.query.get(mid_int) if mid_int else None
+                        cache_nombres[mid_int] = med.nombre if med else ''
+                    nombre = cache_nombres.get(mid_int, '')
+                detalle = ' '.join(str(m.get(k) or '') for k in
+                                   ('dosis', 'frecuencia', 'duracion', 'forma_administracion')
+                                   if m.get(k)).strip()
+                items.append({'key': len(items), 'nombre': nombre or 'Medicamento',
+                              'detalle': detalle})
+            if items:
+                return items
+    # Texto plano: cada segmento separado por ';' es un medicamento
+    for i, parte in enumerate(p for p in texto.split(';') if p.strip()):
+        items.append({'key': i, 'nombre': parte.strip(), 'detalle': ''})
+    if not items:
+        items.append({'key': 0, 'nombre': f'Tratamiento #{tratamiento.id}', 'detalle': ''})
+    return items
+
+
 def _paciente_resumen(p: Paciente):
     edad = _edad(p.fecha_nacimiento)
     return {
@@ -943,7 +994,12 @@ def _calcular_puntos_signos(sv: SignosVitales):
 def pizarra():
     pisos_registrados = sorted({c.piso for c in Cama.query.with_entities(Cama.piso).distinct()
                                 if c.piso})
-    return render_template('enfermeria/pizarra.html', pisos=pisos_registrados)
+    enfermeras = Enfermera.query.order_by(Enfermera.apellido).all()
+    enfermera_actual = None
+    if getattr(current_user, 'rol', None) == 'enfermera' and getattr(current_user, 'enfermera_asignada', None):
+        enfermera_actual = current_user.enfermera_asignada.id
+    return render_template('enfermeria/pizarra.html', pisos=pisos_registrados,
+                           enfermeras=enfermeras, enfermera_actual=enfermera_actual)
 
 
 @clinico_bp.route('/api/enfermeria/pizarra/estado')
@@ -951,8 +1007,12 @@ def pizarra():
 @role_required(*ROLES_PIZARRA)
 def api_pizarra_estado():
     camas = Cama.query.order_by(Cama.piso.asc(), Cama.habitacion.asc(), Cama.numero.asc()).all()
-    activas = {h.cama_id: h for h in Hospitalizacion.query.filter_by(estado='activa').all() if h.cama_id}
-    hosp_ids = [h.id for h in activas.values()]
+    todas_activas = Hospitalizacion.query.filter_by(estado='activa').all()
+    activas = {h.cama_id: h for h in todas_activas if h.cama_id}
+    ids_camas = {c.id for c in camas}
+    sin_cama = [h for h in todas_activas
+                if not h.cama_id or h.cama_id not in ids_camas]
+    hosp_ids = [h.id for h in todas_activas]
 
     # último signo vital por hospitalización
     ultimo_signo_mapa = {}
@@ -963,8 +1023,15 @@ def api_pizarra_estado():
             if sv.hospitalizacion_id not in ultimo_signo_mapa:
                 ultimo_signo_mapa[sv.hospitalizacion_id] = sv
 
-    # tratamientos activos por paciente
-    paciente_ids = {h.paciente_id for h in activas.values()}
+    # tratamientos activos por paciente (incluye hospitalizados sin cama).
+    # Si el paciente tiene varias hospitalizaciones activas, el tratamiento se
+    # muestra solo en la más reciente para evitar suministros duplicados.
+    paciente_ids = {h.paciente_id for h in todas_activas}
+    hosp_principal = {}
+    for h in todas_activas:
+        actual = hosp_principal.get(h.paciente_id)
+        if actual is None or (h.fecha_ingreso or datetime.min) > (actual.fecha_ingreso or datetime.min):
+            hosp_principal[h.paciente_id] = h
     tratamientos_pendientes = {}
     admin_recientes = {}
     if paciente_ids:
@@ -982,15 +1049,20 @@ def api_pizarra_estado():
             for a in admins:
                 admin_recientes.setdefault(a.tratamiento_id, a)
         for pid, lista in tratamientos_por_paciente.items():
-            tratamientos_pendientes[pid] = [
-                {
-                    'id': t.id,
-                    'nombre': (t.medicamentos_suministrados or f'Tratamiento #{t.id}'),
-                    'inicio': t.fecha_inicio.strftime('%d/%m/%Y') if t.fecha_inicio else '',
-                    'ultima_dosis': admin_recientes.get(t.id).fecha_administracion.strftime('%d/%m/%Y %H:%M')
-                                    if admin_recientes.get(t.id) else 'Sin suministrar',
-                } for t in lista
-            ]
+            items = []
+            for t in lista:
+                ultima = admin_recientes.get(t.id)
+                for med in _items_medicamentos_tratamiento(t):
+                    items.append({
+                        'id': t.id,
+                        'med_key': med['key'],
+                        'nombre': med['nombre'],
+                        'detalle': med['detalle'],
+                        'inicio': t.fecha_inicio.strftime('%d/%m/%Y') if t.fecha_inicio else '',
+                        'ultima_dosis': ultima.fecha_administracion.strftime('%d/%m/%Y %H:%M')
+                                        if ultima else 'Sin suministrar',
+                    })
+            tratamientos_pendientes[pid] = items
 
     pisos_payload = {}
     kpis = {'total_camas': len(camas), 'ocupadas': 0, 'disponibles': 0,
@@ -1057,7 +1129,10 @@ def api_pizarra_estado():
                     'saturacion_oxigeno': signo_actual.saturacion_oxigeno if signo_actual else None,
                     'observaciones': (signo_actual.observaciones or '') if signo_actual else '',
                 } if signo_actual else None,
-                'tratamientos': tratamientos_pendientes.get(hospitalizacion.paciente_id, []),
+                'tratamientos': (tratamientos_pendientes.get(hospitalizacion.paciente_id, [])
+                                 if hosp_principal.get(hospitalizacion.paciente_id)
+                                 and hosp_principal[hospitalizacion.paciente_id].id == hospitalizacion.id
+                                 else []),
             })
 
             if puntaje is None:
@@ -1102,11 +1177,30 @@ def api_pizarra_estado():
     pisos_lista = [{'piso': k, 'habitaciones': sorted(v['habitaciones'], key=lambda h: h['habitacion'])}
                    for k, v in pisos_payload.items()]
 
+    # Hospitalizados sin cama asignada (no aparecen en la grilla de camas)
+    sin_cama_payload = []
+    for h in sin_cama:
+        dias = h.dias_hospitalizado or max(
+            0, (datetime.utcnow() - (h.fecha_ingreso or datetime.utcnow())).days)
+        sin_cama_payload.append({
+            'hospitalizacion_id': h.id,
+            'paciente': _paciente_resumen(h.paciente),
+            'medico': _nombre_completo(h.medico) if h.medico else '',
+            'dias_estancia': dias,
+            'ingreso': h.fecha_ingreso.strftime('%d/%m/%Y') if h.fecha_ingreso else '',
+            'motivo': (h.sintomas_ingreso or '')[:120],
+            'tratamientos': (tratamientos_pendientes.get(h.paciente_id, [])
+                             if hosp_principal.get(h.paciente_id)
+                             and hosp_principal[h.paciente_id].id == h.id else []),
+        })
+    kpis['sin_cama'] = len(sin_cama_payload)
+
     return jsonify({
         'ok': True,
         'actualizado': datetime.now().strftime('%d/%m/%Y %H:%M:%S'),
         'kpis': kpis,
         'pisos': pisos_lista,
+        'sin_cama': sin_cama_payload,
     })
 
 
@@ -1154,6 +1248,8 @@ def api_pizarra_registrar_signos():
             registrado_por=getattr(current_user, 'username', ''),
         )
         db.session.add(registro)
+        if hospitalizacion:
+            _cargo_revision_enfermeria(hospitalizacion, _enfermera_registro(fuentes), 'Signos Vitales')
         db.session.commit()
         return api_resp(True,
                         mensaje=f'Signos vitales registrados. Nivel: {nivel} (puntaje {puntaje}).',
@@ -1212,6 +1308,16 @@ def api_pizarra_suministrar(tratamiento_id):
             observaciones=descripcion or (data.get('observaciones') or '').strip() or None,
         )
         db.session.add(administracion)
+        # Cargo por el medicamento suministrado (si se identifica en la dosis)
+        if hospitalizacion:
+            med_sum = _medicamento_en_texto(dosis or descripcion)
+            if med_sum and med_sum.precio_unitario:
+                _crear_cargo(
+                    tratamiento.paciente_id,
+                    f'Medicamento: {med_sum.nombre} - Suministro #{administracion.id}',
+                    'medicamento',
+                    monto_manual=med_sum.precio_unitario,
+                    emergencia_id=hospitalizacion.emergencia_id)
         db.session.commit()
         return api_resp(True, mensaje=f'Suministro registrado ({_nombre_completo(tratamiento.paciente)}).',
                         id=administracion.id,
@@ -1271,3 +1377,144 @@ def api_pizarra_balance(hospitalizacion_id):
                     ingresos_ml=round(float(ingresos), 1),
                     egresos_ml=round(float(egresos), 1),
                     neto_ml=round(float(ingresos - egresos), 1))
+
+
+def _cargo_revision_enfermeria(hospitalizacion, enfermera, tipo):
+    """Cargo por cada revisión de enfermería registrada (signos, evaluación,
+    curación). Se marca como honorario de la enfermera para el pago de
+    profesionales."""
+    concepto = f'Revisión de Enfermería - {tipo} - Hosp #{hospitalizacion.id}'
+    _crear_cargo(
+        hospitalizacion.paciente_id,
+        concepto,
+        'enfermeria',
+        emergencia_id=hospitalizacion.emergencia_id,
+        honorario_tipo='enfermera' if enfermera else None,
+        honorario_profesional_id=enfermera.id if enfermera else None)
+
+
+def _medicamento_en_texto(texto):
+    """Identifica el medicamento cuyo nombre aparece en el texto (ej. la dosis
+    prellenada del suministro). Devuelve el Medicamento o None."""
+    if not texto:
+        return None
+    t = texto.casefold()
+    for m in sorted(Medicamento.query.all(), key=lambda x: -len(x.nombre or '')):
+        nombre = (m.nombre or '').strip()
+        if nombre and nombre.casefold() in t:
+            return m
+    return None
+
+
+def _enfermera_registro(data=None):
+    """Resuelve la enfermera que registra: la logueada, la enviada o la primera."""
+    enfermera = None
+    if data and data.get('enfermera_id'):
+        try:
+            enfermera = Enfermera.query.get(int(data['enfermera_id']))
+        except (TypeError, ValueError):
+            enfermera = None
+    if getattr(current_user, 'rol', None) == 'enfermera' and getattr(current_user, 'enfermera_asignada', None):
+        enfermera = current_user.enfermera_asignada
+    if enfermera is None:
+        enfermera = Enfermera.query.first()
+    return enfermera
+
+
+@clinico_bp.route('/api/enfermeria/evaluacion/<int:hosp_id>', methods=['GET', 'POST'])
+@login_required
+@role_required(*ROLES_PIZARRA)
+def api_pizarra_evaluacion(hosp_id):
+    """Evaluación periódica de enfermería desde la pizarra (GET lista / POST crea)."""
+    hospitalizacion = Hospitalizacion.query.get_or_404(hosp_id)
+    if request.method == 'POST':
+        data = _anexo_fuente()
+        enfermera = _enfermera_registro(data)
+        if not enfermera:
+            return api_resp(False, error='No hay personal de enfermería registrado.')
+        try:
+            dolor = claves_numericas(data, ['nivel_dolor']).get('nivel_dolor')
+            evaluacion = EvaluacionEnfermeria(
+                paciente_id=hospitalizacion.paciente_id,
+                hospitalizacion_id=hospitalizacion.id,
+                enfermera_id=enfermera.id,
+                nivel_conciencia=(data.get('nivel_conciencia') or '').strip() or None,
+                nivel_dolor=int(dolor) if dolor is not None else None,
+                estado_piel=(data.get('estado_piel') or '').strip() or None,
+                estado_mucosas=(data.get('estado_mucosas') or '').strip() or None,
+                estado_respiratorio=(data.get('estado_respiratorio') or '').strip() or None,
+                estado_cardiovascular=(data.get('estado_cardiovascular') or '').strip() or None,
+                estado_gastrointestinal=(data.get('estado_gastrointestinal') or '').strip() or None,
+                estado_genitourinario=(data.get('estado_genitourinario') or '').strip() or None,
+                estado_musculoesqueletico=(data.get('estado_musculoesqueletico') or '').strip() or None,
+                observaciones=(data.get('observaciones') or '').strip() or None,
+            )
+            db.session.add(evaluacion)
+            _cargo_revision_enfermeria(hospitalizacion, enfermera, 'Evaluación')
+            db.session.commit()
+            return api_resp(True, mensaje='Evaluación registrada.', id=evaluacion.id)
+        except Exception as exc:
+            db.session.rollback()
+            current_app.logger.error(f'Error registrando evaluación: {exc}')
+            return api_resp(False, error=f'No se pudo registrar la evaluación: {exc}')
+
+    evaluaciones = (EvaluacionEnfermeria.query
+                    .filter_by(hospitalizacion_id=hospitalizacion.id)
+                    .order_by(EvaluacionEnfermeria.fecha_evaluacion.desc()).limit(10).all())
+    return api_resp(True, paciente=_nombre_completo(hospitalizacion.paciente),
+                    registros=[{
+                        'id': e.id,
+                        'fecha': e.fecha_evaluacion.strftime('%d/%m/%Y %H:%M'),
+                        'conciencia': e.nivel_conciencia or '',
+                        'dolor': e.nivel_dolor,
+                        'observaciones': (e.observaciones or '')[:80],
+                    } for e in evaluaciones])
+
+
+@clinico_bp.route('/api/enfermeria/curacion/<int:hosp_id>', methods=['GET', 'POST'])
+@login_required
+@role_required(*ROLES_PIZARRA)
+def api_pizarra_curacion(hosp_id):
+    """Registro de curación desde la pizarra (GET lista / POST crea)."""
+    hospitalizacion = Hospitalizacion.query.get_or_404(hosp_id)
+    if request.method == 'POST':
+        data = _anexo_fuente()
+        enfermera = _enfermera_registro(data)
+        if not enfermera:
+            return api_resp(False, error='No hay personal de enfermería registrado.')
+        try:
+            dolor = claves_numericas(data, ['dolor_procedimiento']).get('dolor_procedimiento')
+            curacion = RegistroCuracionEnfermeria(
+                paciente_id=hospitalizacion.paciente_id,
+                hospitalizacion_id=hospitalizacion.id,
+                enfermera_id=enfermera.id,
+                localizacion_herida=(data.get('localizacion_herida') or '').strip() or None,
+                tipo_herida=(data.get('tipo_herida') or '').strip() or None,
+                estado_herida=(data.get('estado_herida') or '').strip() or None,
+                tamano_herida=(data.get('tamano_herida') or '').strip() or None,
+                tipo_curacion=(data.get('tipo_curacion') or '').strip() or None,
+                materiales_usados=(data.get('materiales_usados') or '').strip() or None,
+                dolor_procedimiento=int(dolor) if dolor is not None else None,
+                observaciones=(data.get('observaciones') or '').strip() or None,
+            )
+            db.session.add(curacion)
+            _cargo_revision_enfermeria(hospitalizacion, enfermera, 'Curación')
+            db.session.commit()
+            return api_resp(True, mensaje='Curación registrada.', id=curacion.id)
+        except Exception as exc:
+            db.session.rollback()
+            current_app.logger.error(f'Error registrando curación: {exc}')
+            return api_resp(False, error=f'No se pudo registrar la curación: {exc}')
+
+    curaciones = (RegistroCuracionEnfermeria.query
+                  .filter_by(hospitalizacion_id=hospitalizacion.id)
+                  .order_by(RegistroCuracionEnfermeria.fecha_curacion.desc()).limit(10).all())
+    return api_resp(True, paciente=_nombre_completo(hospitalizacion.paciente),
+                    registros=[{
+                        'id': c.id,
+                        'fecha': c.fecha_curacion.strftime('%d/%m/%Y %H:%M'),
+                        'localizacion': c.localizacion_herida or '',
+                        'tipo_herida': c.tipo_herida or '',
+                        'estado_herida': c.estado_herida or '',
+                        'observaciones': (c.observaciones or '')[:80],
+                    } for c in curaciones])
