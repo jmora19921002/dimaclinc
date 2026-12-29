@@ -8,10 +8,38 @@
         <h1 class="h2">
             <i class="fas fa-boxes me-2"></i>Gestión de Insumos
         </h1>
-        <div class="btn-toolbar mb-2 mb-md-0">
+        <div class="btn-toolbar mb-2 mb-md-0 d-flex gap-2">
+            <a href="{{ url_for('insumos_exportar') }}" class="btn btn-success">
+                <i class="fas fa-file-excel me-2"></i>Exportar
+            </a>
+            <button type="button" class="btn btn-outline-primary" data-bs-toggle="modal" data-bs-target="#modalImportar">
+                <i class="fas fa-file-import me-2"></i>Importar
+            </button>
             <a href="{{ url_for('nuevo_insumo') }}" class="btn btn-primary">
                 <i class="fas fa-plus me-2"></i>Nuevo Insumo
             </a>
+        </div>
+    </div>
+
+    <!-- Modal Importar Excel -->
+    <div class="modal fade" id="modalImportar" tabindex="-1">
+        <div class="modal-dialog">
+            <div class="modal-content">
+                <form method="POST" action="{{ url_for('insumos_importar') }}" enctype="multipart/form-data">
+                    <div class="modal-header">
+                        <h5 class="modal-title"><i class="fas fa-file-excel me-2"></i>Importar Insumos desde Excel</h5>
+                        <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+                    </div>
+                    <div class="modal-body">
+                        <p class="text-muted small mb-2">Suba un archivo <strong>.xlsx</strong>. Columnas reconocidas: codigo, nombre, descripcion, stock, stock_minimo, precio_unitario. Los registros con <strong>codigo</strong> existente se actualizan; los nuevos se crean.</p>
+                        <input type="file" name="archivo" class="form-control" accept=".xlsx,.xls" required>
+                    </div>
+                    <div class="modal-footer">
+                        <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Cancelar</button>
+                        <button type="submit" class="btn btn-primary"><i class="fas fa-upload me-1"></i>Importar</button>
+                    </div>
+                </form>
+            </div>
         </div>
     </div>
 

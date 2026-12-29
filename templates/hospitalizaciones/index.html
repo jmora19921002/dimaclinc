@@ -183,7 +183,7 @@
                 <h5 class="modal-title"><i class="fas fa-syringe me-2"></i>Pasar a Quirófano</h5>
                 <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
             </div>
-            <form method="POST" id="formQuirofano" onsubmit="capturarMedicamentosInsumosHosp(event)">
+            <form method="POST" id="formQuirofano">
                 <div class="modal-body">
                     <p class="text-muted">Se creará la cirugía automáticamente y se registrará el cargo.</p>
                     <div class="mb-3">
@@ -257,14 +257,23 @@
             </div>
             <form method="POST" id="formTratamiento">
                 <div class="modal-body">
-                    <p class="text-muted">Seleccione los medicamentos y dosis a aplicar.</p>
+                    <p class="text-muted">Seleccione el tratamiento a aplicar y registre la observación.</p>
                     <div class="mb-3">
-                        <label class="form-label">Medicamentos</label>
-                        <select class="form-select" name="medicamentos[]" multiple>
-                            {% for medicamento in medicamentos %}
-                            <option value="{{ medicamento.id }}">{{ medicamento.nombre }} ({{ medicamento.presentacion or 'N/D' }})</option>
+                        <label class="form-label">Tratamiento *</label>
+                        <select name="tratamiento_id" class="form-select" required>
+                            <option value="">Seleccionar tratamiento...</option>
+                            {% for t in tratamientos %}
+                            <option value="{{ t.id }}">#{{ t.id }} — {{ t.paciente.nombre }} {{ t.paciente.apellido }} ({{ t.estado }})</option>
                             {% endfor %}
                         </select>
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label">Observación de la aplicación</label>
+                        <textarea name="observaciones_aplicacion" class="form-control" rows="3" placeholder="Cómo se aplicó, dosis, vía, reacción del paciente..."></textarea>
+                    </div>
+                    <div class="form-check">
+                        <input class="form-check-input" type="checkbox" value="1" id="tratamientoCompletado" name="completado">
+                        <label class="form-check-label" for="tratamientoCompletado">Marcar tratamiento como completado</label>
                     </div>
                 </div>
                 <div class="modal-footer">
@@ -284,7 +293,7 @@
                 <h5 class="modal-title"><i class="fas fa-plus me-2"></i>Nueva Hospitalización</h5>
                 <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
             </div>
-            <form method="POST" action="{{ url_for('hospitalizaciones') }}">
+            <form method="POST" action="{{ url_for('nueva_hospitalizacion') }}">
                 <div class="modal-body">
                     <div class="mb-3">
                         <label class="form-label">Paciente</label>
@@ -313,14 +322,29 @@
                             {% endfor %}
                         </select>
                     </div>
+                    <div class="row">
+                        <div class="col-md-6 mb-3">
+                            <label class="form-label">Cama</label>
+                            <select name="cama_id" class="form-select">
+                                <option value="">Automática (primera disponible)</option>
+                                {% for cama in camas %}
+                                <option value="{{ cama.id }}">{{ cama.numero }} - {{ cama.habitacion_ref.numero if cama.habitacion_ref else (cama.habitacion or 'Sin habitación') }}</option>
+                                {% endfor %}
+                            </select>
+                        </div>
+                        <div class="col-md-6 mb-3">
+                            <label class="form-label">Días de hospitalización</label>
+                            <input type="number" name="dias_hospitalizado" class="form-control" min="1" value="1" required>
+                        </div>
+                    </div>
                     <div class="mb-3">
-                        <label class="form-label">Cama</label>
-                        <select name="cama_id" class="form-select" required>
-                            <option value="">Seleccionar cama...</option>
-                            {% for cama in camas %}
-                            <option value="{{ cama.id }}">{{ cama.numero }} - {{ cama.habitacion_ref.numero if cama.habitacion_ref else (cama.habitacion or 'Sin habitación') }}</option>
-                            {% endfor %}
-                        </select>
+                        <label class="form-label">Fecha de ingreso</label>
+                        <input type="datetime-local" name="fecha_ingreso" class="form-control">
+                        <small class="text-muted">Vacío = ahora</small>
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label">Observaciones</label>
+                        <textarea name="observaciones" class="form-control" rows="2" placeholder="Motivo de ingreso, diagnóstico..."></textarea>
                     </div>
                 </div>
                 <div class="modal-footer">
@@ -376,19 +400,17 @@
 
 <script>
 function abrirModal(modalId, emergenciaId) {
-    // Set the form action with the emergencia ID
+    const acciones = {
+        'modalQuirofano': '/emergencias/' + emergenciaId + '/quirofano',
+        'modalCuarto': '/emergencias/' + emergenciaId + '/cuarto',
+        'modalTratamiento': '/emergencias/' + emergenciaId + '/aplicar_tratamiento'
+    };
     const form = document.querySelector('#' + modalId + ' form');
-    if (form && emergenciaId) {
-        form.action = form.action + '/' + emergenciaId;
+    if (form && acciones[modalId]) {
+        form.action = acciones[modalId];
     }
     const modal = new bootstrap.Modal(document.getElementById(modalId));
     modal.show();
-}
-
-function capturarMedicamentosInsumosHosp(event) {
-    event.preventDefault();
-    // Implementar lógica de captura
-    alert('Funcionalidad en desarrollo');
 }
 </script>
 {% endblock %}

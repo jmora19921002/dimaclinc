@@ -37,54 +37,6 @@
             </div>
         </div>
 
-        <!-- KPI Cards para Emergencias -->
-        <div class="grid grid--4" style="margin-bottom: 2rem;">
-            <div class="kpi-card" style="--kpi-color: var(--color-red); --kpi-tint: var(--color-red-soft);">
-                <div class="kpi-card__icon">
-                    <i class="fas fa-ambulance"></i>
-                </div>
-                <div class="kpi-card__value">{{ emergencias|selectattr('estado', 'equalto', 'pendiente')|list|length }}</div>
-                <div class="kpi-card__label">Pendientes</div>
-                <div class="kpi-card__trend">
-                    <span>Requieren atención</span>
-                </div>
-            </div>
-            
-            <div class="kpi-card" style="--kpi-color: var(--color-primary); --kpi-tint: var(--color-blue-soft);">
-                <div class="kpi-card__icon">
-                    <i class="fas fa-procedures"></i>
-                </div>
-                <div class="kpi-card__value">{{ emergencias|selectattr('estado', 'equalto', 'hospitalizado')|list|length }}</div>
-                <div class="kpi-card__label">Hospitalizados</div>
-                <div class="kpi-card__trend">
-                    <span>En observación</span>
-                </div>
-            </div>
-            
-            <div class="kpi-card" style="--kpi-color: var(--color-amber); --kpi-tint: var(--color-amber-soft);">
-                <div class="kpi-card__icon">
-                    <i class="fas fa-syringe"></i>
-                </div>
-                <div class="kpi-card__value">{{ emergencias|selectattr('estado', 'equalto', 'en_quirofano')|list|length }}</div>
-                <div class="kpi-card__label">En Quirófano</div>
-                <div class="kpi-card__trend">
-                    <span>Procedimiento activo</span>
-                </div>
-            </div>
-            
-            <div class="kpi-card" style="--kpi-color: var(--color-green); --kpi-tint: var(--color-green-soft);">
-                <div class="kpi-card__icon">
-                    <i class="fas fa-check-circle"></i>
-                </div>
-                <div class="kpi-card__value">{{ emergencias|selectattr('estado', 'equalto', 'dado_de_alta')|list|length }}</div>
-                <div class="kpi-card__label">Dadas de Alta</div>
-                <div class="kpi-card__trend kpi-card__trend--up">
-                    <i class="fas fa-arrow-up"></i>
-                    <span>Resueltas</span>
-                </div>
-            </div>
-        </div>
-
         <!-- Emergencias List -->
         {% if emergencias %}
         <div class="card">

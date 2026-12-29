@@ -1,0 +1,150 @@
+{% extends 'base.html' %}
+{% block title %}Atención Médica — DimaClinic{% endblock %}
+{% block content %}
+<style>
+.fh-card { background:#fff; border:1px solid #e2e8f0; border-radius:1rem; overflow:hidden; }
+.fh-head { padding:.7rem 1.25rem; color:#fff; display:flex; align-items:center; justify-content:space-between; gap:.5rem; font-size:.85rem; font-weight:600; }
+.fh-kpi { background:#fff; border:1px solid #e2e8f0; border-left:4px solid #3b82f6; border-radius:1rem; padding:1rem 1.25rem; display:flex; align-items:center; gap:1rem; text-decoration:none; transition:box-shadow .15s, transform .15s; height:100%; }
+.fh-kpi:hover { box-shadow:0 4px 12px rgba(15,23,42,.08); transform:translateY(-2px); }
+.fh-kpi .ic { width:2.75rem; height:2.75rem; border-radius:9999px; display:flex; align-items:center; justify-content:center; font-size:1.1rem; flex-shrink:0; }
+.fh-kpi .lbl { font-size:.72rem; font-weight:500; color:#64748b; }
+.fh-kpi .val { font-size:1.5rem; font-weight:700; line-height:1.15; }
+.fh-mod { background:#fff; border:1px solid #e2e8f0; border-radius:.9rem; padding:1rem; display:flex; align-items:flex-start; justify-content:space-between; gap:.6rem; text-decoration:none; transition:border-color .15s, box-shadow .15s; height:100%; }
+.fh-mod:hover { border-color:#93c5fd; box-shadow:0 2px 8px rgba(37,99,235,.08); }
+.fh-mod .ic { width:2.5rem; height:2.5rem; border-radius:.65rem; display:flex; align-items:center; justify-content:center; font-size:1rem; flex-shrink:0; }
+.fh-mod .nm { font-size:.85rem; font-weight:700; color:#1e293b; }
+.fh-mod .ds { font-size:.72rem; color:#64748b; margin-top:.15rem; }
+.fh-mod .bd { font-size:.62rem; font-weight:600; padding:.15rem .5rem; border-radius:9999px; background:#f1f5f9; color:#475569; white-space:nowrap; flex-shrink:0; }
+.fh-badge { font-size:.68rem; font-weight:600; padding:.15rem .55rem; border-radius:9999px; }
+.fh-act { display:flex; align-items:center; gap:.75rem; padding:.6rem .9rem; border-radius:.6rem; }
+.fh-act:hover { background:#f8fafc; }
+</style>
+
+<div class="container-fluid px-4 py-3">
+
+  <!-- Cabecera -->
+  <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-3">
+    <div class="d-flex align-items-center gap-3">
+      <div class="rounded-3 d-flex align-items-center justify-content-center" style="width:46px;height:46px;background:#eff6ff;border:1px solid #dbeafe;color:#2563eb;">
+        <i class="fas fa-stethoscope fa-lg"></i>
+      </div>
+      <div>
+        <h4 class="mb-0 fw-bold">Atención Médica</h4>
+        <small class="text-muted">Prescripciones, agenda, rondas, signos vitales y pre-altas</small>
+      </div>
+    </div>
+    <a href="{{ url_for('prescripciones') }}" class="btn btn-primary btn-sm px-3">
+      <i class="fas fa-plus me-1"></i>Nueva Prescripción
+    </a>
+  </div>
+
+  <!-- KPIs -->
+  <div class="row g-3 mb-4">
+    <div class="col-6 col-lg-3">
+      <a href="{{ url_for('prescripciones') }}" class="fh-kpi w-100" style="border-left-color:#2563eb;">
+        <span class="ic" style="background:#eff6ff;color:#2563eb;"><i class="fas fa-list-check"></i></span>
+        <span><span class="lbl d-block">Prescripciones Vigentes</span><span class="val" style="color:#1e293b;">{{ prescripciones_vigentes }}</span></span>
+      </a>
+    </div>
+    <div class="col-6 col-lg-3">
+      <a href="{{ url_for('agenda_calendario') }}" class="fh-kpi w-100" style="border-left-color:#059669;">
+        <span class="ic" style="background:#ecfdf5;color:#059669;"><i class="fas fa-calendar-days"></i></span>
+        <span><span class="lbl d-block">Citas Hoy / Semana</span><span class="val" style="color:#047857;">{{ citas_hoy }} <small class="text-muted fs-6 fw-normal">/ {{ citas_semana }}</small></span></span>
+      </a>
+    </div>
+    <div class="col-6 col-lg-3">
+      <a href="{{ url_for('hospitalizaciones_signos') }}" class="fh-kpi w-100" style="border-left-color:#dc2626;">
+        <span class="ic" style="background:#fef2f2;color:#dc2626;"><i class="fas fa-heart-pulse"></i></span>
+        <span><span class="lbl d-block">Signos Vitales Hoy</span><span class="val" style="color:#1e293b;">{{ signos_hoy }}</span></span>
+      </a>
+    </div>
+    <div class="col-6 col-lg-3">
+      <a href="{{ url_for('hospitalizaciones_prealtas') }}" class="fh-kpi w-100" style="border-left-color:#d97706;">
+        <span class="ic" style="background:#fffbeb;color:#d97706;"><i class="fas fa-bed"></i></span>
+        <span><span class="lbl d-block">Hospitalizados Activos</span><span class="val" style="color:#b45309;">{{ hospitalizados }}</span></span>
+      </a>
+    </div>
+  </div>
+
+  <!-- Módulos -->
+  <div class="mb-1 d-flex align-items-center justify-content-between">
+    <h6 class="fw-bold text-uppercase mb-0" style="font-size:.78rem;letter-spacing:.04em;"><i class="fas fa-table-cells me-1" style="color:#2563eb;"></i>Módulos de Atención Médica</h6>
+    <small class="text-muted">{{ modulos|length }} opciones del menú en un solo lugar</small>
+  </div>
+  <div class="row g-3 mb-4">
+    {% for m in modulos %}
+    <div class="col-6 col-md-4 col-xl">
+      <a href="{{ m.url }}" class="fh-mod">
+        <span class="d-flex align-items-start gap-3 min-w-0">
+          <span class="ic" style="background:{{ m.bg }};color:{{ m.color }};"><i class="fas {{ m.icon }}"></i></span>
+          <span class="min-w-0"><span class="nm d-block">{{ m.nombre }}</span><span class="ds d-block">{{ m.desc }}</span></span>
+        </span>
+        <span class="bd">{{ m.badge }}</span>
+      </a>
+    </div>
+    {% endfor %}
+  </div>
+
+  <!-- Actividad reciente -->
+  <div class="row g-3">
+    <div class="col-lg-4">
+      <div class="fh-card h-100">
+        <div class="fh-head" style="background:#2563eb;"><span><i class="fas fa-list-check me-1"></i>Últimas Prescripciones</span></div>
+        <div class="p-3">
+          {% for p in ultimas_prescripciones %}
+          <div class="fh-act">
+            <span class="ic" style="background:#eff6ff;color:#2563eb;width:2rem;height:2rem;font-size:.75rem;"><i class="fas fa-prescription"></i></span>
+            <div class="min-w-0 flex-grow-1">
+              <p class="small fw-semibold mb-0 text-truncate">{{ p.paciente.nombre }} {{ p.paciente.apellido }}</p>
+              <p class="text-muted mb-0" style="font-size:.72rem;">{{ p.fecha.strftime('%d/%m/%Y') if p.fecha else '—' }} · {{ p.medico.nombre ~ " " ~ p.medico.apellido if p.medico else '—' }}</p>
+            </div>
+            <a href="{{ url_for('prescripciones') }}" class="small fw-semibold" style="color:#2563eb;">Ver</a>
+          </div>
+          {% else %}
+          <p class="text-muted small text-center py-3 mb-0">Sin prescripciones registradas.</p>
+          {% endfor %}
+        </div>
+      </div>
+    </div>
+    <div class="col-lg-4">
+      <div class="fh-card h-100">
+        <div class="fh-head" style="background:#059669;"><span><i class="fas fa-calendar-days me-1"></i>Próximas Citas</span></div>
+        <div class="p-3">
+          {% for c in proximas_citas %}
+          <div class="fh-act">
+            <span class="ic" style="background:#ecfdf5;color:#059669;width:2rem;height:2rem;font-size:.75rem;"><i class="fas fa-clock"></i></span>
+            <div class="min-w-0 flex-grow-1">
+              <p class="small fw-semibold mb-0 text-truncate">{{ c.paciente.nombre }} {{ c.paciente.apellido }}</p>
+              <p class="text-muted mb-0" style="font-size:.72rem;">{{ c.fecha_hora.strftime('%d/%m/%Y %H:%M') }} · {{ c.medico.nombre ~ " " ~ c.medico.apellido if c.medico else '—' }}</p>
+            </div>
+            <span class="fh-badge" style="background:#d1fae5;color:#047857;">{{ c.estado }}</span>
+          </div>
+          {% else %}
+          <p class="text-muted small text-center py-3 mb-0">Sin citas próximas.</p>
+          {% endfor %}
+        </div>
+      </div>
+    </div>
+    <div class="col-lg-4">
+      <div class="fh-card h-100">
+        <div class="fh-head" style="background:#7c3aed;"><span><i class="fas fa-user-doctor me-1"></i>Últimas Rondas</span></div>
+        <div class="p-3">
+          {% for r in ultimas_rondas %}
+          <div class="fh-act">
+            <span class="ic" style="background:#f5f3ff;color:#7c3aed;width:2rem;height:2rem;font-size:.75rem;"><i class="fas fa-stethoscope"></i></span>
+            <div class="min-w-0 flex-grow-1">
+              <p class="small fw-semibold mb-0 text-truncate">{{ r.medico.nombre ~ " " ~ r.medico.apellido if r.medico else 'Médico' }}</p>
+              <p class="text-muted mb-0" style="font-size:.72rem;">{{ r.fecha_hora.strftime('%d/%m/%Y %H:%M') if r.fecha_hora else '—' }}</p>
+            </div>
+            <a href="{{ url_for('hospitalizaciones_rondas') }}" class="small fw-semibold" style="color:#7c3aed;">Ver</a>
+          </div>
+          {% else %}
+          <p class="text-muted small text-center py-3 mb-0">Sin rondas registradas.</p>
+          {% endfor %}
+        </div>
+      </div>
+    </div>
+  </div>
+
+</div>
+{% endblock %}

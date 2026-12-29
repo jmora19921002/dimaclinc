@@ -4,52 +4,119 @@
 
 {% block content %}
 <div class="container-fluid mt-4">
-    <h2 class="mb-4"><i class="fas fa-file-medical-alt"></i> Gestión de Pre-Altas</h2>
+    <div class="d-flex justify-content-between align-items-center mb-3">
+        <div class="d-flex align-items-center gap-2">
+            <a href="{{ url_for('atencion_medica_dashboard') }}" class="btn btn-sm btn-outline-secondary" title="Volver a Atención Médica"><i class="fas fa-arrow-left"></i></a>
+            <h2 class="mb-0"><i class="fas fa-file-circle-check"></i> Pre-Altas Médicas</h2>
+        </div>
+        <span class="badge bg-warning text-dark fs-6">{{ hospitalizados|length }} hospitalizados</span>
+    </div>
 
+    {% if hospitalizados %}
     <div class="card shadow-sm mb-4">
-        <div class="card-header bg-success text-white">
-            <h5 class="mb-0"><i class="fas fa-plus me-2"></i>Nueva Pre-Alta</h5>
+        <div class="card-header d-flex justify-content-between align-items-center">
+            <h5 class="mb-0"><i class="fas fa-procedures me-2 text-danger"></i>Pacientes Hospitalizados</h5>
+            <span class="badge bg-danger">{{ hospitalizados|length }} activos</span>
         </div>
         <div class="card-body">
-            <form method="POST" action="{{ url_for('nueva_prealta') }}">
-                <div class="row">
-                    <div class="col-md-8 mb-3">
-                        <label class="form-label">Hospitalización *</label>
-                        <select name="hospitalizacion_id" class="form-select" required>
-                            <option value="">Seleccionar hospitalización...</option>
-                            {% for h in hospitalizaciones %}
-                            <option value="{{ h.id }}">#{{ h.id }} - {{ h.paciente.nombre }} {{ h.paciente.apellido }}</option>
-                            {% endfor %}
-                        </select>
-                    </div>
-                    <div class="col-md-4 mb-3">
-                        <label class="form-label">Fecha probable de alta *</label>
-                        <input type="date" name="fecha_probable" class="form-control" required>
-                    </div>
-                    <div class="col-md-12 mb-3">
-                        <label class="form-label">Condiciones médicas</label>
-                        <textarea name="condiciones_medicas" class="form-control" rows="2"></textarea>
-                    </div>
-                    <div class="col-md-12 mb-3">
-                        <label class="form-label">Indicaciones para el alta</label>
-                        <textarea name="indicaciones_alta" class="form-control" rows="2"></textarea>
-                    </div>
-                    <div class="col-md-12 mb-3">
-                        <label class="form-label">Medicamentos al alta</label>
-                        <textarea name="medicamentos_alta" class="form-control" rows="2" placeholder="Lista de medicamentos para continuar en casa"></textarea>
-                    </div>
-                    <div class="col-md-12 mb-3">
-                        <label class="form-label">Controles posteriores</label>
-                        <textarea name="controles_posteriores" class="form-control" rows="2" placeholder="Citas de control programadas"></textarea>
+            <div class="row g-3">
+                {% for h in hospitalizados %}
+                {% set ini = ((h.paciente.nombre or '')[:1] ~ (h.paciente.apellido or '')[:1])|upper %}
+                {% set pa = prealta_hosp.get(h.id) %}
+                <div class="col-md-6 col-xl-4">
+                    <div class="border rounded-3 p-3 h-100 d-flex flex-column" style="background:#f8fafc;">
+                        <div class="d-flex align-items-center gap-3 mb-2">
+                            <div class="rounded-circle d-flex align-items-center justify-content-center text-white fw-bold"
+                                 style="width:46px;height:46px;background:linear-gradient(135deg,#d97706,#b45309);font-size:.9rem;">
+                                {{ ini or '?' }}
+                            </div>
+                            <div class="flex-grow-1">
+                                <div class="fw-semibold">{{ h.paciente.nombre }} {{ h.paciente.apellido }}</div>
+                                <small class="text-muted">{{ h.paciente.dni }}</small>
+                            </div>
+                            {% if h.cama %}
+                            <span class="badge bg-primary"><i class="fas fa-bed me-1"></i>{{ h.cama.numero }}</span>
+                            {% endif %}
+                        </div>
+                        <div class="small text-muted mb-2">
+                            <i class="fas fa-user-md me-1"></i>{{ h.medico.nombre }} {{ h.medico.apellido }}<br>
+                            <i class="fas fa-calendar-day me-1"></i>{{ h.dias_hospitalizado }} día(s) hospitalizado(s)
+                        </div>
+                        {% if pa %}
+                        <div class="small mb-2 p-2 rounded" style="background:#fffbeb;">
+                            <span class="text-muted" style="font-size:.72rem;">Pre-alta #{{ pa.id }} · Fecha probable: <strong>{{ pa.fecha_probable.strftime('%d/%m/%Y') }}</strong></span>
+                            <span class="badge ms-1 {% if pa.estado == 'pendiente' %}bg-warning text-dark{% elif pa.estado == 'aprobada' %}bg-success{% else %}bg-secondary{% endif %}">{{ pa.estado }}</span>
+                            {% if pa.condiciones_medicas %}<div class="text-truncate mt-1" style="font-size:.72rem;" title="{{ pa.condiciones_medicas }}">{{ pa.condiciones_medicas[:90] }}{% if pa.condiciones_medicas|length > 90 %}...{% endif %}</div>{% endif %}
+                        </div>
+                        {% else %}
+                        <div class="small mb-2 p-2 rounded text-muted" style="background:#f1f5f9;font-size:.75rem;"><i class="fas fa-clock me-1"></i>Sin pre-alta registrada</div>
+                        {% endif %}
+                        <div class="d-flex gap-2 mt-auto">
+                            <button type="button" class="btn btn-sm btn-success btn-prealta"
+                                    data-hosp="{{ h.id }}" data-pac="{{ h.paciente.nombre }} {{ h.paciente.apellido }}">
+                                <i class="fas fa-file-medical me-1"></i>Nueva Pre-Alta
+                            </button>
+                            {% if pa and pa.estado == 'pendiente' %}
+                            <form method="POST" action="{{ url_for('aprobar_prealta', id=pa.id) }}">
+                                <button type="submit" class="btn btn-sm btn-outline-success" title="Aprobar alta"><i class="fas fa-check"></i></button>
+                            </form>
+                            <form method="POST" action="{{ url_for('cancelar_prealta', id=pa.id) }}">
+                                <button type="submit" class="btn btn-sm btn-outline-danger" title="Cancelar pre-alta"><i class="fas fa-times"></i></button>
+                            </form>
+                            {% endif %}
+                        </div>
                     </div>
                 </div>
-                <button type="submit" class="btn btn-success">
-                    <i class="fas fa-save"></i> Registrar Pre-Alta
-                </button>
-            </form>
+                {% endfor %}
+            </div>
+        </div>
+    </div>
+    {% endif %}
+
+    <!-- Modal de nueva pre-alta -->
+    <div class="modal fade" id="modalPrealta" tabindex="-1">
+        <div class="modal-dialog modal-lg">
+            <div class="modal-content">
+                <div class="modal-header" style="background:#d97706;color:#fff;">
+                    <h5 class="modal-title"><i class="fas fa-file-circle-check me-2"></i>Nueva Pre-Alta — <span id="prealtaPac"></span></h5>
+                    <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+                </div>
+                <form method="POST" action="{{ url_for('nueva_prealta') }}">
+                    <div class="modal-body">
+                        <input type="hidden" name="hospitalizacion_id" id="prealtaHosp">
+                        <div class="row">
+                            <div class="col-md-6 mb-3">
+                                <label class="form-label">Fecha probable de alta *</label>
+                                <input type="date" name="fecha_probable" class="form-control" required>
+                            </div>
+                            <div class="col-md-12 mb-3">
+                                <label class="form-label">Condiciones médicas</label>
+                                <textarea name="condiciones_medicas" class="form-control" rows="2"></textarea>
+                            </div>
+                            <div class="col-md-12 mb-3">
+                                <label class="form-label">Indicaciones para el alta</label>
+                                <textarea name="indicaciones_alta" class="form-control" rows="2"></textarea>
+                            </div>
+                            <div class="col-md-12 mb-3">
+                                <label class="form-label">Medicamentos al alta</label>
+                                <textarea name="medicamentos_alta" class="form-control" rows="2" placeholder="Lista de medicamentos para continuar en casa"></textarea>
+                            </div>
+                            <div class="col-md-12 mb-3">
+                                <label class="form-label">Controles posteriores</label>
+                                <textarea name="controles_posteriores" class="form-control" rows="2" placeholder="Citas de control programadas"></textarea>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="modal-footer">
+                        <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Cancelar</button>
+                        <button type="submit" class="btn btn-success"><i class="fas fa-save me-1"></i>Registrar Pre-Alta</button>
+                    </div>
+                </form>
+            </div>
         </div>
     </div>
 
+    <!-- Historial de pre-altas -->
     <div class="card shadow-sm">
         <div class="card-header"><h5 class="mb-0"><i class="fas fa-list me-2"></i>Pre-Altas Registradas</h5></div>
         <div class="card-body">
@@ -95,4 +162,14 @@
         </div>
     </div>
 </div>
+
+<script>
+document.querySelectorAll('.btn-prealta').forEach(btn => {
+    btn.addEventListener('click', () => {
+        document.getElementById('prealtaHosp').value = btn.dataset.hosp;
+        document.getElementById('prealtaPac').textContent = btn.dataset.pac;
+        new bootstrap.Modal(document.getElementById('modalPrealta')).show();
+    });
+});
+</script>
 {% endblock %}

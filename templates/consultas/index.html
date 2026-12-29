@@ -42,56 +42,6 @@
             </div>
         </div>
 
-        <!-- KPI Cards -->
-        <div class="grid grid--4" style="margin-bottom: 2rem;">
-            <div class="kpi-card" style="--kpi-color: var(--color-teal); --kpi-tint: var(--color-teal-soft);">
-                <div class="kpi-card__icon">
-                    <i class="fas fa-stethoscope"></i>
-                </div>
-                <div class="kpi-card__value">{{ consultas|length }}</div>
-                <div class="kpi-card__label">Total Consultas</div>
-                <div class="kpi-card__trend">
-                    <i class="fas fa-arrow-up"></i>
-                    <span>Este mes</span>
-                </div>
-            </div>
-            
-            <div class="kpi-card" style="--kpi-color: var(--color-green); --kpi-tint: var(--color-green-soft);">
-                <div class="kpi-card__icon">
-                    <i class="fas fa-check-circle"></i>
-                </div>
-                <div class="kpi-card__value">{{ consultas|selectattr('tratamiento_aplicado')|list|length }}</div>
-                <div class="kpi-card__label">Con Tratamiento</div>
-                <div class="kpi-card__trend kpi-card__trend--up">
-                    <i class="fas fa-arrow-up"></i>
-                    <span>+12% vs mes anterior</span>
-                </div>
-            </div>
-            
-            <div class="kpi-card" style="--kpi-color: var(--color-amber); --kpi-tint: var(--color-amber-soft);">
-                <div class="kpi-card__icon">
-                    <i class="fas fa-clock"></i>
-                </div>
-                <div class="kpi-card__value">{{ consultas|rejectattr('tratamiento_aplicado')|list|length }}</div>
-                <div class="kpi-card__label">Pendientes</div>
-                <div class="kpi-card__trend kpi-card__trend--down">
-                    <i class="fas fa-arrow-down"></i>
-                    <span>-5 vs ayer</span>
-                </div>
-            </div>
-            
-            <div class="kpi-card" style="--kpi-color: var(--color-blue); --kpi-tint: var(--color-blue-soft);">
-                <div class="kpi-card__icon">
-                    <i class="fas fa-user-md"></i>
-                </div>
-                <div class="kpi-card__value">{{ medicos|length }}</div>
-                <div class="kpi-card__label">Médicos Activos</div>
-                <div class="kpi-card__trend">
-                    <span>Todos los servicios</span>
-                </div>
-            </div>
-        </div>
-
         <!-- Consultas List -->
         <div class="card">
             <div class="card__head">

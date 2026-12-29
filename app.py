@@ -930,6 +930,13 @@ class Cirugia(db.Model):
     insumos_quirofano = db.Column(db.Text)  # Insumos y tratamientos suministrados en quirófano
     tratamientos_inmediatos = db.Column(db.Text)  # Tratamientos inmediatos a aplicar
     observaciones_egreso = db.Column(db.Text)  # Observaciones clínicas al egreso de quirófano
+    bitacora = db.Column(db.Text)  # Bitácora del procedimiento (una línea por evento)
+    cierre_json = db.Column(db.Text)  # Datos del cierre de cirugía (JSON)
+    # Wizard "Iniciar Cirugía": estado y borradores por paso
+    estado = db.Column(db.String(20), default='programada')  # programada/en_proceso/finalizada/fallecido
+    wizard_json = db.Column(db.Text)   # Borrador de los 4 pasos (JSON)
+    equipo_json = db.Column(db.Text)   # Equipo quirúrgico con roles (JSON)
+    incidencias = db.Column(db.Text)   # Condiciones/incidencias intraoperatorias
     paciente = db.relationship('Paciente', backref='cirugias')
     medico = db.relationship('Medico', backref='cirugias')
     enfermera = db.relationship('Enfermera', backref='cirugias')
@@ -1008,21 +1015,81 @@ def cirugias():
     cargos_pendientes = {}
     for cargo in CuentaPorCobrar.query.filter_by(factura_id=None).all():
         cargos_pendientes[cargo.paciente_id] = cargos_pendientes.get(cargo.paciente_id, 0) + 1
-    return render_template('cirugias/index.html', cirugias=cirugias_list, pacientes=pacientes_list, medicos=medicos_list, enfermeras=enfermeras_list, medicamentos=medicamentos_list, insumos=insumos_list, camas=camas_list, emergencias_por_cirugia=emergencias_por_cirugia, cargos_pendientes=cargos_pendientes)
+    # Fusionar cierre_json dentro del borrador paso4 para prefill del wizard
+    import json as _json
+    for cx in cirugias_list:
+        try:
+            w = _json.loads(cx.wizard_json) if cx.wizard_json else {}
+        except Exception:
+            w = {}
+        if cx.cierre_json:
+            try:
+                cd = _json.loads(cx.cierre_json)
+                p4 = w.setdefault('paso4', {})
+                for k, v in cd.items():
+                    if k not in ('equipo', 'incidencias'):
+                        p4.setdefault(k, v)
+                cx.wizard_json = _json.dumps(w, ensure_ascii=False)
+            except Exception:
+                pass
+    return render_template('cirugias/index.html', cirugias=cirugias_list, pacientes=pacientes_list, medicos=medicos_list, enfermeras=enfermeras_list, medicamentos=medicamentos_list, insumos=insumos_list, camas=camas_list, emergencias_por_cirugia=emergencias_por_cirugia, cargos_pendientes=cargos_pendientes, calcular_edad=_calcular_edad)
 
-# Ruta para procesar cirugía (modal)
+# Helpers para items de consumo (medicamentos/insumos) del form
+def _items_consumo_desde_form(json_field, ids_field):
+    """Lee items de consumo (medicamentos/insumos) desde el form.
+    Acepta '<json_field>' (JSON rico con cantidad/dosis/via/obs) o
+    '<ids_field>' (ids simples tipo 'medicamentos[]')."""
+    import json as _json
+    items = []
+    raw = request.form.get(json_field)
+    if raw:
+        try:
+            for it in _json.loads(raw):
+                try:
+                    iid = int(it.get('id'))
+                except (TypeError, ValueError):
+                    continue
+                items.append({
+                    'id': iid,
+                    'cantidad': it.get('cantidad') or 1,
+                    'dosis': it.get('dosis') or '',
+                    'via': it.get('via') or '',
+                    'observacion': it.get('observacion') or '',
+                    'implante': bool(it.get('implante')),
+                })
+            return items
+        except Exception:
+            pass
+    for mid in request.form.getlist(ids_field):
+        try:
+            items.append({'id': int(mid), 'cantidad': 1, 'dosis': '', 'via': '',
+                          'observacion': '', 'implante': False})
+        except (ValueError, TypeError):
+            continue
+    return items
+
+
+def _enriquecer_items(items, modelo):
+    out = []
+    for it in items:
+        obj = modelo.query.get(it['id'])
+        if not obj:
+            continue
+        it = dict(it)
+        it['nombre'] = obj.nombre
+        out.append(it)
+    return out
+
+
+# Ruta para procesar cirugía (cierre quirúrgico)
 @app.route('/cirugias/<int:id>/procesar', methods=['POST'])
 @login_required
 def procesar_cirugia(id):
     import json
     cirugia = Cirugia.query.get_or_404(id)
-    # Medicamentos
-    medicamentos_ids = request.form.getlist('medicamentos[]')
-    medicamentos_data = []
-    for mid in medicamentos_ids:
-        medicamento = Medicamento.query.get(int(mid))
-        if medicamento:
-            medicamentos_data.append({"id": medicamento.id, "nombre": medicamento.nombre})
+    # Medicamentos (JSON rico o ids simples)
+    medicamentos_data = _enriquecer_items(
+        _items_consumo_desde_form('medicamentos_json', 'medicamentos[]'), Medicamento)
     cirugia.medicamentos_aplicados = json.dumps(medicamentos_data, ensure_ascii=False)
     
     # Registrar medicamentos en la historia del paciente
@@ -1038,19 +1105,56 @@ def procesar_cirugia(id):
         )
         db.session.add(historial)
     
-    # Insumos
-    insumos_ids = request.form.getlist('insumos[]')
-    insumos_data = []
-    for iid in insumos_ids:
-        insumo = Insumo.query.get(int(iid))
-        if insumo:
-            insumos_data.append({"id": insumo.id, "nombre": insumo.nombre})
+    # Insumos (JSON rico o ids simples)
+    insumos_data = _enriquecer_items(
+        _items_consumo_desde_form('insumos_json', 'insumos[]'), Insumo)
     cirugia.insumos_usados = json.dumps(insumos_data, ensure_ascii=False)
     # Médicos participantes
     medicos_ids = request.form.getlist('medicos_participantes[]')
     cirugia.cantidad_medicos = 1 + len(medicos_ids)  # 1 principal + adicionales
+    # Enfermeras adicionales
+    enfermeras_ids = request.form.getlist('enfermeras_adicionales[]')
+    if enfermeras_ids:
+        cirugia.enfermeras_adicionales = json.dumps(
+            [{'id': int(x)} for x in enfermeras_ids if x.isdigit()], ensure_ascii=False)
     # Resultado de la operación
     cirugia.complicacion = request.form.get('resultado_operacion', '')
+    # Datos del cierre quirúrgico (mock) -> cierre_json
+    cierre = {}
+    for campo in ('hora_inicio', 'hora_fin', 'tipo_anestesia', 'clasificacion_asa',
+                  'diagnostico_postoperatorico', 'codigo_cie10',
+                  'complicaciones_tipo', 'complicaciones_detalle',
+                  'nota_operatoria', 'anatomia_patologica', 'muestra_patologica',
+                  'frasco_patologico', 'destino', 'habitacion_cama',
+                  'indicaciones_postoperatorias', 'equipo_json'):
+        val = request.form.get(campo)
+        if val not in (None, ''):
+            cierre[campo] = val
+    # Duración real por horas inicio/fin
+    try:
+        hi, hf = request.form.get('hora_inicio'), request.form.get('hora_fin')
+        if hi and hf:
+            sh, sm = map(int, hi.split(':')[:2])
+            eh, em = map(int, hf.split(':')[:2])
+            diff = (eh * 60 + em) - (sh * 60 + sm)
+            if diff < 0:
+                diff += 24 * 60
+            cirugia.duracion_horas = round(diff / 60, 2)
+            cierre['duracion_horas'] = cirugia.duracion_horas
+    except Exception:
+        pass
+    if cierre:
+        cierre_existente = {}
+        if cirugia.cierre_json:
+            try:
+                cierre_existente = json.loads(cirugia.cierre_json)
+            except Exception:
+                cierre_existente = {}
+        cierre_existente.update(cierre)
+        cirugia.cierre_json = json.dumps(cierre_existente, ensure_ascii=False)
+        cirugia.estado_post_operatorio = cierre.get('destino') or cirugia.estado_post_operatorio
+        cirugia.tratamientos_inmediatos = cierre.get('indicaciones_postoperatorias') or cirugia.tratamientos_inmediatos
+        cirugia.observaciones_egreso = cierre.get('nota_operatoria') or cirugia.observaciones_egreso
     # Si se solicita hospitalización
     if request.form.get('hospitalizar') == '1':
         try:
@@ -1133,62 +1237,456 @@ def editar_cirugia(id):
 @login_required
 def eliminar_cirugia(id):
     cirugia = Cirugia.query.get_or_404(id)
-    db.session.delete(cirugia)
-    db.session.commit()
-    flash('Cirugía eliminada exitosamente')
+    try:
+        # Desvincular emergencias que apuntan a esta cirugía
+        for emg in Emergencia.query.filter_by(cirugia_id=cirugia.id).all():
+            emg.cirugia_id = None
+            if emg.estado == 'en_quirofano':
+                emg.estado = 'pendiente'
+        db.session.delete(cirugia)
+        db.session.commit()
+        flash('Cirugía eliminada exitosamente')
+    except Exception as e:
+        db.session.rollback()
+        flash(f'No se pudo eliminar la cirugía: {e}', 'danger')
     return redirect(url_for('cirugias'))
 
 @app.route('/cirugias/<int:id>/suministrar_medicamentos', methods=['POST'])
 @login_required
 def suministrar_medicamentos_cirugia(id):
-    """Suministra medicamentos adicionales durante una cirugía y los registra en la historia del paciente."""
+    """Suministra medicamentos adicionales durante una cirugía (con cantidad,
+    dosis, vía y observaciones) y los registra en la historia del paciente."""
     cirugia = Cirugia.query.get_or_404(id)
     
     try:
-        # Procesar medicamentos adicionales
-        medicamentos_ids = request.form.getlist('medicamentos[]')
-        medicamentos_data = []
-        for mid in medicamentos_ids:
-            medicamento = Medicamento.query.get(int(mid))
-            if medicamento:
-                medicamentos_data.append({"id": medicamento.id, "nombre": medicamento.nombre})
+        import json
+        nuevos = _enriquecer_items(
+            _items_consumo_desde_form('medicamentos_json', 'medicamentos[]'),
+            Medicamento)
         
-        # Combinar con medicamentos existentes
-        medicamentos_existentes = []
+        existentes = []
         if cirugia.medicamentos_aplicados:
-            import json
-            medicamentos_existentes = json.loads(cirugia.medicamentos_aplicados)
+            try:
+                existentes = json.loads(cirugia.medicamentos_aplicados)
+            except Exception:
+                existentes = []
         
-        # Agregar nuevos medicamentos (evitando duplicados)
-        for nuevo_med in medicamentos_data:
-            if not any(existing['id'] == nuevo_med['id'] for existing in medicamentos_existentes):
-                medicamentos_existentes.append(nuevo_med)
+        for nuevo in nuevos:
+            for ex in existentes:
+                if ex.get('id') == nuevo['id']:
+                    ex.update({k: v for k, v in nuevo.items() if v not in (None, '', 1) or k == 'cantidad'})
+                    break
+            else:
+                existentes.append(nuevo)
         
-        # Actualizar cirugía
-        if medicamentos_existentes:
-            import json
-            cirugia.medicamentos_aplicados = json.dumps(medicamentos_existentes, ensure_ascii=False)
+        if existentes:
+            cirugia.medicamentos_aplicados = json.dumps(existentes, ensure_ascii=False)
         
-        # Crear registro en el historial médico
-        if medicamentos_data:
+        if nuevos:
             historial = HistorialMedico(
                 paciente_id=cirugia.paciente_id,
                 medico_id=cirugia.medico_id,
                 fecha_consulta=datetime.utcnow(),
                 sintomas=f"Suministro de medicamentos adicionales durante cirugía #{cirugia.id}",
                 diagnostico=f"Cirugía: {cirugia.tipo_cirugia}",
-                tratamiento=f"Medicamentos adicionales: {', '.join([m['nombre'] for m in medicamentos_data])}",
+                tratamiento=f"Medicamentos adicionales: {', '.join([m['nombre'] for m in nuevos])}",
                 observaciones=f"Registrado durante cirugía de {cirugia.duracion_horas} horas"
             )
             db.session.add(historial)
         
         db.session.commit()
-        flash(f'Medicamentos adicionales suministrados correctamente y registrados en la historia del paciente.', 'success')
+        flash(f'{len(nuevos)} medicamento(s) registrados en la cirugía.', 'success')
     except Exception as e:
         db.session.rollback()
         flash(f'Error al suministrar medicamentos: {e}', 'danger')
     
     return redirect(url_for('cirugias'))
+
+
+@app.route('/cirugias/<int:id>/suministrar_insumos', methods=['POST'])
+@login_required
+def suministrar_insumos_cirugia(id):
+    """Registra insumos usados durante la cirugía (cantidad y observaciones)."""
+    cirugia = Cirugia.query.get_or_404(id)
+    try:
+        import json
+        nuevos = _enriquecer_items(
+            _items_consumo_desde_form('insumos_json', 'insumos[]'), Insumo)
+        existentes = []
+        if cirugia.insumos_usados:
+            try:
+                existentes = json.loads(cirugia.insumos_usados)
+            except Exception:
+                existentes = []
+        for nuevo in nuevos:
+            for ex in existentes:
+                if ex.get('id') == nuevo['id']:
+                    ex.update({k: v for k, v in nuevo.items() if v not in (None, '', 1) or k == 'cantidad'})
+                    break
+            else:
+                existentes.append(nuevo)
+        if existentes:
+            cirugia.insumos_usados = json.dumps(existentes, ensure_ascii=False)
+        db.session.commit()
+        flash(f'{len(nuevos)} insumo(s) registrados en la cirugía.', 'success')
+    except Exception as e:
+        db.session.rollback()
+        flash(f'Error al registrar insumos: {e}', 'danger')
+    return redirect(url_for('cirugias'))
+
+
+@app.route('/cirugias/<int:id>/bitacora', methods=['POST'])
+@login_required
+def bitacora_cirugia(id):
+    """Agrega una entrada a la bitácora del procedimiento quirúrgico."""
+    cirugia = Cirugia.query.get_or_404(id)
+    texto = (request.form.get('texto') or '').strip()
+    if texto:
+        ahora = datetime.now().strftime('%d/%m/%Y %H:%M')
+        usuario = getattr(current_user, 'nombre_completo', None) or getattr(current_user, 'username', 'Sistema')
+        linea = f'{ahora}|{usuario}|{texto}'
+        cirugia.bitacora = ((cirugia.bitacora or '') + '\n' + linea).strip()
+        db.session.commit()
+        if request.form.get('ajax') == '1':
+            return {'ok': True, 'linea': linea}
+        flash('Entrada agregada a la bitácora.', 'success')
+    else:
+        flash('La entrada de bitácora está vacía.', 'warning')
+    return redirect(url_for('cirugias'))
+
+
+# ---------- Wizard "Iniciar Cirugía" ----------
+_WIZARD_CAMPOS = {
+    1: ('hora_inicio', 'quirófano', 'anestesia_tipo', 'anestesia_notas',
+        'clasificacion_asa', 'equipo_json'),
+    2: ('incidencias', 'medicamentos_json', 'insumos_json'),
+    3: (),
+    4: ('hora_fin', 'desenlace', 'hora_defuncion', 'causa_presunta',
+        'anatomia_patologica', 'muestra_patologica', 'frascos_patologicos',
+        'destino_patologia', 'diagnostico_postoperatorio', 'codigo_cie10',
+        'complicaciones_tipo', 'complicaciones_detalle', 'nota_operatoria',
+        'resultado_operacion', 'destino', 'habitacion_cama',
+        'indicaciones_postoperatorias', 'hospitalizar', 'cama_id',
+        'dias_hospitalizar', 'confirmacion_medico', 'medico_firmante_id'),
+}
+
+
+def _wizard_cargar(cirugia):
+    import json as _json
+    w = {}
+    if cirugia.wizard_json:
+        try:
+            w = _json.loads(cirugia.wizard_json)
+        except Exception:
+            w = {}
+    return w
+
+
+def _wizard_guardar(cirugia, w):
+    import json as _json
+    cirugia.wizard_json = _json.dumps(w, ensure_ascii=False)
+
+
+@app.route('/cirugias/<int:id>/wizard_paso', methods=['POST'])
+@login_required
+def wizard_paso_cirugia(id):
+    """Guarda el borrador de un paso del wizard (1-4). Responde JSON."""
+    cirugia = Cirugia.query.get_or_404(id)
+    paso = request.form.get('paso', type=int)
+    if paso not in (1, 2, 3, 4):
+        return {'ok': False, 'error': 'Paso inválido'}, 400
+    w = _wizard_cargar(cirugia)
+    datos = {}
+    for campo in _WIZARD_CAMPOS[paso]:
+        val = request.form.get(campo)
+        if val not in (None, ''):
+            datos[campo] = val
+    # equipo_json llega como string JSON -> guardarlo parseado
+    if 'equipo_json' in datos:
+        try:
+            import json as _json
+            datos['equipo'] = _json.loads(datos.pop('equipo_json'))
+        except Exception:
+            datos.pop('equipo_json', None)
+    if paso == 1:
+        # La cirugía pasa a "en proceso" al iniciar
+        cirugia.estado = 'en_proceso'
+        if 'equipo' in datos:
+            cirugia.equipo_json = request.form.get('equipo_json')
+            # Espejo a campos legados para compatibilidad
+            medicos_ids, enfermeras_ids = [], []
+            for m in datos['equipo']:
+                persona = str(m.get('persona', ''))
+                if persona.startswith('medico:') and persona.split(':')[1].isdigit():
+                    medicos_ids.append(persona.split(':')[1])
+                elif persona.startswith('enfermera:') and persona.split(':')[1].isdigit():
+                    enfermeras_ids.append(persona.split(':')[1])
+            if medicos_ids:
+                cirugia.medicos_adicionales = __import__('json').dumps(
+                    [{'id': int(x)} for x in medicos_ids], ensure_ascii=False)
+            if enfermeras_ids:
+                cirugia.enfermeras_adicionales = __import__('json').dumps(
+                    [{'id': int(x)} for x in enfermeras_ids], ensure_ascii=False)
+    if paso == 2:
+        # Consumo e incidencias van a sus columnas canónicas también
+        if 'incidencias' in datos:
+            cirugia.incidencias = datos['incidencias']
+        meds = _enriquecer_items(
+            _items_consumo_desde_form('medicamentos_json', 'medicamentos[]'), Medicamento)
+        ins = _enriquecer_items(
+            _items_consumo_desde_form('insumos_json', 'insumos[]'), Insumo)
+        import json as _json
+        if meds:
+            cirugia.medicamentos_aplicados = _json.dumps(meds, ensure_ascii=False)
+            datos['medicamentos'] = meds
+        if ins:
+            cirugia.insumos_usados = _json.dumps(ins, ensure_ascii=False)
+            datos['insumos'] = ins
+    w[f'paso{paso}'] = datos
+    _wizard_guardar(cirugia, w)
+    db.session.commit()
+    return {'ok': True, 'paso': paso}
+
+
+def _descontar_inventario_cirugia(cirugia, usuario_id=None):
+    """Descuenta del inventario/kardex lo consumido en la cirugía."""
+    import json as _json
+    meds, insumos = [], []
+    try:
+        meds = _json.loads(cirugia.medicamentos_aplicados or '[]')
+    except Exception:
+        pass
+    try:
+        insumos = _json.loads(cirugia.insumos_usados or '[]')
+    except Exception:
+        pass
+    for m in meds:
+        med = Medicamento.query.get(m.get('id'))
+        if not med:
+            continue
+        cant = int(m.get('cantidad') or 1)
+        _registrar_movimiento(med, 'salida', -cant,
+                              motivo=f'Cirugía #{cirugia.id} - {cirugia.tipo_cirugia}',
+                              referencia=f'CX-{cirugia.id}', usuario_id=usuario_id)
+    for it in insumos:
+        ins = Insumo.query.get(it.get('id'))
+        if not ins:
+            continue
+        ins.stock = max(0, ins.stock - int(it.get('cantidad') or 1))
+
+
+@app.route('/cirugias/<int:id>/finalizar', methods=['POST'])
+@login_required
+def finalizar_cirugia(id):
+    """Cierre definitivo del wizard: estado final, duración, destino e inventario."""
+    cirugia = Cirugia.query.get_or_404(id)
+    if cirugia.estado in ('finalizada', 'fallecido'):
+        flash('Esta cirugía ya fue finalizada.', 'warning')
+        return redirect(url_for('cirugias'))
+    if not request.form.get('confirmacion_medico'):
+        flash('Debe confirmar que los datos del procedimiento son correctos.', 'danger')
+        return redirect(url_for('cirugias'))
+
+    import json as _json
+    w = _wizard_cargar(cirugia)
+    p1 = w.get('paso1', {})
+    p2 = w.get('paso2', {})
+    p4 = dict(w.get('paso4', {}))
+    # Los campos del paso 4 pueden venir del form (envío directo)
+    for campo in _WIZARD_CAMPOS[4]:
+        val = request.form.get(campo)
+        if val not in (None, ''):
+            p4[campo] = val
+
+    desenlace = p4.get('desenlace', 'estable')
+    hora_inicio = p1.get('hora_inicio') or request.form.get('hora_inicio')
+    hora_fin = p4.get('hora_fin') or request.form.get('hora_fin')
+
+    # Duración real
+    try:
+        if hora_inicio and hora_fin:
+            def _a_min(t):
+                t = str(t)
+                if 'T' in t:
+                    t = t.split('T')[1]
+                partes = t.split(':')
+                return int(partes[0]) * 60 + int(partes[1])
+            diff = _a_min(hora_fin) - _a_min(hora_inicio)
+            if diff < 0:
+                diff += 24 * 60
+            cirugia.duracion_horas = round(diff / 60, 2)
+    except Exception:
+        pass
+
+    # Consumo desde borrador o form
+    meds = _enriquecer_items(
+        _items_consumo_desde_form('medicamentos_json', 'medicamentos[]'), Medicamento)
+    ins = _enriquecer_items(
+        _items_consumo_desde_form('insumos_json', 'insumos[]'), Insumo)
+    if not meds and p2.get('medicamentos'):
+        meds = p2['medicamentos']
+    if not ins and p2.get('insumos'):
+        ins = p2['insumos']
+    if meds:
+        cirugia.medicamentos_aplicados = _json.dumps(meds, ensure_ascii=False)
+    if ins:
+        cirugia.insumos_usados = _json.dumps(ins, ensure_ascii=False)
+    if p2.get('incidencias'):
+        cirugia.incidencias = p2['incidencias']
+
+    # Equipo ya quedó en equipo_json / campos legados por wizard_paso
+    # Cierre consolidado
+    cierre = {}
+    for clave, val in p1.items():
+        if clave != 'equipo':
+            cierre[clave] = val
+    if 'equipo' in p1:
+        cierre['equipo'] = p1['equipo']
+    cierre['incidencias'] = cirugia.incidencias or ''
+    for clave in ('hora_fin', 'desenlace', 'hora_defuncion', 'causa_presunta',
+                  'anatomia_patologica', 'muestra_patologica', 'frascos_patologicos',
+                  'destino_patologia', 'diagnostico_postoperatorio', 'codigo_cie10',
+                  'complicaciones_tipo', 'complicaciones_detalle', 'nota_operatoria',
+                  'resultado_operacion', 'destino', 'habitacion_cama',
+                  'indicaciones_postoperatorias', 'medico_firmante_id'):
+        if p4.get(clave) not in (None, ''):
+            cierre[clave] = p4[clave]
+    if cirugia.duracion_horas:
+        cierre['duracion_horas'] = cirugia.duracion_horas
+    cierre_existente = {}
+    if cirugia.cierre_json:
+        try:
+            cierre_existente = _json.loads(cirugia.cierre_json)
+        except Exception:
+            pass
+    cierre_existente.update(cierre)
+    cirugia.cierre_json = _json.dumps(cierre_existente, ensure_ascii=False)
+
+    # Estado y desenlace
+    if desenlace == 'fallecido':
+        cirugia.estado = 'fallecido'
+        cirugia.estado_post_operatorio = 'fallecido'
+    else:
+        cirugia.estado = 'finalizada'
+        destino = p4.get('destino')
+        cirugia.estado_post_operatorio = destino or 'estable'
+        cirugia.tratamientos_inmediatos = p4.get('indicaciones_postoperatorias') or cirugia.tratamientos_inmediatos
+        cirugia.observaciones_egreso = p4.get('nota_operatoria') or cirugia.observaciones_egreso
+        cirugia.complicacion = p4.get('resultado_operacion') or cirugia.complicacion
+
+    # Descuento de inventario en la misma transacción
+    _descontar_inventario_cirugia(cirugia, usuario_id=current_user.id)
+
+    # Cargos por el consumo registrado en el wizard (solo si la cirugía
+    # viene de una emergencia, para que entren a la factura del caso)
+    if cirugia.emergencia_id:
+        for m in meds:
+            med = Medicamento.query.get(m.get('id'))
+            if med and med.precio_unitario:
+                _crear_cargo(
+                    cirugia.paciente_id,
+                    f'Medicamento: {med.nombre} - Cirugía #{cirugia.id}',
+                    'medicamento', cantidad=int(m.get('cantidad') or 1),
+                    monto_manual=med.precio_unitario, emergencia_id=cirugia.emergencia_id)
+        for it in ins:
+            insu = Insumo.query.get(it.get('id'))
+            if insu and insu.precio_unitario:
+                _crear_cargo(
+                    cirugia.paciente_id,
+                    f'Insumo: {insu.nombre} - Cirugía #{cirugia.id}',
+                    'insumo', cantidad=int(it.get('cantidad') or 1),
+                    monto_manual=insu.precio_unitario, emergencia_id=cirugia.emergencia_id)
+
+    # Sincronizar estado de la emergencia vinculada con el destino
+    emg = Emergencia.query.get(cirugia.emergencia_id) if cirugia.emergencia_id else None
+    destino = p4.get('destino')
+    if emg and cirugia.estado == 'finalizada':
+        if destino in ('Hospitalización', 'UCI'):
+            emg.estado = 'hospitalizado'
+            if not emg.fecha_hospitalizacion:
+                emg.fecha_hospitalizacion = datetime.utcnow()
+        elif destino in ('Cuarto', 'URPA'):
+            emg.estado = 'en_cuarto'
+            emg.fecha_cuarto = datetime.utcnow()
+            # Cargo de recuperación post-quirófano (una sola vez por caso)
+            ya_cuarto = CuentaPorCobrar.query.filter(
+                CuentaPorCobrar.emergencia_id == emg.id,
+                CuentaPorCobrar.concepto.ilike('%cuarto%'),
+                CuentaPorCobrar.factura_id.is_(None)).first()
+            if not ya_cuarto:
+                _crear_cargo(
+                    cirugia.paciente_id,
+                    f'Recuperación en cuarto/URPA - Cirugía #{cirugia.id}',
+                    'cuarto', emergencia_id=cirugia.emergencia_id)
+        elif destino in ('Alta ambulatoria', 'Traslado'):
+            emg.estado = 'dado_de_alta'
+            emg.fecha_alta = datetime.utcnow()
+
+    # Bitácora de cierre
+    ahora = datetime.now().strftime('%d/%m/%Y %H:%M')
+    usuario = getattr(current_user, 'nombre_completo', None) or getattr(current_user, 'username', 'Sistema')
+    cierre_txt = 'Cirugía finalizada' if cirugia.estado == 'finalizada' else 'Cirugía finalizada - PACIENTE FALLECIDO'
+    cirugia.bitacora = ((cirugia.bitacora or '') + f'\n{ahora}|{usuario}|{cierre_txt}').strip()
+
+    # Hospitalización según destino (solo si no falleció).
+    # Reutiliza la hospitalización activa ya vinculada a la emergencia para
+    # no duplicar registros ni dejar hospitalizaciones huérfanas.
+    if cirugia.estado == 'finalizada' and destino in ('Hospitalización', 'Cuarto', 'UCI'):
+        try:
+            hosp = None
+            hosp_creada = False
+            if emg and emg.hospitalizacion_id:
+                hosp = Hospitalizacion.query.get(emg.hospitalizacion_id)
+                if hosp and hosp.estado != 'activa':
+                    hosp.estado = 'activa'
+                    hosp.fecha_egreso = None
+            if not hosp:
+                hosp = Hospitalizacion.query.filter_by(
+                    paciente_id=cirugia.paciente_id, estado='activa').first()
+            if not hosp:
+                hosp = Hospitalizacion(
+                    paciente_id=cirugia.paciente_id,
+                    medico_id=cirugia.medico_id,
+                    enfermera_id=cirugia.enfermera_id,
+                    fecha_ingreso=datetime.utcnow(),
+                    dias_hospitalizado=int(p4.get('dias_hospitalizar') or 1),
+                    observaciones=f'Por cirugía #{cirugia.id} - Destino: {destino}',
+                    sintomas_ingreso='',
+                    condiciones_especiales='',
+                    estado='activa',
+                    emergencia_id=cirugia.emergencia_id
+                )
+                db.session.add(hosp)
+                db.session.flush()
+                hosp_creada = True
+            # Asignar cama si se indicó y la hospitalización no tiene una
+            cama_id = (p4.get('cama_id') or '').strip()
+            if cama_id and not hosp.cama_id:
+                cama = Cama.query.get(int(cama_id))
+                if cama and not cama.ocupada:
+                    cama.ocupada = True
+                    cama.paciente_id = cirugia.paciente_id
+                    cama.fecha_ocupacion = datetime.utcnow()
+                    hosp.cama_id = cama.id
+            if emg and not emg.hospitalizacion_id:
+                emg.hospitalizacion_id = hosp.id
+            # Cargo solo si se creó una hospitalización nueva (evita duplicar
+            # el cargo de hospitalización ya generado en el flujo de emergencia)
+            if hosp_creada:
+                _crear_cargo(
+                    cirugia.paciente_id,
+                    f'Hospitalización post-cirugía #{cirugia.id} - Destino: {destino}',
+                    'hospitalizacion', cantidad=int(p4.get('dias_hospitalizar') or 1),
+                    emergencia_id=cirugia.emergencia_id)
+        except Exception as e:
+            flash(f'Error al registrar hospitalización: {e}', 'danger')
+
+    w['finalizado'] = True
+    _wizard_guardar(cirugia, w)
+    db.session.commit()
+    flash(f'Cirugía {cirugia.estado} correctamente. Inventario descontado.', 'success')
+    return redirect(url_for('cirugias'))
+
 
 class Usuario(UserMixin, db.Model):
     id = db.Column(db.Integer, primary_key=True)
@@ -3008,6 +3506,247 @@ def eliminar_medicamento(id):
         flash(f'Error al eliminar el medicamento: {str(e)}', 'error')
     
     return redirect(url_for('medicamentos'))
+
+
+# ===== Importar / Exportar Excel: Medicamentos e Insumos =====
+
+def _normalizar_header(h):
+    import unicodedata
+    h = str(h or '').strip().lower()
+    h = ''.join(c for c in unicodedata.normalize('NFKD', h) if not unicodedata.combining(c))
+    return h.replace(' ', '_').replace('-', '_')
+
+
+_MED_CAMPO_ALIAS = {
+    'codigo': ['codigo', 'cod', 'code'],
+    'nombre': ['nombre', 'name', 'medicamento', 'producto'],
+    'descripcion': ['descripcion', 'description', 'desc', 'detalle'],
+    'principio_activo': ['principio_activo', 'principio', 'activo', 'principioactivo'],
+    'presentacion': ['presentacion', 'presentation', 'presenta', 'forma'],
+    'categoria': ['categoria', 'category', 'tipo'],
+    'ubicacion': ['ubicacion', 'location', 'estante', 'almacen', 'lugar'],
+    'stock': ['stock', 'existencia', 'cantidad', 'qty', 'unidades'],
+    'stock_minimo': ['stock_minimo', 'minimo', 'min', 'stockmin'],
+    'precio_unitario': ['precio_unitario', 'precio', 'precio_unit', 'costo', 'cost', 'price', 'precio_unitario_usd'],
+    'fecha_vencimiento': ['fecha_vencimiento', 'vencimiento', 'expiracion', 'expiry', 'caducidad', 'vence'],
+}
+
+_INSUMO_CAMPO_ALIAS = {
+    'codigo': ['codigo', 'cod', 'code'],
+    'nombre': ['nombre', 'name', 'insumo', 'producto', 'articulo'],
+    'descripcion': ['descripcion', 'description', 'desc', 'detalle'],
+    'stock': ['stock', 'existencia', 'cantidad', 'qty', 'unidades'],
+    'stock_minimo': ['stock_minimo', 'minimo', 'min', 'stockmin'],
+    'precio_unitario': ['precio_unitario', 'precio', 'precio_unit', 'costo', 'cost', 'price'],
+}
+
+
+def _parse_numero(v):
+    if v is None:
+        return None
+    if isinstance(v, (int, float)):
+        return v
+    s = str(v).strip().replace('$', '').replace(',', '').replace('Bs', '').strip()
+    if not s:
+        return None
+    try:
+        return float(s)
+    except ValueError:
+        return None
+
+
+def _parse_fecha(v):
+    if v is None or v == '':
+        return None
+    if isinstance(v, datetime):
+        return v.date()
+    import datetime as _dt
+    if isinstance(v, _dt.date):
+        return v
+    s = str(v).strip()
+    for fmt in ('%Y-%m-%d', '%d/%m/%Y', '%d-%m-%Y', '%d/%m/%y', '%Y/%m/%d'):
+        try:
+            return datetime.strptime(s, fmt).date()
+        except ValueError:
+            continue
+    return None
+
+
+def _leer_excel_subida(file_storage):
+    """Lee un .xlsx subido y devuelve (headers_normalizados, filas como lista de dict)."""
+    import openpyxl
+    from io import BytesIO
+    wb = openpyxl.load_workbook(BytesIO(file_storage.read()), data_only=True)
+    ws = wb.active
+    rows = list(ws.iter_rows(values_only=True))
+    if not rows:
+        return [], []
+    headers = [_normalizar_header(c) for c in rows[0]]
+    datos = []
+    for r in rows[1:]:
+        if not any(c is not None and str(c).strip() != '' for c in r):
+            continue
+        datos.append(dict(zip(headers, r)))
+    return headers, datos
+
+
+def _mapear_fila(fila, alias_map):
+    """Traduce una fila de excel (headers normalizados) a {campo: valor} según alias."""
+    out = {}
+    for campo, aliases in alias_map.items():
+        for key in aliases:
+            if key in fila and fila[key] not in (None, ''):
+                out[campo] = fila[key]
+                break
+    return out
+
+
+def _importar_registros(file_storage, modelo, alias_map, campos_requeridos,
+                        destino_url, nombre_modulo):
+    try:
+        headers, filas = _leer_excel_subida(file_storage)
+    except Exception as e:
+        flash(f'Error leyendo el Excel: {e}', 'danger')
+        return redirect(url_for(destino_url))
+    if not filas:
+        flash('El archivo no contiene datos para importar.', 'warning')
+        return redirect(url_for(destino_url))
+
+    creados = actualizados = omitidos = 0
+    for fila in filas:
+        datos = _mapear_fila(fila, alias_map)
+        codigo = str(datos.get('codigo') or '').strip()
+        nombre = str(datos.get('nombre') or '').strip()
+        if not codigo or not nombre:
+            omitidos += 1
+            continue
+        try:
+            if modelo is Medicamento:
+                registro = Medicamento.query.filter_by(codigo=codigo).first()
+                if not registro:
+                    registro = Medicamento(codigo=codigo, nombre=nombre,
+                                           precio_unitario=0)
+                    db.session.add(registro)
+                    creados += 1
+                else:
+                    actualizados += 1
+                if 'descripcion' in datos:
+                    registro.descripcion = str(datos['descripcion'])
+                if 'principio_activo' in datos:
+                    registro.principio_activo = str(datos['principio_activo'])
+                if 'presentacion' in datos:
+                    registro.presentacion = str(datos['presentacion'])
+                if 'categoria' in datos:
+                    registro.categoria = str(datos['categoria'])
+                if 'ubicacion' in datos:
+                    registro.ubicacion = str(datos['ubicacion'])
+                if 'fecha_vencimiento' in datos:
+                    registro.fecha_vencimiento = _parse_fecha(datos['fecha_vencimiento'])
+            else:
+                registro = Insumo.query.filter_by(codigo=codigo).first()
+                if not registro:
+                    registro = Insumo(codigo=codigo, nombre=nombre,
+                                      precio_unitario=0)
+                    db.session.add(registro)
+                    creados += 1
+                else:
+                    actualizados += 1
+                if 'descripcion' in datos:
+                    registro.descripcion = str(datos['descripcion'])
+
+            if 'stock' in datos:
+                n = _parse_numero(datos['stock'])
+                if n is not None:
+                    registro.stock = int(n)
+            if 'stock_minimo' in datos:
+                n = _parse_numero(datos['stock_minimo'])
+                if n is not None:
+                    registro.stock_minimo = int(n)
+            if 'precio_unitario' in datos:
+                n = _parse_numero(datos['precio_unitario'])
+                if n is not None:
+                    registro.precio_unitario = n
+            registro.nombre = nombre
+        except Exception:
+            db.session.rollback()
+            omitidos += 1
+            continue
+    try:
+        db.session.commit()
+    except Exception as e:
+        db.session.rollback()
+        flash(f'Error guardando los registros: {e}', 'danger')
+        return redirect(url_for(destino_url))
+
+    flash(f'{nombre_modulo}: {creados} creado(s), {actualizados} actualizado(s), {omitidos} omitido(s).', 'success')
+    return redirect(url_for(destino_url))
+
+
+@app.route('/medicamentos/exportar')
+@login_required
+@role_required('administrador', 'enfermera')
+def medicamentos_exportar():
+    from openpyxl import Workbook
+    from io import BytesIO
+    wb = Workbook()
+    ws = wb.active
+    ws.title = 'Medicamentos'
+    ws.append(['codigo', 'nombre', 'descripcion', 'principio_activo', 'presentacion',
+               'categoria', 'ubicacion', 'stock', 'stock_minimo', 'precio_unitario',
+               'fecha_vencimiento'])
+    for m in Medicamento.query.order_by(Medicamento.nombre).all():
+        ws.append([m.codigo, m.nombre, m.descripcion or '', m.principio_activo or '',
+                   m.presentacion or '', m.categoria or '', m.ubicacion or '',
+                   m.stock or 0, m.stock_minimo or 0, m.precio_unitario or 0,
+                   m.fecha_vencimiento.strftime('%d/%m/%Y') if m.fecha_vencimiento else ''])
+    bio = BytesIO()
+    wb.save(bio)
+    bio.seek(0)
+    return send_file(bio, as_attachment=True, download_name='medicamentos.xlsx',
+                     mimetype='application/vnd.openxmlformats-officedocument.spreadsheetml.sheet')
+
+
+@app.route('/medicamentos/importar', methods=['POST'])
+@login_required
+@role_required('administrador', 'enfermera')
+def medicamentos_importar():
+    if 'archivo' not in request.files:
+        flash('No se seleccionó ningún archivo.', 'warning')
+        return redirect(url_for('medicamentos'))
+    return _importar_registros(request.files['archivo'], Medicamento, _MED_CAMPO_ALIAS,
+                               None, 'medicamentos', 'Medicamentos importados')
+
+
+@app.route('/insumos/exportar')
+@login_required
+@role_required('administrador', 'enfermera')
+def insumos_exportar():
+    from openpyxl import Workbook
+    from io import BytesIO
+    wb = Workbook()
+    ws = wb.active
+    ws.title = 'Insumos'
+    ws.append(['codigo', 'nombre', 'descripcion', 'stock', 'stock_minimo', 'precio_unitario'])
+    for i in Insumo.query.order_by(Insumo.nombre).all():
+        ws.append([i.codigo, i.nombre, i.descripcion or '', i.stock or 0,
+                   i.stock_minimo or 0, i.precio_unitario or 0])
+    bio = BytesIO()
+    wb.save(bio)
+    bio.seek(0)
+    return send_file(bio, as_attachment=True, download_name='insumos.xlsx',
+                     mimetype='application/vnd.openxmlformats-officedocument.spreadsheetml.sheet')
+
+
+@app.route('/insumos/importar', methods=['POST'])
+@login_required
+@role_required('administrador', 'enfermera')
+def insumos_importar():
+    if 'archivo' not in request.files:
+        flash('No se seleccionó ningún archivo.', 'warning')
+        return redirect(url_for('insumos'))
+    return _importar_registros(request.files['archivo'], Insumo, _INSUMO_CAMPO_ALIAS,
+                               None, 'insumos', 'Insumos importados')
+
 
 # Rutas para Honorarios Médicos
 @app.route('/honorarios')
@@ -6335,11 +7074,21 @@ def nueva_hospitalizacion():
         # Asignar cama si se seleccionó
         if cama_id:
             cama = Cama.query.get(int(cama_id))
-            if cama and not cama.ocupada:
+            if cama and cama.ocupada:
+                flash(f'La cama {cama.numero} está ocupada; se asignó una disponible.', 'warning')
+                cama = None
+            if cama:
                 cama.ocupada = True
                 cama.paciente_id = hospitalizacion.paciente_id
                 cama.fecha_ocupacion = datetime.utcnow()
                 hospitalizacion.cama_id = cama.id
+            else:
+                cama_disponible = Cama.query.filter_by(ocupada=False).first()
+                if cama_disponible:
+                    cama_disponible.ocupada = True
+                    cama_disponible.paciente_id = hospitalizacion.paciente_id
+                    cama_disponible.fecha_ocupacion = datetime.utcnow()
+                    hospitalizacion.cama_id = cama_disponible.id
         else:
             # Asignar cama automáticamente
             cama_disponible = Cama.query.filter_by(ocupada=False).first()
@@ -6520,6 +7269,78 @@ def administracion_dashboard():
     anticipos_disponibles = round(sum(a.saldo for a in Anticipo.query
                                       .filter(Anticipo.estado == 'disponible').all()), 2)
 
+    # ===== Datos para el hub de administración =====
+    total_pacientes = Paciente.query.count()
+    pacientes_afiliados = (Paciente.query
+                           .filter(db.or_(Paciente.seguro_id != None,
+                                          Paciente.empresa_afiliadora_id != None))
+                           .count())
+    presupuestos_pendientes = (Presupuesto.query
+                               .filter(Presupuesto.estado.in_(['borrador', 'enviado']))
+                               .count())
+    convenios_activos = ConvenioEmpresa.query.filter_by(activo=True).count()
+    tarifas_activas = TarifaServicio.query.filter_by(activo=True).count()
+
+    # Tasa BCV vigente y series de facturación (módulo fiscal)
+    tasa_bcv = None
+    series_fact = []
+    try:
+        from routes.fiscal import tasa_vigente, SerieFacturacion
+        tv = tasa_vigente()
+        tasa_bcv = tv.tasa if tv else None
+        series_fact = SerieFacturacion.query.order_by(
+            SerieFacturacion.prefijo_serie).all()
+    except Exception:
+        pass
+
+    # Pacientes para la tabla del hub (los más recientes primero)
+    pacientes_hub = (Paciente.query.order_by(Paciente.fecha_registro.desc())
+                     .limit(300).all())
+    # Presupuestos recientes para la tabla comercial
+    presupuestos_recientes = (Presupuesto.query
+                              .order_by(Presupuesto.fecha_emision.desc())
+                              .limit(8).all())
+
+    # Módulos del hub (accesos rápidos a rutas reales o pestañas internas)
+    modulos = [
+        {'nombre': 'Gestión de Pacientes', 'desc': 'Directorio, fichas y búsqueda',
+         'icon': 'fa-users', 'color': '#2563eb', 'bg': '#eff6ff',
+         'tab': 'pacientes', 'sub': 'lista', 'badge': f'{total_pacientes}'},
+        {'nombre': 'Carnetización y Código QR', 'desc': 'Emisión de carnets digitales',
+         'icon': 'fa-id-card', 'color': '#0284c7', 'bg': '#f0f9ff',
+         'tab': 'pacientes', 'sub': 'carnet', 'badge': 'QR', 'url': url_for('clinico.carnetizacion')},
+        {'nombre': 'Recordatorios Preventivos', 'desc': 'Avisos de control y seguimiento',
+         'icon': 'fa-bell', 'color': '#d97706', 'bg': '#fffbeb',
+         'tab': 'pacientes', 'sub': 'recordatorios', 'badge': '—'},
+        {'nombre': 'Plantillas de Tratamiento', 'desc': 'Esquemas clínicos frecuentes',
+         'icon': 'fa-file-lines', 'color': '#4f46e5', 'bg': '#eef2ff',
+         'tab': 'pacientes', 'sub': 'plantillas', 'badge': '—'},
+        {'nombre': 'Dashboard Administrativo', 'desc': 'KPIs y métricas generales',
+         'icon': 'fa-table-cells-large', 'color': '#475569', 'bg': '#f1f5f9',
+         'tab': 'resumen', 'badge': 'En vivo'},
+        {'nombre': 'Tarifas y Costos', 'desc': 'Lista de precios de servicios',
+         'icon': 'fa-tags', 'color': '#0d9488', 'bg': '#f0fdfa',
+         'url': url_for('tarifas_servicios'), 'badge': str(tarifas_activas)},
+        {'nombre': 'Emisión de Presupuestos', 'desc': 'Cotizaciones a pacientes',
+         'icon': 'fa-file-circle-plus', 'color': '#ea580c', 'bg': '#fff7ed',
+         'tab': 'comercial', 'sub': 'presupuestos', 'badge': f'{presupuestos_pendientes} pend.'},
+        {'nombre': 'Convenios y Baremos', 'desc': 'Tabuladores por aseguradora',
+         'icon': 'fa-file-spreadsheet', 'color': '#059669', 'bg': '#ecfdf5',
+         'url': url_for('convenios_baremos'), 'badge': str(convenios_activos)},
+        {'nombre': 'Convenios Empresariales', 'desc': 'Contratos corporativos',
+         'icon': 'fa-handshake', 'color': '#0891b2', 'bg': '#ecfeff',
+         'url': url_for('convenios'), 'badge': '—'},
+        {'nombre': 'Empresas, Seguros y Proveedores', 'desc': 'Directorio de aliados y seguros',
+         'icon': 'fa-building', 'color': '#7c3aed', 'bg': '#f5f3ff',
+         'url': url_for('gestion_entidades'), 'badge': '—'},
+        {'nombre': 'Tasa de Cambio BCV', 'desc': 'Referencia oficial USD / Bs.',
+         'icon': 'fa-dollar-sign', 'color': '#16a34a', 'bg': '#f0fdf4',
+         'tab': 'finanzas', 'badge': f'Bs. {tasa_bcv:,.2f}' if tasa_bcv else '—'},
+        {'nombre': 'Series de Facturación', 'desc': 'Correlativos SENIAT / TFHKA',
+         'icon': 'fa-barcode', 'color': '#e11d48', 'bg': '#fff1f2',
+         'tab': 'finanzas', 'badge': '—'},
+    ]
+
     return render_template('administracion/dashboard.html',
                            ingresos_mes=ingresos_mes, cobrado_mes=cobrado_mes,
                            facturas_mes_count=facturas_mes_count,
@@ -6531,6 +7352,16 @@ def administracion_dashboard():
                            max_mes=max_mes,
                            top_servicios=top_servicios, top_medicos=top_medicos,
                            anticipos_disponibles=anticipos_disponibles,
+                           total_pacientes=total_pacientes,
+                           pacientes_afiliados=pacientes_afiliados,
+                           presupuestos_pendientes=presupuestos_pendientes,
+                           convenios_activos=convenios_activos,
+                           tarifas_activas=tarifas_activas,
+                           tasa_bcv=tasa_bcv,
+                           series_fact=series_fact,
+                           pacientes_hub=pacientes_hub,
+                           presupuestos_recientes=presupuestos_recientes,
+                           modulos=modulos,
                            hoy=hoy)
 
 
@@ -7538,7 +8369,18 @@ def hospitalizaciones_rondas():
     rondas = RondaMedica.query.order_by(RondaMedica.fecha_hora.desc()).all()
     hospitalizaciones = Hospitalizacion.query.all()
     medicos = Medico.query.all()
-    return render_template('hospitalizaciones/rondas.html', rondas=rondas, hospitalizaciones=hospitalizaciones, medicos=medicos)
+    hospitalizados = (Hospitalizacion.query.filter_by(estado='activa')
+                      .order_by(Hospitalizacion.fecha_ingreso.desc()).all())
+    rondas_hosp = {}
+    if hospitalizados:
+        ids = [h.id for h in hospitalizados]
+        for r in (RondaMedica.query
+                  .filter(RondaMedica.hospitalizacion_id.in_(ids))
+                  .order_by(RondaMedica.fecha_hora.desc()).all()):
+            rondas_hosp.setdefault(r.hospitalizacion_id, []).append(r)
+    return render_template('hospitalizaciones/rondas.html', rondas=rondas,
+                           hospitalizaciones=hospitalizaciones, medicos=medicos,
+                           hospitalizados=hospitalizados, rondas_hosp=rondas_hosp)
 
 @app.route('/hospitalizaciones/signos')
 @login_required
@@ -7546,13 +8388,100 @@ def hospitalizaciones_signos():
     signos = SignosVitales.query.order_by(SignosVitales.fecha_hora.desc()).limit(50).all()
     pacientes = Paciente.query.all()
     hospitalizaciones = Hospitalizacion.query.all()
-    return render_template('hospitalizaciones/signos.html', signos=signos, pacientes=pacientes, hospitalizaciones=hospitalizaciones)
+    hospitalizados = (Hospitalizacion.query.filter_by(estado='activa')
+                      .order_by(Hospitalizacion.fecha_ingreso.desc()).all())
+    signos_hosp = {}
+    if hospitalizados:
+        ids = [h.id for h in hospitalizados]
+        for s in (SignosVitales.query
+                  .filter(SignosVitales.hospitalizacion_id.in_(ids))
+                  .order_by(SignosVitales.fecha_hora.desc()).all()):
+            signos_hosp.setdefault(s.hospitalizacion_id, []).append(s)
+    return render_template('hospitalizaciones/signos.html', signos=signos,
+                           pacientes=pacientes, hospitalizaciones=hospitalizaciones,
+                           hospitalizados=hospitalizados, signos_hosp=signos_hosp)
 
 @app.route('/hospitalizaciones/prealtas')
 @login_required
 def hospitalizaciones_prealtas():
     prealtas = PreAlta.query.order_by(PreAlta.fecha_probable.desc()).all()
-    return render_template('hospitalizaciones/prealtas.html', prealtas=prealtas)
+    hospitalizados = (Hospitalizacion.query.filter_by(estado='activa')
+                      .order_by(Hospitalizacion.fecha_ingreso.desc()).all())
+    prealta_hosp = {}
+    if hospitalizados:
+        ids = [h.id for h in hospitalizados]
+        for pa in (PreAlta.query
+                   .filter(PreAlta.hospitalizacion_id.in_(ids))
+                   .order_by(PreAlta.id.desc()).all()):
+            prealta_hosp.setdefault(pa.hospitalizacion_id, pa)
+    return render_template('hospitalizaciones/prealtas.html', prealtas=prealtas,
+                           hospitalizados=hospitalizados, prealta_hosp=prealta_hosp)
+
+
+@app.route('/atencion-medica')
+@login_required
+def atencion_medica_dashboard():
+    """Hub de Atención Médica: acceso centralizado a prescripciones,
+    agenda, rondas, signos vitales y pre-altas."""
+    hoy = date.today()
+    hace_30 = datetime.combine(hoy - timedelta(days=30), datetime.min.time())
+
+    # KPIs
+    prescripciones_30d = Prescripcion.query.filter(Prescripcion.fecha >= hace_30).count()
+    prescripciones_vigentes = 0
+    for p in Prescripcion.query.all():
+        if p.fecha and (p.fecha.date() + timedelta(days=p.vigencia_dias or 30)) >= hoy:
+            prescripciones_vigentes += 1
+    citas_hoy = Cita.query.filter(
+        db.func.date(Cita.fecha_hora) == hoy,
+        ~Cita.estado.in_(['cancelada'])).count()
+    citas_semana = Cita.query.filter(
+        Cita.fecha_hora >= datetime.combine(hoy, datetime.min.time()),
+        Cita.fecha_hora < datetime.combine(hoy + timedelta(days=7), datetime.min.time()),
+        ~Cita.estado.in_(['cancelada'])).count()
+    hospitalizados = Hospitalizacion.query.filter_by(estado='activa').count()
+    signos_hoy = SignosVitales.query.filter(db.func.date(SignosVitales.fecha_hora) == hoy).count()
+    rondas_mes = RondaMedica.query.filter(RondaMedica.fecha_hora >= hace_30).count()
+    prealtas_pendientes = PreAlta.query.filter_by(estado='pendiente').count()
+
+    # Listas para la actividad reciente
+    ultimas_prescripciones = (Prescripcion.query
+                              .order_by(Prescripcion.fecha.desc()).limit(5).all())
+    proximas_citas = (Cita.query
+                      .filter(Cita.fecha_hora >= datetime.now(),
+                              ~Cita.estado.in_(['cancelada', 'completada']))
+                      .order_by(Cita.fecha_hora.asc()).limit(5).all())
+    ultimas_rondas = RondaMedica.query.order_by(RondaMedica.fecha_hora.desc()).limit(3).all()
+
+    modulos = [
+        {'nombre': 'Prescripciones / Récipes', 'desc': 'Órdenes médicas y tratamientos del paciente',
+         'icon': 'fa-list-check', 'color': '#2563eb', 'bg': '#eff6ff',
+         'url': url_for('prescripciones'), 'badge': f'{prescripciones_vigentes} vigentes'},
+        {'nombre': 'Calendario y Citas Médicas', 'desc': 'Agenda, turnos y lista de espera',
+         'icon': 'fa-calendar-days', 'color': '#059669', 'bg': '#ecfdf5',
+         'url': url_for('agenda_calendario'), 'badge': f'{citas_hoy} hoy'},
+        {'nombre': 'Rondas Médicas y Pases de Sala', 'desc': 'Registro de visitas y evoluciones de piso',
+         'icon': 'fa-user-doctor', 'color': '#7c3aed', 'bg': '#f5f3ff',
+         'url': url_for('hospitalizaciones_rondas'), 'badge': f'{rondas_mes} este mes'},
+        {'nombre': 'Signos Vitales y Evaluaciones', 'desc': 'Toma de signos y evaluaciones médicas',
+         'icon': 'fa-heart-pulse', 'color': '#dc2626', 'bg': '#fef2f2',
+         'url': url_for('hospitalizaciones_signos'), 'badge': f'{signos_hoy} hoy'},
+        {'nombre': 'Pre-Altas Médicas', 'desc': 'Evaluaciones previas al egreso hospitalario',
+         'icon': 'fa-file-circle-check', 'color': '#d97706', 'bg': '#fffbeb',
+         'url': url_for('hospitalizaciones_prealtas'), 'badge': f'{prealtas_pendientes} pendientes'},
+    ]
+
+    return render_template('atencion_medica/dashboard.html',
+                           modulos=modulos,
+                           prescripciones_vigentes=prescripciones_vigentes,
+                           prescripciones_30d=prescripciones_30d,
+                           citas_hoy=citas_hoy, citas_semana=citas_semana,
+                           hospitalizados=hospitalizados,
+                           signos_hoy=signos_hoy,
+                           ultimas_prescripciones=ultimas_prescripciones,
+                           proximas_citas=proximas_citas,
+                           ultimas_rondas=ultimas_rondas,
+                           hoy=hoy)
 
 # === HISTORIAS MÉDICAS AMPLIADAS ===
 @app.route('/historias/seleccionar')
@@ -7783,6 +8712,12 @@ def asignar_cama(id):
     cama.paciente_id = int(paciente_id)
     cama.ocupada = True
     cama.fecha_ocupacion = datetime.utcnow()
+    # Vincular la cama a la hospitalización activa del paciente (si tiene)
+    hosp = (Hospitalizacion.query
+            .filter_by(paciente_id=int(paciente_id), estado='activa')
+            .order_by(Hospitalizacion.fecha_ingreso.desc()).first())
+    if hosp:
+        hosp.cama_id = cama.id
     db.session.commit()
     flash('Paciente asignado a la cama')
     return redirect(url_for('hospitalizaciones_camas'))
@@ -9515,12 +10450,52 @@ def farmacia():
     # Últimos despachos
     ultimos_despachos = DespachoMedicamento.query.order_by(
         DespachoMedicamento.fecha.desc()).limit(5).all()
+    # Inventario completo para la pestaña del hub
+    inventario_meds = (Medicamento.query.filter_by(activo=True)
+                       .order_by(Medicamento.nombre).all())
+    # Módulos del hub (accesos rápidos hacia las rutas reales)
+    modulos = [
+        # Inventario
+        {'grupo': 'inventario', 'nombre': 'Inventario de Medicamentos', 'desc': 'Control de existencias y lotes',
+         'icon': 'fa-pills', 'color': '#2563eb', 'bg': '#eff6ff', 'url': url_for('farmacia_inventario')},
+        {'grupo': 'inventario', 'nombre': 'Insumos y Material Médico', 'desc': 'Jeringas, gasas y descartables',
+         'icon': 'fa-syringe', 'color': '#0284c7', 'bg': '#f0f9ff', 'url': url_for('insumos')},
+        {'grupo': 'inventario', 'nombre': 'Ajustes / Kárdex', 'desc': 'Entradas, salidas y auditoría',
+         'icon': 'fa-sliders', 'color': '#4f46e5', 'bg': '#eef2ff', 'url': url_for('ajustes_inventario')},
+        {'grupo': 'inventario', 'nombre': 'Almacenes Múltiples', 'desc': 'Farmacia central y depósitos',
+         'icon': 'fa-warehouse', 'color': '#7c3aed', 'bg': '#f5f3ff', 'url': url_for('almacenes')},
+        {'grupo': 'inventario', 'nombre': 'Traslados', 'desc': 'Movimientos entre almacenes',
+         'icon': 'fa-arrow-right-arrow-left', 'color': '#9333ea', 'bg': '#faf5ff', 'url': url_for('traslados_almacen')},
+        # Despachos
+        {'grupo': 'despachos', 'nombre': 'Despachos a Pacientes y Piso', 'desc': 'Entrega a consultas y pisos',
+         'icon': 'fa-box-open', 'color': '#059669', 'bg': '#ecfdf5', 'url': url_for('farmacia_despachos')},
+        {'grupo': 'despachos', 'nombre': 'Notas de Despacho', 'desc': 'Comprobantes de salida',
+         'icon': 'fa-file-lines', 'color': '#0d9488', 'bg': '#f0fdfa', 'url': url_for('notas_despacho')},
+        {'grupo': 'despachos', 'nombre': 'Servicios Farmacéuticos', 'desc': 'Atención y seguimiento',
+         'icon': 'fa-hand-holding-heart', 'color': '#0891b2', 'bg': '#ecfeff', 'url': url_for('servicios')},
+        # Compras
+        {'grupo': 'compras', 'nombre': 'Dashboard de Compras', 'desc': 'Indicadores de abastecimiento',
+         'icon': 'fa-chart-pie', 'color': '#d97706', 'bg': '#fffbeb', 'url': url_for('compras_dashboard')},
+        {'grupo': 'compras', 'nombre': 'Solicitudes / Requisiciones', 'desc': 'Pedidos internos de reposición',
+         'icon': 'fa-clipboard-list', 'color': '#ea580c', 'bg': '#fff7ed', 'url': url_for('solicitudes_internas')},
+        {'grupo': 'compras', 'nombre': 'Licitaciones y Proveedores', 'desc': 'Cotizaciones y catálogo',
+         'icon': 'fa-handshake', 'color': '#e11d48', 'bg': '#fff1f2', 'url': url_for('proveedores')},
+        {'grupo': 'compras', 'nombre': 'Órdenes de Compra', 'desc': 'Emisión y seguimiento',
+         'icon': 'fa-file-signature', 'color': '#2563eb', 'bg': '#eff6ff', 'url': url_for('ordenes_compra')},
+        {'grupo': 'compras', 'nombre': 'Registro de Compras / Gastos', 'desc': 'Facturas de proveedores',
+         'icon': 'fa-receipt', 'color': '#475569', 'bg': '#f1f5f9', 'url': url_for('registros_compra')},
+        {'grupo': 'compras', 'nombre': 'Cuentas por Pagar', 'desc': 'Vencimientos y pagos',
+         'icon': 'fa-wallet', 'color': '#dc2626', 'bg': '#fef2f2', 'url': url_for('financiero.cuentas_pagar')},
+    ]
+    grupos_modulos = ['inventario', 'despachos', 'compras']
     return render_template('farmacia/dashboard.html',
                            total_meds=total_meds, sin_stock=sin_stock,
                            bajo_stock=bajo_stock, por_vencer=por_vencer,
                            vencidos=vencidos, alertas=alertas,
                            ultimos_movs=ultimos_movs,
-                           ultimos_despachos=ultimos_despachos, hoy=hoy)
+                           ultimos_despachos=ultimos_despachos, hoy=hoy,
+                           inventario_meds=inventario_meds,
+                           modulos=modulos, grupos_modulos=grupos_modulos)
 
 
 # --- Inventario ---
@@ -10935,6 +11910,13 @@ with app.app_context():
             _add_columna('recepcion_paciente', 'destino_id', 'INTEGER')
             _add_columna('emergencia', 'datos_adicionales', 'TEXT')
             _add_columna('prescripcion', 'tratamiento_id', 'INTEGER')
+            # Cirugía: bitácora del procedimiento y datos del cierre quirúrgico
+            _add_columna('cirugia', 'bitacora', 'TEXT')
+            _add_columna('cirugia', 'cierre_json', 'TEXT')
+            _add_columna('cirugia', 'estado', 'VARCHAR(20)')
+            _add_columna('cirugia', 'wizard_json', 'TEXT')
+            _add_columna('cirugia', 'equipo_json', 'TEXT')
+            _add_columna('cirugia', 'incidencias', 'TEXT')
             # CxC: el cargo puede ser honorario de un profesional (médico/enfermera)
             _add_columna('cuenta_por_cobrar', 'honorario_tipo', 'VARCHAR(10)')
             _add_columna('cuenta_por_cobrar', 'honorario_profesional_id', 'INTEGER')

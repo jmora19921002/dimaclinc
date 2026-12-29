@@ -1,177 +1,393 @@
 {% extends 'base.html' %}
-{% block title %}Dashboard Administrativo — Medisoft{% endblock %}
-
+{% block title %}Administración — DimaClinic{% endblock %}
 {% block content %}
+<style>
+.fh-card { background:#fff; border:1px solid #e2e8f0; border-radius:1rem; overflow:hidden; }
+.fh-head { padding:.7rem 1.25rem; color:#fff; display:flex; align-items:center; justify-content:space-between; gap:.5rem; font-size:.85rem; font-weight:600; }
+.fh-kpi { background:#fff; border:1px solid #e2e8f0; border-left:4px solid #3b82f6; border-radius:1rem; padding:1rem 1.25rem; display:flex; align-items:center; gap:1rem; text-decoration:none; transition:box-shadow .15s, transform .15s; height:100%; cursor:pointer; }
+.fh-kpi:hover { box-shadow:0 4px 12px rgba(15,23,42,.08); transform:translateY(-2px); }
+.fh-kpi .ic { width:2.75rem; height:2.75rem; border-radius:9999px; display:flex; align-items:center; justify-content:center; font-size:1.1rem; flex-shrink:0; }
+.fh-kpi .lbl { font-size:.72rem; font-weight:500; color:#64748b; }
+.fh-kpi .val { font-size:1.5rem; font-weight:700; line-height:1.15; }
+.fh-tab { display:inline-flex; align-items:center; gap:.5rem; padding:.6rem 1rem; font-size:.85rem; font-weight:600; color:#475569; border-bottom:2px solid transparent; background:none; border-top:none; border-left:none; border-right:none; cursor:pointer; white-space:nowrap; }
+.fh-tab:hover { color:#0f172a; border-bottom-color:#cbd5e1; }
+.fh-tab.active { color:#2563eb; border-bottom-color:#2563eb; }
+.fh-sub { font-size:.72rem; font-weight:600; padding:.4rem .9rem; border-radius:9999px; border:1px solid #e2e8f0; background:#fff; color:#334155; cursor:pointer; }
+.fh-sub:hover { background:#f1f5f9; }
+.fh-sub.active { background:#2563eb; border-color:#2563eb; color:#fff; }
+.fh-mod { background:#fff; border:1px solid #e2e8f0; border-radius:.9rem; padding:.9rem 1rem; display:flex; align-items:flex-start; justify-content:space-between; gap:.6rem; text-decoration:none; transition:border-color .15s, box-shadow .15s; height:100%; cursor:pointer; }
+.fh-mod:hover { border-color:#93c5fd; box-shadow:0 2px 8px rgba(37,99,235,.08); }
+.fh-mod .ic { width:2.25rem; height:2.25rem; border-radius:.6rem; display:flex; align-items:center; justify-content:center; font-size:.95rem; flex-shrink:0; }
+.fh-mod .nm { font-size:.8rem; font-weight:700; color:#1e293b; }
+.fh-mod .ds { font-size:.72rem; color:#64748b; margin-top:.15rem; }
+.fh-mod .bd { font-size:.62rem; font-weight:600; padding:.15rem .5rem; border-radius:9999px; background:#f1f5f9; color:#475569; white-space:nowrap; flex-shrink:0; }
+.fh-badge { font-size:.68rem; font-weight:600; padding:.15rem .55rem; border-radius:9999px; }
+.fh-panel { display:none; }
+.fh-panel.active { display:block; }
+.fh-input { width:100%; border:1px solid #cbd5e1; border-radius:.6rem; padding:.5rem .8rem; font-size:.85rem; }
+.fh-input:focus { outline:none; border-color:#2563eb; box-shadow:0 0 0 3px rgba(37,99,235,.12); }
+.fh-th { background:#0f172a; color:#fff; font-size:.68rem; font-weight:600; text-transform:uppercase; letter-spacing:.04em; }
+</style>
+
 <div class="container-fluid px-4 py-3">
-  <div class="d-flex justify-content-between align-items-center mb-4">
-    <div>
-      <h1 class="h3 fw-bold mb-0" style="color:#667eea;">
-        <i class="fas fa-chart-line me-2"></i>Dashboard Administrativo
-      </h1>
-      <p class="text-muted mb-0 small">Indicadores comerciales y operativos — {{ hoy.strftime('%d/%m/%Y') }}</p>
+
+  <!-- Cabecera -->
+  <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-3">
+    <div class="d-flex align-items-center gap-3">
+      <div class="rounded-3 d-flex align-items-center justify-content-center" style="width:46px;height:46px;background:#eff6ff;border:1px solid #dbeafe;color:#2563eb;">
+        <i class="fas fa-briefcase fa-lg"></i>
+      </div>
+      <div>
+        <h4 class="mb-0 fw-bold">Administración</h4>
+        <small class="text-muted">Centro de control administrativo, pacientes, convenios y facturación</small>
+      </div>
+    </div>
+    <div class="d-flex align-items-center gap-2">
+      <button type="button" class="btn btn-sm px-3" style="background:#ecfdf5;border:1px solid #a7f3d0;color:#047857;" onclick="fhSwitch('finanzas')">
+        <span class="d-inline-block rounded-circle me-1" style="width:8px;height:8px;background:#10b981;"></span>
+        Tasa BCV: <strong>{% if tasa_bcv %}Bs. {{ '{:,.2f}'.format(tasa_bcv) }}{% else %}—{% endif %}</strong>
+      </button>
+      <a href="{{ url_for('nuevo_paciente') }}" class="btn btn-primary btn-sm px-3">
+        <i class="fas fa-plus me-1"></i>Nuevo Paciente
+      </a>
     </div>
   </div>
 
-  <!-- KPIs principales -->
-  <div class="row g-3 mb-3">
-    <div class="col-md-3">
-      <div class="card border-0 shadow-sm h-100" style="border-left:4px solid #667eea; border-radius:12px;">
-        <div class="card-body">
-          <div class="text-muted small">Ingresos del Mes</div>
-          <div class="fw-bold fs-4 text-primary">${{ '{:,.2f}'.format(ingresos_mes) }}</div>
-          <div class="small text-muted">{{ facturas_mes_count }} facturas</div>
-        </div>
-      </div>
-    </div>
-    <div class="col-md-3">
-      <div class="card border-0 shadow-sm h-100" style="border-left:4px solid #28a745; border-radius:12px;">
-        <div class="card-body">
-          <div class="text-muted small">Cobrado del Mes</div>
-          <div class="fw-bold fs-4 text-success">${{ '{:,.2f}'.format(cobrado_mes) }}</div>
-          <div class="small text-muted">{{ '{:.0f}'.format((cobrado_mes / ingresos_mes * 100) if ingresos_mes else 0) }}% de lo facturado</div>
-        </div>
-      </div>
-    </div>
-    <div class="col-md-3">
-      <div class="card border-0 shadow-sm h-100" style="border-left:4px solid #dc3545; border-radius:12px;">
-        <div class="card-body">
-          <div class="text-muted small">Cuentas por Cobrar</div>
-          <div class="fw-bold fs-4 text-danger">${{ '{:,.2f}'.format(cxc_total) }}</div>
-          <div class="small text-muted">${{ '{:,.2f}'.format(cxc_vencido) }} vencido</div>
-        </div>
-      </div>
-    </div>
-    <div class="col-md-3">
-      <div class="card border-0 shadow-sm h-100" style="border-left:4px solid #fd7e14; border-radius:12px;">
-        <div class="card-body">
-          <div class="text-muted small">Anticipos Disponibles</div>
-          <div class="fw-bold fs-4" style="color:#fd7e14;">${{ '{:,.2f}'.format(anticipos_disponibles) }}</div>
-          <div class="small text-muted">saldo a favor de pacientes</div>
-        </div>
-      </div>
-    </div>
+  <!-- Pestañas -->
+  <div class="fh-card mb-4">
+    <nav class="d-flex gap-1 px-3 overflow-auto">
+      <button type="button" class="fh-tab active" data-tab="resumen"><i class="fas fa-table-cells-large"></i>Resumen</button>
+      <button type="button" class="fh-tab" data-tab="pacientes"><i class="fas fa-users"></i>Pacientes y Atención</button>
+      <button type="button" class="fh-tab" data-tab="comercial"><i class="fas fa-handshake"></i>Comercial y Convenios</button>
+      <button type="button" class="fh-tab" data-tab="finanzas"><i class="fas fa-landmark"></i>Finanzas y Configuración</button>
+    </nav>
   </div>
 
-  <div class="row g-3 mb-3">
-    <!-- Ingresos 6 meses -->
-    <div class="col-lg-7">
-      <div class="card border-0 shadow-sm h-100" style="border-radius:12px;">
-        <div class="card-header fw-bold" style="background:linear-gradient(135deg,#667eea,#764ba2); color:#fff; border-radius:12px 12px 0 0;">
-          <i class="fas fa-chart-bar me-2"></i>Ingresos — últimos 6 meses (USD)
+  <!-- ==================== RESUMEN ==================== -->
+  <section class="fh-panel active" id="panel-resumen">
+
+    <div class="row g-3 mb-4">
+      <div class="col-6 col-lg-3">
+        <button type="button" class="fh-kpi w-100 text-start" style="border-left-color:#2563eb;" onclick="fhGo('pacientes','lista')">
+          <span class="ic" style="background:#eff6ff;color:#2563eb;"><i class="fas fa-users"></i></span>
+          <span><span class="lbl d-block">Total Pacientes</span><span class="val" style="color:#1e293b;">{{ total_pacientes }}</span></span>
+        </button>
+      </div>
+      <div class="col-6 col-lg-3">
+        <button type="button" class="fh-kpi w-100 text-start" style="border-left-color:#059669;" onclick="fhGo('pacientes','lista')">
+          <span class="ic" style="background:#ecfdf5;color:#059669;"><i class="fas fa-shield-halved"></i></span>
+          <span><span class="lbl d-block">Con Seguro / Afiliación</span><span class="val" style="color:#047857;">{{ pacientes_afiliados }}</span></span>
+        </button>
+      </div>
+      <div class="col-6 col-lg-3">
+        <button type="button" class="fh-kpi w-100 text-start" style="border-left-color:#d97706;" onclick="fhGo('comercial','presupuestos')">
+          <span class="ic" style="background:#fffbeb;color:#d97706;"><i class="fas fa-file-clock"></i></span>
+          <span><span class="lbl d-block">Presupuestos Pendientes</span><span class="val" style="color:#b45309;">{{ presupuestos_pendientes }}</span></span>
+        </button>
+      </div>
+      <div class="col-6 col-lg-3">
+        <button type="button" class="fh-kpi w-100 text-start" style="border-left-color:#4f46e5;" onclick="fhSwitch('finanzas')">
+          <span class="ic" style="background:#eef2ff;color:#4f46e5;"><i class="fas fa-dollar-sign"></i></span>
+          <span><span class="lbl d-block">Tasa de Cambio BCV</span><span class="val" style="color:#1e293b;">{% if tasa_bcv %}Bs. {{ '{:,.2f}'.format(tasa_bcv) }}{% else %}—{% endif %}</span></span>
+        </button>
+      </div>
+    </div>
+
+    <div class="mb-1 d-flex align-items-center justify-content-between">
+      <h6 class="fw-bold text-uppercase mb-0" style="font-size:.78rem;letter-spacing:.04em;"><i class="fas fa-table-cells me-1" style="color:#2563eb;"></i>Accesos Rápidos de Administración</h6>
+      <small class="text-muted">{{ modulos|length }} opciones del menú organizadas en un solo lugar</small>
+    </div>
+    <div class="row g-3">
+      {% for m in modulos %}
+      <div class="col-6 col-md-4 col-xl-3">
+        <div class="fh-mod" {% if m.tab %}onclick="fhGo('{{ m.tab }}','{{ m.sub or '' }}')"{% elif m.url %}onclick="window.location.href='{{ m.url }}'"{% endif %}>
+          <span class="d-flex align-items-start gap-3 min-w-0">
+            <span class="ic" style="background:{{ m.bg }};color:{{ m.color }};"><i class="fas {{ m.icon }}"></i></span>
+            <span class="min-w-0"><span class="nm d-block text-truncate">{{ m.nombre }}</span><span class="ds d-block text-truncate">{{ m.desc }}</span></span>
+          </span>
+          <span class="bd">{{ m.badge }}</span>
         </div>
-        <div class="card-body">
-          <div class="d-flex align-items-end gap-2" style="height:180px;">
-            {% for label in meses_labels %}
-            {% set val = meses_vals[loop.index0] %}
-            <div class="flex-fill d-flex flex-column align-items-center justify-content-end h-100">
-              <div class="small fw-semibold mb-1">${{ '{:,.0f}'.format(val) }}</div>
-              <div class="w-100 rounded-top" style="height:{{ (val / max_mes * 140)|round|int if max_mes else 0 }}px; background:linear-gradient(180deg,#667eea,#764ba2); min-height:2px;" title="${{ '{:,.2f}'.format(val) }}"></div>
-              <div class="small text-muted mt-1">{{ label }}</div>
-            </div>
+      </div>
+      {% endfor %}
+    </div>
+
+    <!-- Resumen gerencial -->
+    <div class="row g-3 mt-1">
+      <div class="col-lg-4">
+        <div class="fh-card h-100">
+          <div class="fh-head" style="background:#059669;"><span><i class="fas fa-chart-line me-1"></i>Ingresos del Mes</span></div>
+          <div class="p-4">
+            <p class="text-muted small mb-1">Facturado (sin anuladas)</p>
+            <p class="fw-bold fs-4 mb-0">${{ '{:,.2f}'.format(ingresos_mes) }}</p>
+            <p class="text-muted small mt-1">Cobrado: <strong class="text-success">${{ '{:,.2f}'.format(cobrado_mes) }}</strong> · {{ facturas_mes_count }} facturas</p>
+          </div>
+        </div>
+      </div>
+      <div class="col-lg-4">
+        <div class="fh-card h-100">
+          <div class="fh-head" style="background:#dc2626;"><span><i class="fas fa-file-invoice-dollar me-1"></i>Cuentas por Cobrar</span></div>
+          <div class="p-4">
+            <p class="fw-bold fs-4 mb-0">${{ '{:,.2f}'.format(cxc_total) }}</p>
+            <p class="text-muted small mt-1">Vencido: <strong class="text-danger">${{ '{:,.2f}'.format(cxc_vencido) }}</strong></p>
+            <a href="{{ url_for('cuentas_por_cobrar_admin') }}" class="small fw-semibold" style="color:#2563eb;">Ver detalle →</a>
+          </div>
+        </div>
+      </div>
+      <div class="col-lg-4">
+        <div class="fh-card h-100">
+          <div class="fh-head" style="background:#4f46e5;"><span><i class="fas fa-bed me-1"></i>Ocupación y Citas</span></div>
+          <div class="p-4">
+            <p class="small mb-1">Camas: <strong>{{ camas_ocupadas }}/{{ camas_total }}</strong> ocupadas</p>
+            <p class="small mb-1">Citas hoy: <strong>{{ citas_hoy }}</strong> · Esta semana: {{ citas_semana }}</p>
+            <p class="small mb-0">Pacientes nuevos del mes: <strong>{{ pacientes_mes }}</strong></p>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ==================== PACIENTES Y ATENCIÓN ==================== -->
+  <section class="fh-panel" id="panel-pacientes">
+    <div class="d-flex flex-wrap gap-2 mb-3">
+      <button type="button" class="fh-sub active" data-sub="lista">Gestión de Pacientes</button>
+      <button type="button" class="fh-sub" data-sub="carnet">Carnetización y QR</button>
+      <button type="button" class="fh-sub" data-sub="recordatorios">Recordatorios Preventivos</button>
+      <button type="button" class="fh-sub" data-sub="plantillas">Plantillas de Tratamiento</button>
+    </div>
+
+    <!-- Lista de pacientes (tabla real) -->
+    <div class="subpac-panel fh-card" id="subpac-lista">
+      <div class="p-4 border-bottom d-flex flex-wrap gap-3 align-items-center">
+        <div class="flex-grow-1" style="min-width:220px;">
+          <input id="fhSearch" type="text" class="fh-input" placeholder="Buscar por cédula, nombre, apellido o email...">
+        </div>
+        <select id="fhGender" class="fh-input" style="width:auto;">
+          <option value="all">Todos los géneros</option>
+          <option value="Femenino">Femenino</option>
+          <option value="Masculino">Masculino</option>
+        </select>
+        <select id="fhAff" class="fh-input" style="width:auto;">
+          <option value="all">Todas las afiliaciones</option>
+          <option value="afiliado">Con seguro / afiliación</option>
+          <option value="sin">Sin afiliación</option>
+        </select>
+        <button type="button" id="fhClear" class="btn btn-sm btn-outline-secondary"><i class="fas fa-xmark me-1"></i>Limpiar</button>
+        <a href="{{ url_for('pacientes') }}" class="btn btn-sm btn-outline-primary"><i class="fas fa-arrow-up-right-from-square me-1"></i>Módulo completo</a>
+      </div>
+      <div class="table-responsive" style="max-height:520px;overflow-y:auto;">
+        <table class="table table-hover align-middle mb-0" style="font-size:.82rem;">
+          <thead class="fh-th" style="position:sticky;top:0;">
+            <tr>
+              <th class="px-4 py-2">Cédula / RIF</th><th class="px-3 py-2">Nombre</th><th class="px-3 py-2">Apellido</th>
+              <th class="px-3 py-2">Nacimiento</th><th class="px-3 py-2">Género</th><th class="px-3 py-2">Teléfono</th>
+              <th class="px-3 py-2">Afiliación</th><th class="px-3 py-2 text-center">Acciones</th>
+            </tr>
+          </thead>
+          <tbody id="fhPacBody">
+            {% for p in pacientes_hub %}
+            <tr data-q="{{ (p.dni ~ ' ' ~ p.nombre ~ ' ' ~ p.apellido ~ ' ' ~ (p.email or ''))|lower }}" data-g="{{ p.genero }}" data-aff="{{ 'afiliado' if (p.seguro_id or p.empresa_afiliadora_id) else 'sin' }}">
+              <td class="px-4 py-2 fw-semibold">{{ p.dni }}</td>
+              <td class="px-3 py-2">{{ p.nombre }}</td>
+              <td class="px-3 py-2">{{ p.apellido }}</td>
+              <td class="px-3 py-2 text-muted">{{ p.fecha_nacimiento.strftime('%d/%m/%Y') if p.fecha_nacimiento else '—' }}</td>
+              <td class="px-3 py-2"><span class="fh-badge" style="background:{{ '#ffe4e6' if p.genero == 'Femenino' else '#dbeafe' }};color:{{ '#be123c' if p.genero == 'Femenino' else '#1d4ed8' }};">{{ p.genero }}</span></td>
+              <td class="px-3 py-2 text-muted">{{ p.telefono or '—' }}</td>
+              <td class="px-3 py-2">
+                {% if p.seguro %}<span class="fh-badge" style="background:#059669;color:#fff;">{{ p.seguro.nombre }}</span>
+                {% elif p.empresa_afiliadora %}<span class="fh-badge" style="background:#7c3aed;color:#fff;">{{ p.empresa_afiliadora.nombre }}</span>
+                {% else %}<span class="fh-badge" style="background:#e2e8f0;color:#475569;">Sin afiliación</span>{% endif %}
+              </td>
+              <td class="px-3 py-2 text-center">
+                <a href="{{ url_for('editar_paciente', id=p.id) }}" class="btn btn-sm btn-outline-primary" title="Editar"><i class="fas fa-pen"></i></a>
+              </td>
+            </tr>
+            {% else %}
+            <tr><td colspan="8" class="text-center text-muted py-4 small">No hay pacientes registrados.</td></tr>
             {% endfor %}
+          </tbody>
+        </table>
+      </div>
+      <div class="px-4 py-2 border-top text-muted" style="font-size:.72rem;">Mostrando los {{ pacientes_hub|length }} registros más recientes · use el módulo completo para ver todos.</div>
+    </div>
+
+    <!-- Subvistas: accesos a módulos reales -->
+    {% set submods = {
+      'carnet': ('fa-id-card','#0284c7','#f0f9ff','Carnetización y Código QR de Pacientes','Genera carnets digitales e imprimibles con código QR vinculado al historial médico.', url_for('clinico.carnetizacion'), 'Abrir Carnetización'),
+      'recordatorios': ('fa-bell','#d97706','#fffbeb','Recordatorios Preventivos','Avisos automáticos por correo/WhatsApp para controles anuales y seguimiento.', url_for('recordatorios_preventivos'), 'Ver Programación'),
+      'plantillas': ('fa-file-lines','#4f46e5','#eef2ff','Plantillas de Tratamiento','Esquemas frecuentes de prescripción y protocolos clínicos.', url_for('plantillas_prescripcion'), 'Abrir Plantillas'),
+    } %}
+    {% for key, m in submods.items() %}
+    <div class="subpac-panel fh-card p-5 d-none" id="subpac-{{ key }}">
+      <div class="d-flex flex-wrap align-items-center justify-content-between gap-3">
+        <div class="d-flex align-items-start gap-3">
+          <span class="ic" style="background:{{ m[2] }};color:{{ m[1] }};width:3rem;height:3rem;font-size:1.2rem;"><i class="fas {{ m[0] }}"></i></span>
+          <div>
+            <h6 class="fw-bold mb-1">{{ m[3] }}</h6>
+            <p class="text-muted small mb-0">{{ m[4] }}</p>
           </div>
+        </div>
+        <a href="{{ m[5] }}" class="btn btn-sm px-3" style="background:{{ m[1] }};color:#fff;">{{ m[6] }} <i class="fas fa-arrow-right ms-1"></i></a>
+      </div>
+    </div>
+    {% endfor %}
+  </section>
+
+  <!-- ==================== COMERCIAL Y CONVENIOS ==================== -->
+  <section class="fh-panel" id="panel-comercial">
+    <div class="d-flex flex-wrap gap-2 mb-3">
+      <button type="button" class="fh-sub active" data-sub="presupuestos">Presupuestos</button>
+      <button type="button" class="fh-sub" data-sub="tarifas">Tarifas y Costos</button>
+      <button type="button" class="fh-sub" data-sub="baremos">Baremos</button>
+      <button type="button" class="fh-sub" data-sub="empresariales">Convenios Empresariales</button>
+      <button type="button" class="fh-sub" data-sub="empresas">Empresas y Seguros</button>
+    </div>
+
+    <div class="row g-3 mb-4">
+      <div class="col-md-4">
+        <div class="fh-card p-3 d-flex align-items-center justify-content-between">
+          <div><p class="text-muted small mb-1">Convenios Activos</p><p class="fw-bold fs-5 mb-0 text-success">{{ convenios_activos }}</p></div>
+          <span class="ic" style="background:#ecfdf5;color:#059669;"><i class="fas fa-shield-halved"></i></span>
+        </div>
+      </div>
+      <div class="col-md-4">
+        <div class="fh-card p-3 d-flex align-items-center justify-content-between">
+          <div><p class="text-muted small mb-1">Presupuestos Pendientes</p><p class="fw-bold fs-5 mb-0 text-warning">{{ presupuestos_pendientes }}</p></div>
+          <span class="ic" style="background:#fffbeb;color:#d97706;"><i class="fas fa-file-clock"></i></span>
+        </div>
+      </div>
+      <div class="col-md-4">
+        <div class="fh-card p-3 d-flex align-items-center justify-content-between">
+          <div><p class="text-muted small mb-1">Servicios en Tarifario</p><p class="fw-bold fs-5 mb-0 text-primary">{{ tarifas_activas }}</p></div>
+          <span class="ic" style="background:#eff6ff;color:#2563eb;"><i class="fas fa-tags"></i></span>
         </div>
       </div>
     </div>
 
-    <!-- KPIs operativos -->
-    <div class="col-lg-5">
-      <div class="row g-3">
-        <div class="col-6">
-          <div class="card border-0 shadow-sm" style="border-left:4px solid #20c997; border-radius:12px;">
-            <div class="card-body py-3">
-              <div class="text-muted small">Citas Hoy</div>
-              <div class="fw-bold fs-4" style="color:#20c997;">{{ citas_hoy }}</div>
-              <div class="small text-muted">{{ citas_semana }} en la semana</div>
-            </div>
-          </div>
-        </div>
-        <div class="col-6">
-          <div class="card border-0 shadow-sm" style="border-left:4px solid #6f42c1; border-radius:12px;">
-            <div class="card-body py-3">
-              <div class="text-muted small">Ocupación de Camas</div>
-              <div class="fw-bold fs-4" style="color:#6f42c1;">{{ camas_ocupadas }}/{{ camas_total }}</div>
-              <div class="small text-muted">{{ '{:.0f}'.format(camas_ocupadas / camas_total * 100) if camas_total else 0 }}% ocupadas</div>
-            </div>
-          </div>
-        </div>
-        <div class="col-6">
-          <div class="card border-0 shadow-sm" style="border-left:4px solid #e83e8c; border-radius:12px;">
-            <div class="card-body py-3">
-              <div class="text-muted small">Pacientes Nuevos (mes)</div>
-              <div class="fw-bold fs-4" style="color:#e83e8c;">{{ pacientes_mes }}</div>
-              <div class="small text-muted">altas del mes en curso</div>
-            </div>
-          </div>
-        </div>
-        <div class="col-6">
-          <div class="card border-0 shadow-sm" style="border-left:4px solid #17a2b8; border-radius:12px;">
-            <div class="card-body py-3">
-              <div class="text-muted small">Ticket Promedio</div>
-              <div class="fw-bold fs-4" style="color:#17a2b8;">${{ '{:,.2f}'.format(ingresos_mes / facturas_mes_count) if facturas_mes_count else 0 }}</div>
-              <div class="small text-muted">ingreso / factura del mes</div>
-            </div>
-          </div>
-        </div>
+    <!-- Presupuestos recientes -->
+    <div class="subpac-panel fh-card" id="subcom-presupuestos">
+      <div class="px-4 py-3 border-bottom d-flex align-items-center justify-content-between" style="background:#f8fafc;">
+        <h6 class="fw-bold mb-0">Presupuestos Recientes</h6>
+        <a href="{{ url_for('presupuestos') }}" class="btn btn-sm btn-primary"><i class="fas fa-plus me-1"></i>Nuevo Presupuesto</a>
       </div>
-    </div>
-  </div>
-
-  <div class="row g-3">
-    <!-- Top servicios -->
-    <div class="col-lg-6">
-      <div class="card border-0 shadow-sm" style="border-radius:12px;">
-        <div class="card-header fw-bold" style="background:linear-gradient(135deg,#28a745,#20c997); color:#fff; border-radius:12px 12px 0 0;">
-          <i class="fas fa-concierge-bell me-2"></i>Top Servicios por Ingreso
-        </div>
-        <div class="card-body p-0">
-          <table class="table table-sm align-middle mb-0">
-            <tbody>
-              {% for s in top_servicios %}
-              <tr>
-                <td class="px-3">{{ s.nombre }}</td>
-                <td class="text-end fw-semibold">${{ '{:,.2f}'.format(s.total) }}</td>
-              </tr>
-              {% else %}
-              <tr><td class="text-center text-muted py-3">Sin datos</td></tr>
-              {% endfor %}
-            </tbody>
-          </table>
-        </div>
+      <div class="table-responsive">
+        <table class="table table-hover align-middle mb-0" style="font-size:.85rem;">
+          <thead class="table-light"><tr><th class="px-4">Número</th><th>Paciente</th><th>Tipo</th><th class="text-end">Total</th><th>Estado</th><th class="text-end">Acciones</th></tr></thead>
+          <tbody>
+            {% for p in presupuestos_recientes %}
+            <tr>
+              <td class="px-4 fw-semibold">{{ p.numero }}</td>
+              <td>{{ p.paciente.nombre }} {{ p.paciente.apellido }}</td>
+              <td class="text-muted text-capitalize">{{ p.tipo_financiamiento }}</td>
+              <td class="text-end fw-bold">${{ '{:,.2f}'.format(p.total) }}</td>
+              <td><span class="fh-badge" style="background:{{ '#fef3c7' if p.estado in ('borrador','enviado') else '#d1fae5' }};color:{{ '#b45309' if p.estado in ('borrador','enviado') else '#047857' }};">{{ p.estado }}</span></td>
+              <td class="text-end"><a href="{{ url_for('presupuestos') }}" class="small fw-semibold" style="color:#2563eb;">Ver</a></td>
+            </tr>
+            {% else %}
+            <tr><td colspan="6" class="text-center text-muted py-4 small">Sin presupuestos registrados.</td></tr>
+            {% endfor %}
+          </tbody>
+        </table>
       </div>
     </div>
 
-    <!-- Top médicos -->
-    <div class="col-lg-6">
-      <div class="card border-0 shadow-sm" style="border-radius:12px;">
-        <div class="card-header fw-bold" style="background:linear-gradient(135deg,#e83e8c,#fd7e14); color:#fff; border-radius:12px 12px 0 0;">
-          <i class="fas fa-user-md me-2"></i>Top Médicos por Facturación
+    <!-- Subvistas comerciales: accesos a módulos reales -->
+    {% set comods = {
+      'tarifas': ('fa-tags','#0d9488','#f0fdfa','Tarifas y Costos de Servicios','Lista de precios de servicios y honorarios.', url_for('tarifas_servicios')),
+      'baremos': ('fa-file-spreadsheet','#059669','#ecfdf5','Convenios y Baremos de Seguros / Empresas','Tabuladores y porcentajes por aseguradora o empresa.', url_for('convenios_baremos')),
+      'empresariales': ('fa-handshake','#0891b2','#ecfeff','Convenios Empresariales','Contratos comerciales con empresas afiliadoras.', url_for('convenios')),
+      'empresas': ('fa-building','#7c3aed','#f5f3ff','Gestión de Empresas, Seguros y Proveedores','Directorio consolidado de aliados comerciales.', url_for('gestion_entidades')),
+    } %}
+    {% for key, m in comods.items() %}
+    <div class="subpac-panel fh-card p-5 d-none" id="subcom-{{ key }}">
+      <div class="d-flex flex-wrap align-items-center justify-content-between gap-3">
+        <div class="d-flex align-items-start gap-3">
+          <span class="ic" style="background:{{ m[2] }};color:{{ m[1] }};width:3rem;height:3rem;font-size:1.2rem;"><i class="fas {{ m[0] }}"></i></span>
+          <div>
+            <h6 class="fw-bold mb-1">{{ m[3] }}</h6>
+            <p class="text-muted small mb-0">{{ m[4] }}</p>
+          </div>
         </div>
-        <div class="card-body p-0">
-          <table class="table table-sm align-middle mb-0">
-            <thead class="table-light">
-              <tr><th class="px-3">Médico</th><th class="text-center">Facturas</th><th class="text-end">Total</th></tr>
-            </thead>
-            <tbody>
-              {% for t in top_medicos %}
-              <tr>
-                <td class="px-3 fw-semibold">Dr(a). {{ t.medico.nombre }} {{ t.medico.apellido }}</td>
-                <td class="text-center">{{ t.facturas }}</td>
-                <td class="text-end fw-semibold">${{ '{:,.2f}'.format(t.total) }}</td>
-              </tr>
-              {% else %}
-              <tr><td colspan="3" class="text-center text-muted py-3">Sin datos</td></tr>
-              {% endfor %}
-            </tbody>
-          </table>
-          <div class="p-2 text-end">
-            <a href="{{ url_for('rentabilidad_medicos') }}" class="btn btn-sm btn-outline-primary">
-              <i class="fas fa-chart-line me-1"></i>Rentabilidad completa por médico
-            </a>
+        <a href="{{ m[5] }}" class="btn btn-sm px-3" style="background:{{ m[1] }};color:#fff;">Abrir Módulo <i class="fas fa-arrow-right ms-1"></i></a>
+      </div>
+    </div>
+    {% endfor %}
+  </section>
+
+  <!-- ==================== FINANZAS Y CONFIGURACIÓN ==================== -->
+  <section class="fh-panel" id="panel-finanzas">
+    <div class="row g-4">
+      <!-- Tasa BCV -->
+      <div class="col-lg-6">
+        <div class="fh-card h-100">
+          <div class="fh-head" style="background:#059669;"><span><i class="fas fa-dollar-sign me-1"></i>Tasa de Cambio BCV</span><span class="fh-badge" style="background:rgba(255,255,255,.2);">USD → Bs.</span></div>
+          <div class="p-4">
+            <p class="text-muted small">Tasa oficial vigente</p>
+            <p class="fw-bold" style="font-size:2rem;">{% if tasa_bcv %}Bs. {{ '{:,.2f}'.format(tasa_bcv) }}{% else %}—{% endif %}</p>
+            <a href="{{ url_for('fiscal.tasas_cambio') }}" class="btn btn-sm btn-success mt-2"><i class="fas fa-rotate me-1"></i>Gestionar Tasa</a>
+          </div>
+        </div>
+      </div>
+      <!-- Series de facturación -->
+      <div class="col-lg-6">
+        <div class="fh-card h-100">
+          <div class="fh-head" style="background:#1e293b;"><span><i class="fas fa-barcode me-1"></i>Series de Facturación</span><span class="fh-badge" style="background:#059669;color:#fff;">{{ series_fact|length }} series</span></div>
+          <div class="p-3">
+            {% for s in series_fact %}
+            <div class="d-flex align-items-center justify-content-between p-2 mb-2 rounded" style="background:#f8fafc;border:1px solid #e2e8f0;">
+              <div>
+                <p class="fw-bold small mb-0">Serie {{ s.prefijo_serie }}</p>
+                <p class="text-muted mb-0" style="font-size:.72rem;">Último correlativo: {{ s.numero_actual }}</p>
+              </div>
+              <span class="fh-badge" style="background:{{ '#d1fae5' if s.activo else '#e2e8f0' }};color:{{ '#047857' if s.activo else '#475569' }};">{{ 'Activa' if s.activo else 'Inactiva' }}</span>
+            </div>
+            {% else %}
+            <p class="text-muted small text-center py-3 mb-0">Sin series configuradas.</p>
+            {% endfor %}
+            <div class="text-end mt-2">
+              <a href="{{ url_for('fiscal.series_facturacion') }}" class="btn btn-sm btn-dark"><i class="fas fa-gear me-1"></i>Configurar Series</a>
+            </div>
           </div>
         </div>
       </div>
     </div>
-  </div>
+  </section>
+
 </div>
+
+<script>
+// Tabs principales y sub-pills
+function fhSub(tab, sub){
+    const scope = tab==='pacientes' ? 'subpac' : 'subcom';
+    const panel = document.getElementById('panel-'+tab);
+    panel.querySelectorAll('[id^="'+scope+'-"]').forEach(p=>p.classList.add('d-none'));
+    panel.querySelectorAll('.fh-sub').forEach(b=>b.classList.toggle('active', b.dataset.sub===sub));
+    const subpanel = document.getElementById(scope+'-'+sub);
+    if(subpanel) subpanel.classList.remove('d-none');
+}
+function fhSwitch(tab, sub){
+    document.querySelectorAll('.fh-panel').forEach(p=>p.classList.remove('active'));
+    document.getElementById('panel-'+tab).classList.add('active');
+    document.querySelectorAll('.fh-tab').forEach(b=>b.classList.toggle('active', b.dataset.tab===tab));
+    if(sub) fhSub(tab, sub);
+}
+function fhGo(tab, sub){ fhSwitch(tab, sub || null); }
+document.querySelectorAll('.fh-tab').forEach(b=>b.addEventListener('click',()=>fhSwitch(b.dataset.tab)));
+document.querySelectorAll('.fh-sub').forEach(b=>b.addEventListener('click',()=>{
+    fhSub(b.closest('.fh-panel').id.replace('panel-',''), b.dataset.sub);
+}));
+
+// Filtro de pacientes
+function fhFilterPac(){
+    const q = document.getElementById('fhSearch').value.toLowerCase().trim();
+    const g = document.getElementById('fhGender').value;
+    const a = document.getElementById('fhAff').value;
+    document.querySelectorAll('#fhPacBody tr[data-q]').forEach(tr=>{
+        const ok = (!q || tr.dataset.q.includes(q)) && (g==='all'||tr.dataset.g===g) && (a==='all'||tr.dataset.aff===a);
+        tr.style.display = ok ? '' : 'none';
+    });
+}
+['fhSearch','fhGender','fhAff'].forEach(id=>document.getElementById(id).addEventListener('input',fhFilterPac));
+document.getElementById('fhClear').addEventListener('click',()=>{document.getElementById('fhSearch').value='';document.getElementById('fhGender').value='all';document.getElementById('fhAff').value='all';fhFilterPac();});
+fhFilterPac();
+</script>
 {% endblock %}

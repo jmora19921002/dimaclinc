@@ -160,11 +160,7 @@
                         <i class="fas fa-chevron-down text-xs" id="atencion_medica-icon"></i>
                     </a>
                     <ul id="atencion_medica" class="submenu space-y-1">
-                        <li><a href="{{ url_for('prescripciones') }}" class="flex items-center gap-3 px-4 py-2 rounded-lg text-slate-400 hover:text-white hover:bg-slate-800 transition-colors"><i class="fas fa-list w-5"></i><span>Ver Prescripciones / Récipes</span></a></li>
-                        <li><a href="{{ url_for('agenda_calendario') }}" class="flex items-center gap-3 px-4 py-2 rounded-lg text-slate-400 hover:text-white hover:bg-slate-800 transition-colors"><i class="fas fa-calendar w-5"></i><span>Calendario y Citas Médicas</span></a></li>
-                        <li><a href="{{ url_for('hospitalizaciones_rondas') }}" class="flex items-center gap-3 px-4 py-2 rounded-lg text-slate-400 hover:text-white hover:bg-slate-800 transition-colors"><i class="fas fa-user-nurse w-5"></i><span>Rondas Médicas y Pases de Sala</span></a></li>
-                        <li><a href="{{ url_for('hospitalizaciones_signos') }}" class="flex items-center gap-3 px-4 py-2 rounded-lg text-slate-400 hover:text-white hover:bg-slate-800 transition-colors"><i class="fas fa-heartbeat w-5"></i><span>Signos Vitales y Evaluaciones Médicas</span></a></li>
-                        <li><a href="{{ url_for('hospitalizaciones_prealtas') }}" class="flex items-center gap-3 px-4 py-2 rounded-lg text-slate-400 hover:text-white hover:bg-slate-800 transition-colors"><i class="fas fa-file-medical-alt w-5"></i><span>Pre-Altas Médicas</span></a></li>
+                        <li><a href="{{ url_for('atencion_medica_dashboard') }}" class="flex items-center gap-3 px-4 py-2 rounded-lg text-slate-400 hover:text-white hover:bg-slate-800 transition-colors"><i class="fas fa-notes-medical w-5"></i><span>Atención Médica</span></a></li>
                     </ul>
                 </li>
 
@@ -224,32 +220,12 @@
                     </ul>
                 </li>
 
-                <!-- Compras e Inventario General -->
+                <!-- Inventario de Clínica (hub de farmacia) -->
                 <li>
-                    <a href="#" onclick="toggleSubmenu('compras')" class="sidebar-link flex items-center justify-between px-4 py-3 rounded-lg text-slate-300 hover:text-white transition-colors">
-                        <div class="flex items-center gap-3">
-                            <i class="fas fa-shopping-cart w-5"></i>
-                            <span>Inventario de Clínica</span>
-                        </div>
-                        <i class="fas fa-chevron-down text-xs" id="compras-icon"></i>
+                    <a href="{{ url_for('farmacia') }}" class="sidebar-link flex items-center gap-3 px-4 py-3 rounded-lg text-slate-300 hover:text-white transition-colors">
+                        <i class="fas fa-shopping-cart w-5"></i>
+                        <span>Inventario</span>
                     </a>
-                    <ul id="compras" class="submenu space-y-1">
-                        <li><a href="{{ url_for('farmacia') }}" class="flex items-center gap-3 px-4 py-2 rounded-lg text-slate-400 hover:text-white hover:bg-slate-800 transition-colors"><i class="fas fa-chart-line w-5"></i><span>Dashboard Farmacia</span></a></li>
-                        <li><a href="{{ url_for('farmacia_inventario') }}" class="flex items-center gap-3 px-4 py-2 rounded-lg text-slate-400 hover:text-white hover:bg-slate-800 transition-colors"><i class="fas fa-boxes w-5"></i><span>Inventario de Medicamentos</span></a></li>
-                        <li><a href="{{ url_for('farmacia_despachos') }}" class="flex items-center gap-3 px-4 py-2 rounded-lg text-slate-400 hover:text-white hover:bg-slate-800 transition-colors"><i class="fas fa-hand-holding-medical w-5"></i><span>Despachos a Pacientes y Piso</span></a></li>
-                        <li><a href="{{ url_for('insumos') }}" class="flex items-center gap-3 px-4 py-2 rounded-lg text-slate-400 hover:text-white hover:bg-slate-800 transition-colors"><i class="fas fa-pills w-5"></i><span>Insumos y Material Médico</span></a></li>
-                        <li><a href="{{ url_for('servicios') }}" class="flex items-center gap-3 px-4 py-2 rounded-lg text-slate-400 hover:text-white hover:bg-slate-800 transition-colors"><i class="fas fa-list w-5"></i><span>Servicios Farmacéuticos</span></a></li>
-                        <li><a href="{{ url_for('compras_dashboard') }}" class="flex items-center gap-3 px-4 py-2 rounded-lg text-slate-400 hover:text-white hover:bg-slate-800 transition-colors"><i class="fas fa-tachometer-alt w-5"></i><span>Dashboard de Compras</span></a></li>
-                        <li><a href="{{ url_for('solicitudes_internas') }}" class="flex items-center gap-3 px-4 py-2 rounded-lg text-slate-400 hover:text-white hover:bg-slate-800 transition-colors"><i class="fas fa-clipboard-list w-5"></i><span>Solicitudes Internas y Requisiciones</span></a></li>
-                        <li><a href="{{ url_for('proveedores') }}" class="flex items-center gap-3 px-4 py-2 rounded-lg text-slate-400 hover:text-white hover:bg-slate-800 transition-colors"><i class="fas fa-file-signature w-5"></i><span>Licitaciones y Proveedores</span></a></li>
-                        <li><a href="{{ url_for('ordenes_compra') }}" class="flex items-center gap-3 px-4 py-2 rounded-lg text-slate-400 hover:text-white hover:bg-slate-800 transition-colors"><i class="fas fa-file-alt w-5"></i><span>Órdenes de Compra</span></a></li>
-                        <li><a href="{{ url_for('registros_compra') }}" class="flex items-center gap-3 px-4 py-2 rounded-lg text-slate-400 hover:text-white hover:bg-slate-800 transition-colors"><i class="fas fa-receipt w-5"></i><span>Registro de Compras y Gastos</span></a></li>
-                        <li><a href="{{ url_for('ajustes_inventario') }}" class="flex items-center gap-3 px-4 py-2 rounded-lg text-slate-400 hover:text-white hover:bg-slate-800 transition-colors"><i class="fas fa-sliders-h w-5"></i><span>Ajustes de Inventario / Kárdex</span></a></li>
-                        <li><a href="{{ url_for('almacenes') }}" class="flex items-center gap-3 px-4 py-2 rounded-lg text-slate-400 hover:text-white hover:bg-slate-800 transition-colors"><i class="fas fa-warehouse w-5"></i><span>Almacenes Múltiples</span></a></li>
-                        <li><a href="{{ url_for('traslados_almacen') }}" class="flex items-center gap-3 px-4 py-2 rounded-lg text-slate-400 hover:text-white hover:bg-slate-800 transition-colors"><i class="fas fa-exchange-alt w-5"></i><span>Traslados de Inventario</span></a></li>
-                        <li><a href="{{ url_for('financiero.cuentas_pagar') }}" class="flex items-center gap-3 px-4 py-2 rounded-lg text-slate-400 hover:text-white hover:bg-slate-800 transition-colors"><i class="fas fa-file-invoice-dollar w-5"></i><span>Cuentas por Pagar (Proveedores)</span></a></li>
-                        <li><a href="{{ url_for('notas_despacho') }}" class="flex items-center gap-3 px-4 py-2 rounded-lg text-slate-400 hover:text-white hover:bg-slate-800 transition-colors"><i class="fas fa-shipping-fast w-5"></i><span>Notas de Despacho</span></a></li>
-                    </ul>
                 </li>
 
 
@@ -263,18 +239,7 @@
                         <i class="fas fa-chevron-down text-xs" id="administracion-icon"></i>
                     </a>
                     <ul id="administracion" class="submenu space-y-1">
-                        <li><a href="{{ url_for('pacientes') }}" class="flex items-center gap-3 px-4 py-2 rounded-lg text-slate-400 hover:text-white hover:bg-slate-800 transition-colors"><i class="fas fa-users w-5"></i><span>Gestión de Pacientes</span></a></li>
-                        <li><a href="{{ url_for('clinico.carnetizacion') }}" class="flex items-center gap-3 px-4 py-2 rounded-lg text-slate-400 hover:text-white hover:bg-slate-800 transition-colors"><i class="fas fa-id-card w-5"></i><span>Carnetización y Código QR de Pacientes</span></a></li>
-                        <li><a href="{{ url_for('recordatorios_preventivos') }}" class="flex items-center gap-3 px-4 py-2 rounded-lg text-slate-400 hover:text-white hover:bg-slate-800 transition-colors"><i class="fas fa-bell w-5"></i><span>Recordatorios Preventivos</span></a></li>
-                        <li><a href="{{ url_for('plantillas_prescripcion') }}" class="flex items-center gap-3 px-4 py-2 rounded-lg text-slate-400 hover:text-white hover:bg-slate-800 transition-colors"><i class="fas fa-file-alt w-5"></i><span>Plantillas de Tratamiento</span></a></li>
-                        <li><a href="{{ url_for('administracion_dashboard') }}" class="flex items-center gap-3 px-4 py-2 rounded-lg text-slate-400 hover:text-white hover:bg-slate-800 transition-colors"><i class="fas fa-chart-line w-5"></i><span>Dashboard Administrativo</span></a></li>
-                        <li><a href="{{ url_for('tarifas_servicios') }}" class="flex items-center gap-3 px-4 py-2 rounded-lg text-slate-400 hover:text-white hover:bg-slate-800 transition-colors"><i class="fas fa-tags w-5"></i><span>Tarifas y Costos de Servicios</span></a></li>
-                        <li><a href="{{ url_for('presupuestos') }}" class="flex items-center gap-3 px-4 py-2 rounded-lg text-slate-400 hover:text-white hover:bg-slate-800 transition-colors"><i class="fas fa-file-invoice w-5"></i><span>Emisión y Control de Presupuestos</span></a></li>
-                        <li><a href="{{ url_for('convenios_baremos') }}" class="flex items-center gap-3 px-4 py-2 rounded-lg text-slate-400 hover:text-white hover:bg-slate-800 transition-colors"><i class="fas fa-file-signature w-5"></i><span>Convenios y Baremos de Seguros / Empresas</span></a></li>
-                        <li><a href="{{ url_for('convenios') }}" class="flex items-center gap-3 px-4 py-2 rounded-lg text-slate-400 hover:text-white hover:bg-slate-800 transition-colors"><i class="fas fa-handshake w-5"></i><span>Convenios Empresariales</span></a></li>
-                        <li><a href="{{ url_for('gestion_entidades') }}" class="flex items-center gap-3 px-4 py-2 rounded-lg text-slate-400 hover:text-white hover:bg-slate-800 transition-colors"><i class="fas fa-building w-5"></i><span>Gestión de Empresas, Seguros y Proveedores</span></a></li>
-                        <li><a href="{{ url_for('fiscal.tasas_cambio') }}" class="flex items-center gap-3 px-4 py-2 rounded-lg text-slate-400 hover:text-white hover:bg-slate-800 transition-colors"><i class="fas fa-dollar-sign w-5"></i><span>Tasa de Cambio BCV</span></a></li>
-                        <li><a href="{{ url_for('fiscal.series_facturacion') }}" class="flex items-center gap-3 px-4 py-2 rounded-lg text-slate-400 hover:text-white hover:bg-slate-800 transition-colors"><i class="fas fa-barcode w-5"></i><span>Series de Facturación</span></a></li>
+                        <li><a href="{{ url_for('administracion_dashboard') }}" class="flex items-center gap-3 px-4 py-2 rounded-lg text-slate-400 hover:text-white hover:bg-slate-800 transition-colors"><i class="fas fa-briefcase w-5"></i><span>Administración</span></a></li>
                     </ul>
                 </li>
 

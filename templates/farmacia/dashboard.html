@@ -1,160 +1,338 @@
 {% extends 'base.html' %}
-{% block title %}Farmacia — Medisoft{% endblock %}
+{% block title %}Farmacia — DimaClinic{% endblock %}
 {% block content %}
+<style>
+.fh-card { background:#fff; border:1px solid #e2e8f0; border-radius:1rem; overflow:hidden; }
+.fh-head { padding:.7rem 1.25rem; color:#fff; display:flex; align-items:center; justify-content:space-between; gap:.5rem; font-size:.85rem; font-weight:600; }
+.fh-kpi { background:#fff; border:1px solid #e2e8f0; border-left:4px solid #3b82f6; border-radius:1rem; padding:1rem 1.25rem; display:flex; align-items:center; gap:1rem; text-decoration:none; transition:box-shadow .15s, transform .15s; height:100%; }
+.fh-kpi:hover { box-shadow:0 4px 12px rgba(15,23,42,.08); transform:translateY(-2px); }
+.fh-kpi .ic { width:2.75rem; height:2.75rem; border-radius:9999px; display:flex; align-items:center; justify-content:center; font-size:1.1rem; flex-shrink:0; }
+.fh-kpi .lbl { font-size:.72rem; font-weight:500; color:#64748b; }
+.fh-kpi .val { font-size:1.5rem; font-weight:700; line-height:1.15; }
+.fh-tab { display:inline-flex; align-items:center; gap:.5rem; padding:.6rem 1rem; font-size:.85rem; font-weight:600; color:#475569; border-bottom:2px solid transparent; text-decoration:none; white-space:nowrap; }
+.fh-tab:hover { color:#0f172a; border-bottom-color:#cbd5e1; }
+.fh-tab.active { color:#2563eb; border-bottom-color:#2563eb; }
+.fh-mod { background:#fff; border:1px solid #e2e8f0; border-radius:.9rem; padding:.9rem 1rem; display:flex; align-items:flex-start; gap:.8rem; text-decoration:none; transition:border-color .15s, box-shadow .15s; height:100%; }
+.fh-mod:hover { border-color:#93c5fd; box-shadow:0 2px 8px rgba(37,99,235,.08); }
+.fh-mod .ic { width:2.25rem; height:2.25rem; border-radius:.6rem; display:flex; align-items:center; justify-content:center; font-size:.95rem; flex-shrink:0; }
+.fh-mod .nm { font-size:.8rem; font-weight:700; color:#1e293b; }
+.fh-mod .ds { font-size:.72rem; color:#64748b; margin-top:.15rem; }
+.fh-badge { font-size:.68rem; font-weight:600; padding:.15rem .55rem; border-radius:9999px; }
+.fh-filter { font-size:.72rem; font-weight:600; padding:.35rem .8rem; border-radius:.55rem; border:1px solid #e2e8f0; background:#f1f5f9; color:#334155; text-decoration:none; }
+.fh-filter:hover { background:#e2e8f0; }
+.fh-filter.active { background:#2563eb; border-color:#2563eb; color:#fff; }
+.fh-panel { display:none; }
+.fh-panel.active { display:block; }
+</style>
+
 <div class="container-fluid px-4 py-3">
 
-  <!-- Header -->
-  <div class="d-flex justify-content-between align-items-center mb-4">
-    <div>
-      <h1 class="h3 fw-bold mb-0" style="color:#667eea;"><i class="fas fa-clinic-medical me-2"></i>Farmacia</h1>
-      <p class="text-muted mb-0 small">Centro de control del inventario farmacéutico</p>
-    </div>
-    <div class="d-flex gap-2">
-      <a href="{{ url_for('farmacia_nuevo_despacho') }}" class="btn btn-success">
-        <i class="fas fa-hand-holding-medical me-2"></i>Nuevo Despacho
-      </a>
-      <a href="{{ url_for('farmacia_inventario') }}" class="btn btn-primary">
-        <i class="fas fa-boxes me-2"></i>Inventario
-      </a>
-    </div>
-  </div>
-
-  <!-- KPI Cards -->
-  <div class="row g-3 mb-4">
-    {% set kpis = [
-      ('fas fa-pills', '#667eea', 'rgba(102,126,234,0.12)', total_meds, 'Total Medicamentos', url_for('farmacia_inventario')),
-      ('fas fa-exclamation-triangle', '#dc3545', 'rgba(220,53,69,0.12)', sin_stock, 'Sin Stock', url_for('farmacia_inventario', estado='sin_stock')),
-      ('fas fa-battery-quarter', '#fd7e14', 'rgba(253,126,20,0.12)', bajo_stock, 'Stock Crítico', url_for('farmacia_inventario', estado='critico')),
-      ('fas fa-calendar-times', '#ffc107', 'rgba(255,193,7,0.12)', vencidos, 'Vencidos', url_for('farmacia_inventario', estado='vencido')),
-    ] %}
-    {% for icon, color, bg, val, label, link in kpis %}
-    <div class="col-6 col-md-3">
-      <a href="{{ link }}" class="text-decoration-none">
-        <div class="card border-0 shadow-sm h-100" style="border-left:4px solid {{ color }} !important; border-radius:12px; transition:transform .2s;" onmouseover="this.style.transform='translateY(-3px)'" onmouseout="this.style.transform=''">
-          <div class="card-body d-flex align-items-center">
-            <div class="rounded-circle p-2 me-3" style="background:{{ bg }}; min-width:46px; text-align:center;">
-              <i class="{{ icon }}" style="color:{{ color }}; font-size:1.3rem;"></i>
-            </div>
-            <div>
-              <div class="text-muted small">{{ label }}</div>
-              <div class="fw-bold fs-4" style="color:{{ color }};">{{ val }}</div>
-            </div>
-          </div>
-        </div>
-      </a>
-    </div>
-    {% endfor %}
-  </div>
-
-  <div class="row g-4">
-    <!-- Alertas de Stock -->
-    <div class="col-lg-6">
-      <div class="card border-0 shadow-sm h-100" style="border-radius:12px;">
-        <div class="card-header d-flex align-items-center" style="background:linear-gradient(135deg,#dc3545,#c0392b); color:white; border-radius:12px 12px 0 0;">
-          <i class="fas fa-bell me-2"></i><strong>Alertas de Stock y Vencimiento</strong>
-        </div>
-        <div class="card-body p-0">
-          {% if alertas %}
-          <ul class="list-group list-group-flush">
-            {% for m in alertas %}
-            <li class="list-group-item d-flex justify-content-between align-items-center py-2 px-3">
-              <div>
-                <span class="fw-semibold">{{ m.nombre }}</span>
-                <br>
-                <small class="text-muted">{{ m.codigo }} &bull; {{ m.presentacion or '' }}</small>
-                {% if m.fecha_vencimiento and m.fecha_vencimiento < hoy %}
-                <br><small class="text-danger"><i class="fas fa-times-circle me-1"></i>VENCIDO: {{ m.fecha_vencimiento.strftime('%d/%m/%Y') }}</small>
-                {% endif %}
-              </div>
-              <div class="text-end">
-                {% if m.stock <= 0 %}
-                  <span class="badge bg-danger">Sin stock</span>
-                {% elif m.stock <= m.stock_minimo %}
-                  <span class="badge bg-warning text-dark">{{ m.stock }} uds</span>
-                {% endif %}
-                <br>
-                <a href="{{ url_for('farmacia_editar_medicamento', id=m.id) }}" class="btn btn-xs btn-outline-primary btn-sm mt-1">
-                  <i class="fas fa-edit"></i>
-                </a>
-              </div>
-            </li>
-            {% endfor %}
-          </ul>
-          {% else %}
-          <div class="text-center py-4 text-muted">
-            <i class="fas fa-check-circle fa-2x text-success mb-2"></i>
-            <p class="mb-0">No hay alertas activas</p>
-          </div>
-          {% endif %}
-        </div>
+  <!-- Cabecera del módulo -->
+  <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-3">
+    <div class="d-flex align-items-center gap-3">
+      <div class="rounded-3 d-flex align-items-center justify-content-center" style="width:46px;height:46px;background:#eff6ff;border:1px solid #dbeafe;color:#2563eb;">
+        <i class="fas fa-prescription-bottle-medical fa-lg"></i>
+      </div>
+      <div>
+        <h4 class="mb-0 fw-bold">Farmacia</h4>
+        <small class="text-muted">Centro de control del inventario farmacéutico</small>
       </div>
     </div>
+    <div class="d-flex align-items-center gap-2">
+      <a href="{{ url_for('farmacia_nuevo_despacho') }}" class="btn btn-success btn-sm px-3">
+        <i class="fas fa-plus me-1"></i>Nuevo Despacho
+      </a>
+      <a href="{{ url_for('farmacia_inventario') }}" class="btn btn-primary btn-sm px-3">
+        <i class="fas fa-boxes me-1"></i>Inventario
+      </a>
+    </div>
+  </div>
 
-    <!-- Últimos Movimientos -->
-    <div class="col-lg-6">
-      <div class="card border-0 shadow-sm" style="border-radius:12px; margin-bottom:1rem;">
-        <div class="card-header" style="background:linear-gradient(135deg,#667eea,#764ba2); color:white; border-radius:12px 12px 0 0;">
-          <i class="fas fa-history me-2"></i><strong>Últimos Movimientos de Inventario</strong>
+  <!-- Barra de pestañas internas -->
+  <div class="fh-card mb-4">
+    <nav class="d-flex gap-1 px-3 overflow-auto" style="border-bottom:1px solid #f1f5f9;">
+      <button type="button" class="fh-tab active" data-tab="resumen"><i class="fas fa-table-cells-large"></i>Resumen</button>
+      <button type="button" class="fh-tab" data-tab="inventario"><i class="fas fa-warehouse"></i>Inventario y Kárdex</button>
+      <button type="button" class="fh-tab" data-tab="despachos"><i class="fas fa-clipboard-check"></i>Despachos y Servicios</button>
+      <button type="button" class="fh-tab" data-tab="compras"><i class="fas fa-cart-shopping"></i>Compras y Proveedores</button>
+    </nav>
+  </div>
+
+  <!-- ==================== RESUMEN ==================== -->
+  <section class="fh-panel active" id="panel-resumen">
+
+    <!-- KPIs -->
+    <div class="row g-3 mb-4">
+      {% set kpis = [
+        ('fas fa-pills', '#eff6ff', '#2563eb', '#2563eb', total_meds, 'Total Medicamentos', url_for('farmacia_inventario')),
+        ('fas fa-triangle-exclamation', '#fef2f2', '#dc2626', '#dc2626', sin_stock, 'Sin Stock', url_for('farmacia_inventario', estado='sin_stock')),
+        ('fas fa-battery-quarter', '#fff7ed', '#ea580c', '#ea580c', bajo_stock, 'Stock Crítico', url_for('farmacia_inventario', estado='critico')),
+        ('fas fa-calendar-xmark', '#fffbeb', '#d97706', '#d97706', vencidos, 'Vencidos', url_for('farmacia_inventario', estado='vencido')),
+      ] %}
+      {% for icon, bg, color, vcolor, val, label, link in kpis %}
+      <div class="col-6 col-lg-3">
+        <a href="{{ link }}" class="fh-kpi" style="border-left-color:{{ color }};">
+          <span class="ic" style="background:{{ bg }};color:{{ color }};"><i class="{{ icon }}"></i></span>
+          <span><span class="lbl d-block">{{ label }}</span><span class="val" style="color:{{ vcolor }};">{{ val }}</span></span>
+        </a>
+      </div>
+      {% endfor %}
+    </div>
+
+    <div class="row g-4 mb-4">
+      <!-- Alertas -->
+      <div class="col-lg-6">
+        <div class="fh-card h-100">
+          <div class="fh-head" style="background:#dc2626;">
+            <span><i class="fas fa-bell me-1"></i>Alertas de Stock y Vencimiento</span>
+            <span class="fh-badge" style="background:rgba(255,255,255,.2);">{{ alertas|length }} alertas</span>
+          </div>
+          <div class="list-group list-group-flush">
+            {% for m in alertas %}
+            <div class="list-group-item d-flex justify-content-between align-items-center py-2 px-3">
+              <div>
+                <span class="fw-bold small">{{ m.nombre }}</span>
+                {% if m.stock <= 0 %}<span class="fh-badge ms-1" style="background:#fee2e2;color:#b91c1c;">Sin stock</span>
+                {% elif m.fecha_vencimiento and m.fecha_vencimiento < hoy %}<span class="fh-badge ms-1" style="background:#fef3c7;color:#b45309;">Vencido</span>
+                {% else %}<span class="fh-badge ms-1" style="background:#ffedd5;color:#c2410c;">Crítico</span>{% endif %}
+                <div class="text-muted" style="font-size:.72rem;">{{ m.presentacion or m.categoria or '' }} · Existencia: {{ m.stock }}</div>
+              </div>
+              <div class="d-flex gap-1">
+                <a href="{{ url_for('farmacia_editar_medicamento', id=m.id) }}" class="btn btn-sm btn-outline-primary" title="Editar"><i class="fas fa-pen"></i></a>
+                <a href="{{ url_for('farmacia_inventario', q=m.nombre) }}" class="btn btn-sm btn-outline-secondary" title="Ver en inventario"><i class="fas fa-boxes-stacked"></i></a>
+              </div>
+            </div>
+            {% else %}
+            <div class="text-center py-4 text-muted small"><i class="fas fa-circle-check text-success me-1"></i>Sin alertas activas</div>
+            {% endfor %}
+          </div>
         </div>
-        <div class="card-body p-0">
+      </div>
+
+      <div class="col-lg-6">
+        <!-- Últimos movimientos -->
+        <div class="fh-card mb-4">
+          <div class="fh-head" style="background:#4f46e5;">
+            <span><i class="fas fa-clock-rotate-left me-1"></i>Últimos Movimientos de Inventario</span>
+          </div>
           <div class="table-responsive">
-            <table class="table table-hover align-middle mb-0 small">
+            <table class="table table-hover align-middle mb-0" style="font-size:.85rem;">
               <thead class="table-light">
-                <tr>
-                  <th class="px-3">Medicamento</th>
-                  <th class="text-center">Tipo</th>
-                  <th class="text-center">Cant.</th>
-                  <th>Fecha</th>
-                </tr>
+                <tr><th class="px-3">Medicamento</th><th class="text-center">Tipo</th><th class="text-center">Cant.</th><th>Fecha</th></tr>
               </thead>
               <tbody>
                 {% for m in ultimos_movs %}
                 <tr>
                   <td class="px-3 fw-semibold">{{ m.medicamento.nombre }}</td>
                   <td class="text-center">
-                    {% if m.tipo == 'entrada' %}<span class="badge bg-success">Entrada</span>
-                    {% elif m.tipo == 'salida' %}<span class="badge bg-danger">Salida</span>
-                    {% else %}<span class="badge bg-secondary">{{ m.tipo }}</span>{% endif %}
+                    {% if m.tipo == 'entrada' %}<span class="fh-badge" style="background:#d1fae5;color:#047857;">Entrada</span>
+                    {% elif m.tipo == 'salida' %}<span class="fh-badge" style="background:#fee2e2;color:#b91c1c;">Salida</span>
+                    {% else %}<span class="fh-badge" style="background:#e2e8f0;color:#334155;">{{ m.tipo }}</span>{% endif %}
                   </td>
-                  <td class="text-center {% if m.cantidad < 0 %}text-danger{% else %}text-success{% endif %} fw-bold">
-                    {{ '+' if m.cantidad > 0 else '' }}{{ m.cantidad }}
-                  </td>
-                  <td class="text-muted">{{ m.fecha.strftime('%d/%m %H:%M') }}</td>
+                  <td class="text-center fw-bold {% if m.cantidad < 0 %}text-danger{% else %}text-success{% endif %}">{{ '+' if m.cantidad > 0 else '' }}{{ m.cantidad }}</td>
+                  <td class="text-muted" style="font-size:.75rem;">{{ m.fecha.strftime('%d/%m %H:%M') }}</td>
                 </tr>
                 {% else %}
-                <tr><td colspan="4" class="text-center text-muted py-3">Sin movimientos</td></tr>
+                <tr><td colspan="4" class="text-center text-muted py-3 small">Sin movimientos</td></tr>
+                {% endfor %}
+              </tbody>
+            </table>
+          </div>
+        </div>
+
+        <!-- Últimos despachos -->
+        <div class="fh-card">
+          <div class="fh-head" style="background:#f8fafc;color:#334155;border-bottom:1px solid #f1f5f9;">
+            <span><i class="fas fa-truck me-1"></i>Últimos Despachos</span>
+            <a href="{{ url_for('farmacia_despachos') }}" class="small fw-semibold" style="color:#2563eb;">Ver todos</a>
+          </div>
+          <div class="table-responsive">
+            <table class="table align-middle mb-0" style="font-size:.85rem;">
+              <tbody>
+                {% for d in ultimos_despachos %}
+                <tr>
+                  <td class="px-3"><span class="fh-badge" style="background:#e0f2fe;color:#0369a1;">{{ d.numero_despacho }}</span></td>
+                  <td>{{ d.paciente.apellido }}, {{ d.paciente.nombre }}</td>
+                  <td>{{ d.medicamento.nombre }}</td>
+                  <td class="text-muted">{{ d.cantidad }} uds</td>
+                </tr>
+                {% else %}
+                <tr><td class="text-center text-muted py-3 small">Sin despachos registrados.</td></tr>
                 {% endfor %}
               </tbody>
             </table>
           </div>
         </div>
       </div>
+    </div>
 
-      <!-- Últimos Despachos -->
-      <div class="card border-0 shadow-sm" style="border-radius:12px;">
-        <div class="card-header bg-light" style="border-radius:12px 12px 0 0;">
-          <i class="fas fa-hand-holding-medical me-2"></i><strong>Últimos Despachos</strong>
+    <!-- Accesos rápidos del módulo -->
+    <div class="mb-1">
+      <h6 class="fw-bold text-uppercase" style="font-size:.78rem;letter-spacing:.04em;"><i class="fas fa-table-cells me-1" style="color:#2563eb;"></i>Accesos Rápidos del Módulo</h6>
+      <small class="text-muted">{{ modulos|length }} funciones organizadas dentro del hub</small>
+    </div>
+    <div class="row g-3">
+      {% for g in grupos_modulos %}
+      {% for m in modulos if m.grupo == g %}
+      <div class="col-6 col-md-4 col-xl-3">
+        <a href="{{ m.url }}" class="fh-mod">
+          <span class="ic" style="background:{{ m.bg }};color:{{ m.color }};"><i class="fas {{ m.icon }}"></i></span>
+          <span class="min-w-0"><span class="nm d-block text-truncate">{{ m.nombre }}</span><span class="ds d-block text-truncate">{{ m.desc }}</span></span>
+        </a>
+      </div>
+      {% endfor %}
+      {% endfor %}
+    </div>
+  </section>
+
+  <!-- ==================== INVENTARIO Y KÁRDEX ==================== -->
+  <section class="fh-panel" id="panel-inventario">
+    <div class="fh-card p-4 mb-4">
+      <div class="d-flex flex-wrap align-items-center justify-content-between gap-3">
+        <div>
+          <h6 class="fw-bold mb-1">Inventario de Medicamentos</h6>
+          <small class="text-muted">Control de existencias, stock crítico y vencimientos</small>
         </div>
-        <div class="card-body p-0">
-          <table class="table align-middle mb-0 small">
-            <tbody>
-              {% for d in ultimos_despachos %}
-              <tr>
-                <td class="px-3"><span class="badge bg-info text-dark">{{ d.numero_despacho }}</span></td>
-                <td>{{ d.paciente.apellido }}, {{ d.paciente.nombre }}</td>
-                <td>{{ d.medicamento.nombre }}</td>
-                <td class="text-muted">{{ d.cantidad }} uds</td>
-                <td class="text-muted small">{{ d.fecha.strftime('%d/%m') }}</td>
-              </tr>
-              {% else %}
-              <tr><td colspan="5" class="text-center text-muted py-3">Sin despachos</td></tr>
-              {% endfor %}
-            </tbody>
-          </table>
+        <div class="d-flex flex-wrap gap-2">
+          <a href="{{ url_for('farmacia_inventario') }}" class="fh-filter active">Todos ({{ inventario_meds|length }})</a>
+          <a href="{{ url_for('farmacia_inventario', estado='sin_stock') }}" class="fh-filter">Sin stock ({{ inventario_meds|selectattr('stock','<=',0)|list|length }})</a>
+          <a href="{{ url_for('farmacia_inventario', estado='critico') }}" class="fh-filter">Crítico</a>
+          <a href="{{ url_for('farmacia_inventario', estado='vencido') }}" class="fh-filter">Vencidos</a>
+          <a href="{{ url_for('farmacia_inventario') }}?q=" class="fh-filter"><i class="fas fa-magnifying-glass"></i> Buscar</a>
         </div>
       </div>
     </div>
-  </div>
+
+    <div class="fh-card mb-4">
+      <div class="table-responsive">
+        <table class="table table-hover align-middle mb-0" style="font-size:.85rem;">
+          <thead class="table-light">
+            <tr>
+              <th class="px-4">Medicamento</th>
+              <th class="px-3">Presentación</th>
+              <th class="px-3">Ubicación</th>
+              <th class="px-3 text-center">Existencia</th>
+              <th class="px-3">Estado</th>
+              <th class="px-3 text-end">Acciones</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for m in inventario_meds %}
+            <tr>
+              <td class="px-4 fw-bold">{{ m.nombre }}<div class="text-muted fw-normal" style="font-size:.72rem;">{{ m.codigo }}</div></td>
+              <td class="px-3 text-muted">{{ m.presentacion or '—' }}</td>
+              <td class="px-3 text-muted">{{ m.ubicacion or 'Farmacia Central' }}</td>
+              <td class="px-3 text-center fw-bold {% if m.stock <= 0 %}text-danger{% elif m.stock <= m.stock_minimo %}text-warning{% endif %}">{{ m.stock }}</td>
+              <td class="px-3">
+                {% if m.stock <= 0 %}<span class="fh-badge" style="background:#fee2e2;color:#b91c1c;">Sin stock</span>
+                {% elif m.stock <= m.stock_minimo %}<span class="fh-badge" style="background:#ffedd5;color:#c2410c;">Crítico</span>
+                {% elif m.fecha_vencimiento and m.fecha_vencimiento < hoy %}<span class="fh-badge" style="background:#fef3c7;color:#b45309;">Vencido</span>
+                {% else %}<span class="fh-badge" style="background:#d1fae5;color:#047857;">Disponible</span>{% endif %}
+              </td>
+              <td class="px-3 text-end">
+                <a href="{{ url_for('farmacia_editar_medicamento', id=m.id) }}" class="btn btn-sm btn-outline-primary" title="Editar"><i class="fas fa-pen"></i></a>
+                <a href="{{ url_for('farmacia_movimientos', id=m.id) }}" class="btn btn-sm btn-outline-secondary" title="Kárdex"><i class="fas fa-clock-rotate-left"></i></a>
+              </td>
+            </tr>
+            {% else %}
+            <tr><td colspan="6" class="text-center text-muted py-4 small">No hay medicamentos registrados.</td></tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </div>
+
+    <!-- Submódulos de inventario -->
+    <div class="row g-3">
+      {% for m in modulos if m.grupo == 'inventario' %}
+      <div class="col-md-6 col-xl-4">
+        <a href="{{ m.url }}" class="fh-mod p-4">
+          <span class="ic" style="background:{{ m.bg }};color:{{ m.color }};width:2.5rem;height:2.5rem;"><i class="fas {{ m.icon }}"></i></span>
+          <span><span class="nm d-block" style="font-size:.9rem;">{{ m.nombre }}</span><span class="ds d-block">{{ m.desc }}</span></span>
+        </a>
+      </div>
+      {% endfor %}
+    </div>
+  </section>
+
+  <!-- ==================== DESPACHOS Y SERVICIOS ==================== -->
+  <section class="fh-panel" id="panel-despachos">
+    <div class="fh-card p-4 d-flex flex-wrap align-items-center justify-content-between gap-3 mb-4">
+      <div>
+        <h6 class="fw-bold mb-1">Despachos y Servicios Farmacéuticos</h6>
+        <small class="text-muted">Entrega a pacientes, pisos de hospitalización y notas de despacho</small>
+      </div>
+      <a href="{{ url_for('farmacia_nuevo_despacho') }}" class="btn btn-success btn-sm px-3"><i class="fas fa-plus me-1"></i>Nuevo Despacho</a>
+    </div>
+
+    <div class="row g-3 mb-4">
+      {% for m in modulos if m.grupo == 'despachos' %}
+      <div class="col-md-4">
+        <a href="{{ m.url }}" class="fh-mod p-4">
+          <span class="ic" style="background:{{ m.bg }};color:{{ m.color }};width:2.5rem;height:2.5rem;"><i class="fas {{ m.icon }}"></i></span>
+          <span><span class="nm d-block" style="font-size:.9rem;">{{ m.nombre }}</span><span class="ds d-block">{{ m.desc }}</span></span>
+        </a>
+      </div>
+      {% endfor %}
+    </div>
+
+    <div class="fh-card">
+      <div class="fh-head" style="background:#f8fafc;color:#334155;border-bottom:1px solid #f1f5f9;">
+        <span><i class="fas fa-truck me-1"></i>Despachos Recientes</span>
+        <a href="{{ url_for('farmacia_despachos') }}" class="small fw-semibold" style="color:#2563eb;">Ver todos</a>
+      </div>
+      <div class="table-responsive">
+        <table class="table align-middle mb-0" style="font-size:.85rem;">
+          <thead class="table-light"><tr><th class="px-4">N° Despacho</th><th>Paciente</th><th>Medicamento</th><th class="text-center">Cantidad</th><th>Fecha</th></tr></thead>
+          <tbody>
+            {% for d in ultimos_despachos %}
+            <tr>
+              <td class="px-4"><span class="fh-badge" style="background:#e0f2fe;color:#0369a1;">{{ d.numero_despacho }}</span></td>
+              <td>{{ d.paciente.apellido }}, {{ d.paciente.nombre }}</td>
+              <td>{{ d.medicamento.nombre }}</td>
+              <td class="text-center fw-bold">{{ d.cantidad }}</td>
+              <td class="text-muted">{{ d.fecha.strftime('%d/%m/%Y %H:%M') }}</td>
+            </tr>
+            {% else %}
+            <tr><td colspan="5" class="text-center text-muted py-4 small">Sin despachos registrados.</td></tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </section>
+
+  <!-- ==================== COMPRAS Y PROVEEDORES ==================== -->
+  <section class="fh-panel" id="panel-compras">
+    <div class="fh-card p-4 mb-4">
+      <div class="d-flex flex-wrap align-items-center justify-content-between gap-3">
+        <div>
+          <h6 class="fw-bold mb-1">Compras, Proveedores y Cuentas por Pagar</h6>
+          <small class="text-muted">Requisiciones, licitaciones, órdenes de compra y gastos</small>
+        </div>
+        <a href="{{ url_for('solicitudes_internas') }}" class="btn btn-primary btn-sm px-3"><i class="fas fa-file-circle-plus me-1"></i>Nueva Requisición</a>
+      </div>
+    </div>
+    <div class="row g-3">
+      {% for m in modulos if m.grupo == 'compras' %}
+      <div class="col-md-6 col-xl-4">
+        <a href="{{ m.url }}" class="fh-mod p-4">
+          <span class="ic" style="background:{{ m.bg }};color:{{ m.color }};width:2.5rem;height:2.5rem;"><i class="fas {{ m.icon }}"></i></span>
+          <span><span class="nm d-block" style="font-size:.9rem;">{{ m.nombre }}</span><span class="ds d-block">{{ m.desc }}</span></span>
+        </a>
+      </div>
+      {% endfor %}
+    </div>
+  </section>
 
 </div>
+
+<script>
+function fhSwitch(tab){
+    document.querySelectorAll('.fh-panel').forEach(p=>p.classList.remove('active'));
+    document.getElementById('panel-'+tab).classList.add('active');
+    document.querySelectorAll('.fh-tab').forEach(b=>b.classList.toggle('active', b.dataset.tab===tab));
+}
+document.querySelectorAll('.fh-tab').forEach(b=>b.addEventListener('click',()=>fhSwitch(b.dataset.tab)));
+</script>
 {% endblock %}

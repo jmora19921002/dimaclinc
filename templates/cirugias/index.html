@@ -1,212 +1,556 @@
 {% extends 'base.html' %}
+{% block title %}Cirugías y Quirófano{% endblock %}
 {% block content %}
-<div class="container mt-4">
-    <h2>Cirugías</h2>
-    <a href="{{ url_for('nueva_cirugia') }}" class="btn btn-primary mb-3">Nueva Cirugía</a>
-    <table class="table table-bordered table-hover">
-        <thead>
-            <tr>
-                <th>ID</th>
-                <th>Paciente</th>
-                <th>Médico</th>
-                <th>Enfermera</th>
-                <th>Fecha</th>
-                <th>Tipo</th>
-                <th>Duración (horas)</th>
-                <th>Observaciones</th>
-                <th>Acciones</th>
-            </tr>
-        </thead>
-        <tbody>
-            {% for cirugia in cirugias %}
-            {% set emg = emergencias_por_cirugia.get(cirugia.id) %}
-            <tr>
-                <td>{{ cirugia.id }}</td>
-                <td>{{ cirugia.paciente.nombre }} {{ cirugia.paciente.apellido }}</td>
-                <td>{{ cirugia.medico.nombre }} {{ cirugia.medico.apellido }}</td>
-                <td>{{ cirugia.enfermera.nombre }} {{ cirugia.enfermera.apellido }}</td>
-                <td>{{ cirugia.fecha_cirugia.strftime('%d/%m/%Y %H:%M') if cirugia.fecha_cirugia else '' }}</td>
-                <td>{{ cirugia.tipo_cirugia }}</td>
-                <td>{{ cirugia.duracion_horas }}</td>
-                <td>{{ cirugia.observaciones }}</td>
-                <td>
-                    {% if emg and emg.estado == 'en_quirofano' %}
-                    <span class="badge bg-warning text-dark mb-2">En quirófano (Emergencia #{{ emg.id }})</span>
-                    <div class="btn-group-vertical btn-group-sm w-100 mb-2">
-                        <div class="btn-group btn-group-sm">
-                            <button type="button" class="btn btn-outline-info" onclick="abrirModal('modalCuarto', {{ emg.id }})" title="Pasar a cuarto">
-                                <i class="fas fa-bed"></i> Mover a Cuarto
-                            </button>
-                            <button type="button" class="btn btn-outline-primary" onclick="abrirModal('modalHosp', {{ emg.id }})" title="Mover a hospitalización">
-                                <i class="fas fa-procedures"></i> Mover a Hospitalización
-                            </button>
-                        </div>
-                        <div class="btn-group btn-group-sm">
-                            <button type="button" class="btn btn-outline-secondary" onclick="verCargos({{ emg.id }})" title="Ver cargos y facturas">
-                                <i class="fas fa-dollar-sign"></i> Cargos
-                            </button>
-                            {% if cargos_pendientes.get(emg.paciente_id, 0) > 0 %}
-                            <a href="{{ url_for('pre_facturar_emergencia', id=emg.id) }}" class="btn btn-success" title="Emitir factura"><i class="fas fa-file-invoice-dollar"></i> Facturar</a>
-                            {% else %}
-                            <button type="button" class="btn btn-outline-success disabled" title="No hay cargos pendientes">Facturar</button>
-                            {% endif %}
-                        </div>
+<style>
+    .wz-stepper { display:flex; gap:.25rem; margin-bottom:1rem; }
+    .wz-step-label { flex:1; text-align:center; font-size:.72rem; padding:.4rem .2rem; border-radius:.4rem; background:#f1f5f9; color:#64748b; }
+    .wz-step-label.activo { background:#0ea5e9; color:#fff; font-weight:600; }
+    .wz-step-label.hecho { background:#dcfce7; color:#166534; }
+    .wz-panel { display:none; }
+    .wz-panel.activo { display:block; }
+    .consumo-item { border:1px solid #e2e8f0; border-radius:.6rem; padding:.5rem .75rem; margin-bottom:.4rem; background:#fff; }
+    .consumo-item.checked { border-color:#0ea5e9; background:#f0f9ff; }
+    .consumo-detalle { display:none; margin-top:.5rem; padding-top:.5rem; border-top:1px dashed #cbd5e1; }
+    .consumo-item.checked .consumo-detalle { display:block; }
+    .consumo-detalle .form-control, .consumo-detalle .form-select { font-size:.8rem; padding:.25rem .5rem; }
+    .bitacora-linea { border-left:3px solid #0ea5e9; padding:.4rem .6rem; background:#f8fafc; border-radius:.3rem; margin-bottom:.4rem; font-size:.82rem; }
+    .timer-quir { font-variant-numeric:tabular-nums; font-weight:600; color:#b45309; }
+    .equipo-fila { display:flex; gap:.4rem; margin-bottom:.4rem; align-items:center; }
+    .equipo-fila select { font-size:.82rem; }
+</style>
+<div class="container-fluid mt-4">
+    <div class="d-flex justify-content-between align-items-center mb-3">
+        <h2><i class="fas fa-user-md"></i> Cirugías y Quirófano</h2>
+        <a href="{{ url_for('nueva_cirugia') }}" class="btn btn-primary">
+            <i class="fas fa-plus me-1"></i>Nueva Cirugía
+        </a>
+    </div>
+
+    {% if cirugias %}
+    <div class="row g-3">
+        {% for cirugia in cirugias %}
+        {% set emg = emergencias_por_cirugia.get(cirugia.id) %}
+        {% set ini = ((cirugia.paciente.nombre or '')[:1] ~ (cirugia.paciente.apellido or '')[:1])|upper %}
+        {% set meds_prev = (cirugia.medicamentos_aplicados|from_json) or [] %}
+        {% set ins_prev = (cirugia.insumos_usados|from_json) or [] %}
+        {% set meds_prev_ids = meds_prev|map(attribute='id')|list %}
+        {% set ins_prev_ids = ins_prev|map(attribute='id')|list %}
+        {% set w = (cirugia.wizard_json|from_json) or {} %}
+        {% set p1 = w.get('paso1', {}) %}
+        {% set p2 = w.get('paso2', {}) %}
+        {% set p4 = w.get('paso4', {}) %}
+        {% set equipo = (p1.get('equipo') or (cirugia.equipo_json|from_json) or []) %}
+        {% set cierre_d = (cirugia.cierre_json|from_json) or {} %}
+        {% set edad = calcular_edad(cirugia.paciente.fecha_nacimiento) if cirugia.paciente.fecha_nacimiento else None %}
+        {% set est = cirugia.estado or 'programada' %}
+        <div class="col-md-6 col-xl-4">
+            <div class="border rounded-3 p-3 h-100 d-flex flex-column" style="background:#f8fafc;">
+                <div class="d-flex align-items-center gap-3 mb-2">
+                    <div class="rounded-circle d-flex align-items-center justify-content-center text-white fw-bold"
+                         style="width:46px;height:46px;background:linear-gradient(135deg,#0891b2,#0e7490);font-size:.9rem;">
+                        {{ ini or '?' }}
                     </div>
-                    {% elif emg and emg.estado == 'en_cuarto' %}
-                    <span class="badge bg-info mb-2">En Cuarto (Emergencia #{{ emg.id }})</span>
-                    <div class="btn-group-vertical btn-group-sm w-100 mb-2">
-                        <div class="btn-group btn-group-sm">
-                            <button type="button" class="btn btn-outline-secondary" onclick="verCargos({{ emg.id }})" title="Ver cargos y facturas">
-                                <i class="fas fa-dollar-sign"></i> Cargos
-                            </button>
-                            {% if cargos_pendientes.get(emg.paciente_id, 0) > 0 %}
-                            <a href="{{ url_for('pre_facturar_emergencia', id=emg.id) }}" class="btn btn-success" title="Emitir factura"><i class="fas fa-file-invoice-dollar"></i> Facturar</a>
-                            {% else %}
-                            <button type="button" class="btn btn-outline-success disabled" title="No hay cargos pendientes">Facturar</button>
-                            {% endif %}
-                        </div>
+                    <div class="flex-grow-1">
+                        <div class="fw-semibold">{{ cirugia.paciente.nombre }} {{ cirugia.paciente.apellido }}</div>
+                        <small class="text-muted">{{ cirugia.paciente.dni }}</small>
                     </div>
+                    {% if est == 'en_proceso' %}
+                    <span class="badge bg-warning text-dark">En proceso</span>
+                    {% elif est == 'finalizada' %}
+                    <span class="badge bg-success">Finalizada</span>
+                    {% elif est == 'fallecido' %}
+                    <span class="badge bg-dark">Fallecido</span>
+                    {% elif est == 'programada' %}
+                    <span class="badge bg-secondary">Programada</span>
                     {% endif %}
-                    <a href="{{ url_for('editar_cirugia', id=cirugia.id) }}" class="btn btn-sm btn-warning">Editar</a>
-                    <form action="{{ url_for('eliminar_cirugia', id=cirugia.id) }}" method="post" style="display:inline-block;" onsubmit="return confirm('¿Seguro que desea eliminar esta cirugía?');">
-                        <button type="submit" class="btn btn-sm btn-danger">Eliminar</button>
+                </div>
+                <div class="small text-muted mb-2">
+                    <i class="fas fa-user-md me-1"></i>Dr. {{ cirugia.medico.nombre }} {{ cirugia.medico.apellido }}<br>
+                    <i class="fas fa-calendar-day me-1"></i>{{ cirugia.fecha_cirugia.strftime('%d/%m/%Y %H:%M') if cirugia.fecha_cirugia else '—' }}
+                    · <i class="fas fa-procedures me-1"></i>{{ cirugia.tipo_cirugia or 'Cirugía' }}
+                    {% if cirugia.duracion_horas %} · {{ cirugia.duracion_horas }}h{% endif %}
+                </div>
+                {% if emg and emg.estado == 'en_quirofano' and cirugia.fecha_cirugia %}
+                <div class="small mb-2">
+                    <i class="fas fa-stopwatch me-1"></i>Tiempo en quirófano:
+                    <span class="timer-quir" data-start="{{ cirugia.fecha_cirugia.strftime('%Y-%m-%dT%H:%M:%S') }}Z">00:00:00</span>
+                </div>
+                {% endif %}
+                {% if cirugia.observaciones %}
+                <div class="small mb-2 p-2 rounded text-truncate" style="background:#f1f5f9;font-size:.75rem;" title="{{ cirugia.observaciones }}">
+                    <i class="fas fa-notes-medical me-1"></i>{{ cirugia.observaciones[:100] }}{% if cirugia.observaciones|length > 100 %}...{% endif %}
+                </div>
+                {% endif %}
+                <div class="d-flex flex-wrap gap-1 mt-auto">
+                    <button type="button" class="btn btn-sm btn-primary" data-bs-toggle="modal" data-bs-target="#wizardModal{{ cirugia.id }}">
+                        <i class="fas fa-play me-1"></i>{% if est in ('finalizada','fallecido') %}Ver Cirugía{% else %}Iniciar Cirugía{% endif %}
+                    </button>
+                    <form action="{{ url_for('eliminar_cirugia', id=cirugia.id) }}" method="post" class="d-inline" onsubmit="return confirm('¿Seguro que desea eliminar esta cirugía?');">
+                        <button type="submit" class="btn btn-sm btn-outline-danger"><i class="fas fa-trash"></i></button>
                     </form>
-                    <button type="button" class="btn btn-sm btn-success" data-bs-toggle="modal" data-bs-target="#procesarModal{{ cirugia.id }}">
-                        Procesar
+                    {% if emg and emg.estado == 'en_quirofano' %}
+                    <button type="button" class="btn btn-sm btn-outline-info" onclick="abrirModal('modalCuarto', {{ emg.id }})" title="Pasar a cuarto">
+                        <i class="fas fa-bed"></i>
                     </button>
-                    <button type="button" class="btn btn-sm btn-info" data-bs-toggle="modal" data-bs-target="#medicamentosModal{{ cirugia.id }}">
-                        Suministrar Medicamentos
+                    <button type="button" class="btn btn-sm btn-outline-primary" onclick="abrirModal('modalHosp', {{ emg.id }})" title="Mover a hospitalización">
+                        <i class="fas fa-procedures"></i>
                     </button>
-                    <!-- Modal Procesar Cirugía -->
-                    <div class="modal fade" id="procesarModal{{ cirugia.id }}" tabindex="-1" aria-labelledby="procesarModalLabel{{ cirugia.id }}" aria-hidden="true">
-                      <div class="modal-dialog modal-lg">
-                        <div class="modal-content">
-                          <form method="post" action="{{ url_for('procesar_cirugia', id=cirugia.id) }}">
-                            <div class="modal-header">
-                              <h5 class="modal-title" id="procesarModalLabel{{ cirugia.id }}">Procesar Cirugía #{{ cirugia.id }}</h5>
-                              <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Cerrar"></button>
+                    {% endif %}
+                </div>
+
+                <!-- ============ WIZARD INICIAR CIRUGÍA ============ -->
+                <div class="modal fade" id="wizardModal{{ cirugia.id }}" tabindex="-1" aria-hidden="true" data-estado="{{ est }}">
+                  <div class="modal-dialog modal-xl modal-dialog-scrollable">
+                    <div class="modal-content">
+                      <div class="modal-header bg-primary text-white">
+                        <h5 class="modal-title"><i class="fas fa-user-md me-2"></i>Cirugía #{{ cirugia.id }} — {{ cirugia.paciente.nombre }} {{ cirugia.paciente.apellido }}</h5>
+                        <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+                      </div>
+                      <div class="modal-body">
+                        <div class="wz-stepper" id="wzSteps{{ cirugia.id }}">
+                          <div class="wz-step-label activo" data-p="1">1. Inicio y Equipo</div>
+                          <div class="wz-step-label" data-p="2">2. Intraoperatorio y Bitácora</div>
+                          <div class="wz-step-label" data-p="3">3. Preevaluación</div>
+                          <div class="wz-step-label" data-p="4">4. Terminar y Destino</div>
+                        </div>
+
+                        <!-- PASO 1: Apertura, Equipo y Anestesia -->
+                        <div class="wz-panel activo" data-p="1">
+                          <form class="wz-paso-form" data-paso="1" data-cid="{{ cirugia.id }}">
+                            <h6 class="fw-bold text-primary border-bottom pb-1 mb-2"><i class="fas fa-clock me-1"></i>Apertura y Control de Tiempo</h6>
+                            <div class="row g-2 mb-3">
+                              <div class="col-md-3">
+                                <label class="form-label small">Hora de inicio</label>
+                                <input type="time" class="form-control form-control-sm" name="hora_inicio" value="{{ p1.get('hora_inicio','') }}" id="wzHoraInicio{{ cirugia.id }}">
+                                <small class="text-muted">Se registra automáticamente</small>
+                              </div>
+                              <div class="col-md-4">
+                                <label class="form-label small">Quirófano / Sala asignada</label>
+                                <input type="text" class="form-control form-control-sm" name="quirófano" value="{{ p1.get('quirófano','') }}" placeholder="Ej. Quirófano 1">
+                              </div>
+                              <div class="col-md-5">
+                                <label class="form-label small">Clasificación ASA</label>
+                                <select class="form-select form-select-sm" name="clasificacion_asa">
+                                  <option value="">Seleccionar...</option>
+                                  {% for asa in ['ASA I','ASA II','ASA III','ASA IV','ASA V'] %}
+                                  <option value="{{ asa }}" {% if p1.get('clasificacion_asa') == asa %}selected{% endif %}>{{ asa }}</option>
+                                  {% endfor %}
+                                </select>
+                              </div>
                             </div>
-                            <div class="modal-body">
-                              <div class="mb-3">
-                                <label class="form-label">Medicamentos aplicados</label>
-                                <select class="form-select" name="medicamentos[]" multiple>
-                                  {% for medicamento in medicamentos %}
-                                    <option value="{{ medicamento.id }}">{{ medicamento.nombre }}</option>
+
+                            <h6 class="fw-bold text-primary border-bottom pb-1 mb-2"><i class="fas fa-shield-alt me-1"></i>Resumen de Seguridad del Paciente</h6>
+                            <div class="border rounded p-2 mb-3 bg-white">
+                              <div class="row small">
+                                <div class="col-md-3"><strong>Paciente:</strong> {{ cirugia.paciente.nombre }} {{ cirugia.paciente.apellido }}</div>
+                                <div class="col-md-2"><strong>Edad:</strong> {{ edad if edad is not none else 'N/D' }} años</div>
+                                <div class="col-md-3"><strong>Cédula:</strong> {{ cirugia.paciente.dni }}</div>
+                                <div class="col-md-4"><strong>Procedimiento:</strong> {{ cirugia.tipo_cirugia or 'Cirugía' }}</div>
+                              </div>
+                              {% if cirugia.paciente.alergias and not cirugia.paciente.alergias_ninguna %}
+                              <div class="alert alert-danger py-1 px-2 mt-2 mb-0 small">
+                                <i class="fas fa-exclamation-triangle me-1"></i><strong>ALERGIAS:</strong> {{ cirugia.paciente.alergias }}
+                              </div>
+                              {% elif cirugia.paciente.alergias_ninguna %}
+                              <div class="text-success small mt-1"><i class="fas fa-check me-1"></i>Sin alergias conocidas</div>
+                              {% endif %}
+                            </div>
+
+                            <h6 class="fw-bold text-primary border-bottom pb-1 mb-2"><i class="fas fa-users me-1"></i>Equipo Quirúrgico</h6>
+                            <div class="row g-2 mb-3" id="equipoRows{{ cirugia.id }}">
+                              <!-- Enfermeras (izquierda) -->
+                              <div class="col-md-6">
+                                <div class="border rounded p-2 h-100" style="background:#fff7ed;border-color:#fed7aa;">
+                                  <div class="d-flex justify-content-between align-items-center mb-1">
+                                    <span class="fw-semibold small"><i class="fas fa-user-nurse me-1" style="color:#dc2626;"></i>Enfermeras</span>
+                                    <span class="badge bg-danger" id="eqCountEnf{{ cirugia.id }}">0</span>
+                                  </div>
+                                  <div class="eq-wrap position-relative mb-2">
+                                    <input type="text" class="form-control form-control-sm eq-buscar" placeholder="Escriba el nombre para buscar..." autocomplete="off" data-grupo="enfermera" data-cid="{{ cirugia.id }}">
+                                    <div class="eq-dropdown list-group position-absolute w-100 shadow" style="display:none;z-index:1050;max-height:200px;overflow-y:auto;"></div>
+                                  </div>
+                                  <div class="eq-lista" id="eqListaEnf{{ cirugia.id }}">
+                                    {% for m in equipo if m.get('persona','').startswith('enfermera:') %}
+                                      {% set partes = m.get('persona','').split(':') %}
+                                      {% set pid = partes[1]|int if partes|length > 1 else 0 %}
+                                      {% set per = enfermeras|selectattr('id','equalto',pid)|first %}
+                                      {% set eq_nombre = (per.nombre ~ ' ' ~ per.apellido) if per else m.get('persona') %}
+                                      <div class="equipo-fila d-flex gap-1 align-items-center mb-1 p-1 rounded" data-nombre="{{ eq_nombre }}" style="background:#f1f5f9;">
+                                        <input type="hidden" name="eq_persona" value="{{ m.get('persona') }}">
+                                        <span class="small flex-grow-1 text-truncate">{{ eq_nombre }}</span>
+                                        <select class="form-select form-select-sm" style="max-width:150px;" name="eq_rol">
+                                          {% for rol in ['Enfermera instrumentista','Enfermera circulante','Enfermera','Psicólogo','Otro'] %}
+                                          <option value="{{ rol }}" {% if m.get('rol') == rol %}selected{% endif %}>{{ rol }}</option>
+                                          {% endfor %}
+                                        </select>
+                                        <button type="button" class="btn btn-sm btn-outline-danger py-0" onclick="this.closest('.equipo-fila').remove();wzContarEquipo({{ cirugia.id }})"><i class="fas fa-times"></i></button>
+                                      </div>
+                                    {% endfor %}
+                                  </div>
+                                </div>
+                              </div>
+                              <!-- Médicos (derecha) -->
+                              <div class="col-md-6">
+                                <div class="border rounded p-2 h-100" style="background:#eff6ff;border-color:#bfdbfe;">
+                                  <div class="d-flex justify-content-between align-items-center mb-1">
+                                    <span class="fw-semibold small"><i class="fas fa-user-md me-1" style="color:#2563eb;"></i>Médicos</span>
+                                    <span class="badge bg-primary" id="eqCountMed{{ cirugia.id }}">0</span>
+                                  </div>
+                                  <div class="eq-wrap position-relative mb-2">
+                                    <input type="text" class="form-control form-control-sm eq-buscar" placeholder="Escriba el nombre para buscar..." autocomplete="off" data-grupo="medico" data-cid="{{ cirugia.id }}">
+                                    <div class="eq-dropdown list-group position-absolute w-100 shadow" style="display:none;z-index:1050;max-height:200px;overflow-y:auto;"></div>
+                                  </div>
+                                  <div class="eq-lista" id="eqListaMed{{ cirugia.id }}">
+                                    {% for m in equipo if m.get('persona','').startswith('medico:') %}
+                                      {% set partes = m.get('persona','').split(':') %}
+                                      {% set pid = partes[1]|int if partes|length > 1 else 0 %}
+                                      {% set per = medicos|selectattr('id','equalto',pid)|first %}
+                                      {% set eq_nombre = ('Dr. ' ~ per.apellido ~ ', ' ~ per.nombre) if per else m.get('persona') %}
+                                      <div class="equipo-fila d-flex gap-1 align-items-center mb-1 p-1 rounded" data-nombre="{{ eq_nombre }}" style="background:#f1f5f9;">
+                                        <input type="hidden" name="eq_persona" value="{{ m.get('persona') }}">
+                                        <span class="small flex-grow-1 text-truncate">{{ eq_nombre }}</span>
+                                        <select class="form-select form-select-sm" style="max-width:150px;" name="eq_rol">
+                                          {% for rol in ['Cirujano principal','Ayudante','Anestesiólogo','Otro'] %}
+                                          <option value="{{ rol }}" {% if m.get('rol') == rol %}selected{% endif %}>{{ rol }}</option>
+                                          {% endfor %}
+                                        </select>
+                                        <button type="button" class="btn btn-sm btn-outline-danger py-0" onclick="this.closest('.equipo-fila').remove();wzContarEquipo({{ cirugia.id }})"><i class="fas fa-times"></i></button>
+                                      </div>
+                                    {% endfor %}
+                                  </div>
+                                </div>
+                              </div>
+                            </div>
+                            <input type="hidden" name="equipo_json" id="equipoJson{{ cirugia.id }}">
+
+                            <h6 class="fw-bold text-primary border-bottom pb-1 mb-2"><i class="fas fa-lungs me-1"></i>Anestesia</h6>
+                            <div class="row g-2">
+                              <div class="col-md-4">
+                                <label class="form-label small">Tipo de anestesia</label>
+                                <select class="form-select form-select-sm" name="anestesia_tipo">
+                                  <option value="">Seleccionar...</option>
+                                  {% for a in ['General','Regional','Local','Sedación','Peridural'] %}
+                                  <option value="{{ a }}" {% if p1.get('anestesia_tipo') == a %}selected{% endif %}>{{ a }}</option>
                                   {% endfor %}
                                 </select>
-                                <small class="form-text text-muted">Mantén Ctrl o Shift para seleccionar varios. (Puedes agregar dosis en la edición avanzada)</small>
                               </div>
-                              <div class="mb-3">
-                                <label class="form-label">Insumos usados</label>
-                                <select class="form-select" name="insumos[]" multiple>
-                                  {% for insumo in insumos %}
-                                    <option value="{{ insumo.id }}">{{ insumo.nombre }}</option>
+                              <div class="col-md-8">
+                                <label class="form-label small">Notas de anestesia / vía aérea</label>
+                                <input type="text" class="form-control form-control-sm" name="anestesia_notas" value="{{ p1.get('anestesia_notas','') }}" placeholder="Ej. Intubación difícil, vía aérea difícil...">
+                              </div>
+                            </div>
+                          </form>
+                        </div>
+
+                        <!-- PASO 2: Intraoperatorio, Consumo y Bitácora -->
+                        <div class="wz-panel" data-p="2">
+                          <form class="wz-paso-form" data-paso="2" data-cid="{{ cirugia.id }}">
+                            <input type="hidden" name="medicamentos_json" id="wzMedsJson{{ cirugia.id }}">
+                            <input type="hidden" name="insumos_json" id="wzInsJson{{ cirugia.id }}">
+                            <h6 class="fw-bold text-primary border-bottom pb-1 mb-2"><i class="fas fa-exclamation-circle me-1"></i>Condiciones / Incidencias Intraoperatorias</h6>
+                            <textarea class="form-control form-control-sm mb-3" name="incidencias" rows="2" placeholder="Estabilidad hemodinámica, sangrado, complicaciones, reacciones inesperadas...">{{ cirugia.incidencias or p2.get('incidencias','') }}</textarea>
+
+                            <h6 class="fw-bold text-primary border-bottom pb-1 mb-2"><i class="fas fa-pills me-1"></i>Consumo en Tiempo Real</h6>
+                            <div class="row g-3 mb-3">
+                              <div class="col-md-6">
+                                <input type="text" class="form-control form-control-sm mb-2 consumo-buscar" placeholder="Buscar medicamento...">
+                                <div class="consumo-list" data-kind="medicamento" style="max-height:200px;overflow-y:auto;">
+                                  {% for m in medicamentos %}
+                                  <label class="consumo-item d-block mb-1" data-nombre="{{ (m.nombre or '')|lower }}">
+                                    <div class="form-check">
+                                      <input class="form-check-input consumo-check" type="checkbox" value="{{ m.id }}" {% if m.id in meds_prev_ids %}checked{% endif %}>
+                                      <span class="form-check-label small fw-semibold">{{ m.nombre }}</span>
+                                      <span class="text-muted small">({{ m.presentacion or 'N/D' }}) · stock: <span class="badge {% if (m.stock or 0) <= 0 %}bg-danger{% elif (m.stock or 0) <= (m.stock_minimo or 0) %}bg-warning text-dark{% else %}bg-success{% endif %}">{{ m.stock or 0 }}</span></span>
+                                    </div>
+                                    <div class="consumo-detalle">
+                                      {% set mp = meds_prev|selectattr('id','equalto',m.id)|first %}
+                                      <div class="row g-1">
+                                        <div class="col-3"><input type="number" class="form-control form-control-sm" min="1" value="{{ mp.cantidad if mp else 1 }}" placeholder="Cant." data-campo="cantidad"></div>
+                                        <div class="col-4"><input type="text" class="form-control form-control-sm" placeholder="Dosis" data-campo="dosis" value="{{ mp.dosis if mp else '' }}"></div>
+                                        <div class="col-5"><input type="text" class="form-control form-control-sm" placeholder="Vía" data-campo="via" value="{{ mp.via if mp else '' }}"></div>
+                                      </div>
+                                      <input type="text" class="form-control form-control-sm mt-1" placeholder="Observaciones" data-campo="observacion" value="{{ mp.observacion if mp else '' }}">
+                                    </div>
+                                  </label>
                                   {% endfor %}
-                                </select>
-                                <small class="form-text text-muted">Mantén Ctrl o Shift para seleccionar varios. (Puedes agregar cantidad en la edición avanzada)</small>
+                                </div>
                               </div>
-                              <div class="mb-3">
-                                <label class="form-label">Médicos participantes (además del principal)</label>
-                                <select class="form-select" name="medicos_participantes[]" multiple>
-                                  {% for medico in medicos %}
-                                    <option value="{{ medico.id }}">Dr. {{ medico.apellido }}, {{ medico.nombre }}</option>
+                              <div class="col-md-6">
+                                <input type="text" class="form-control form-control-sm mb-2 consumo-buscar" placeholder="Buscar insumo / material...">
+                                <div class="consumo-list" data-kind="insumo" style="max-height:200px;overflow-y:auto;">
+                                  {% for ins in insumos %}
+                                  <label class="consumo-item d-block mb-1" data-nombre="{{ (ins.nombre or '')|lower }}">
+                                    <div class="form-check">
+                                      <input class="form-check-input consumo-check" type="checkbox" value="{{ ins.id }}" {% if ins.id in ins_prev_ids %}checked{% endif %}>
+                                      <span class="form-check-label small fw-semibold">{{ ins.nombre }}</span>
+                                      <span class="text-muted small">· stock: <span class="badge {% if (ins.stock or 0) <= 0 %}bg-danger{% elif (ins.stock or 0) <= (ins.stock_minimo or 0) %}bg-warning text-dark{% else %}bg-success{% endif %}">{{ ins.stock or 0 }}</span></span>
+                                    </div>
+                                    <div class="consumo-detalle">
+                                      {% set ip = ins_prev|selectattr('id','equalto',ins.id)|first %}
+                                      <div class="row g-1">
+                                        <div class="col-4"><input type="number" class="form-control form-control-sm" min="1" value="{{ ip.cantidad if ip else 1 }}" placeholder="Cant." data-campo="cantidad"></div>
+                                        <div class="col-8"><input type="text" class="form-control form-control-sm" placeholder="Observación" data-campo="observacion" value="{{ ip.observacion if ip else '' }}"></div>
+                                      </div>
+                                      <div class="form-check mt-1">
+                                        <input class="form-check-input" type="checkbox" data-campo="implante" {% if ip and ip.implante %}checked{% endif %}>
+                                        <label class="form-check-label small">Implante / material especial</label>
+                                      </div>
+                                    </div>
+                                  </label>
                                   {% endfor %}
+                                </div>
+                              </div>
+                            </div>
+
+                            <h6 class="fw-bold text-primary border-bottom pb-1 mb-2"><i class="fas fa-book me-1"></i>Bitácora Quirúrgica</h6>
+                            <div id="wzBitacoraList{{ cirugia.id }}" style="max-height:180px;overflow-y:auto;" class="mb-2">
+                              {% if cirugia.bitacora %}
+                                {% for linea in cirugia.bitacora.split('\n') %}
+                                  {% set partes = linea.split('|', 2) %}
+                                  {% if partes|length == 3 %}
+                                  <div class="bitacora-linea"><strong>{{ partes[0] }}</strong> <span class="text-muted">· {{ partes[1] }}</span><div>{{ partes[2] }}</div></div>
+                                  {% endif %}
+                                {% endfor %}
+                              {% else %}
+                              <div class="text-muted small fst-italic">Sin entradas todavía.</div>
+                              {% endif %}
+                            </div>
+                            <div class="input-group input-group-sm">
+                              <input type="text" class="form-control" id="wzBitacoraTexto{{ cirugia.id }}" placeholder="Ej. 08:15 - Inducción anestésica, 08:40 - Incisión...">
+                              <button type="button" class="btn btn-dark" onclick="agregarBitacoraWizard({{ cirugia.id }})"><i class="fas fa-plus"></i> Agregar</button>
+                            </div>
+                          </form>
+                        </div>
+
+                        <!-- PASO 3: Preevaluación de Consumo -->
+                        <div class="wz-panel" data-p="3">
+                          <h6 class="fw-bold text-primary border-bottom pb-1 mb-2"><i class="fas fa-clipboard-check me-1"></i>Preevaluación antes del Cierre</h6>
+                          <div class="row g-3 mb-3">
+                            <div class="col-md-4">
+                              <div class="border rounded p-2 h-100 bg-white text-center">
+                                <div class="text-muted small">Tiempo transcurrido</div>
+                                <div class="fs-4 fw-bold text-primary" id="wzTiempo{{ cirugia.id }}">—</div>
+                                <div class="text-muted small" id="wzInicioTxt{{ cirugia.id }}"></div>
+                              </div>
+                            </div>
+                            <div class="col-md-4">
+                              <div class="border rounded p-2 h-100 bg-white">
+                                <div class="text-muted small mb-1">Medicamentos consumidos</div>
+                                <div id="wzResumenMeds{{ cirugia.id }}" style="max-height:140px;overflow-y:auto;font-size:.82rem;"></div>
+                              </div>
+                            </div>
+                            <div class="col-md-4">
+                              <div class="border rounded p-2 h-100 bg-white">
+                                <div class="text-muted small mb-1">Insumos / Materiales</div>
+                                <div id="wzResumenIns{{ cirugia.id }}" style="max-height:140px;overflow-y:auto;font-size:.82rem;"></div>
+                              </div>
+                            </div>
+                          </div>
+                          <div class="row g-3">
+                            <div class="col-md-6">
+                              <div class="border rounded p-2 bg-white">
+                                <div class="text-muted small mb-1">Equipo quirúrgico</div>
+                                <div id="wzResumenEquipo{{ cirugia.id }}" style="font-size:.82rem;"></div>
+                              </div>
+                            </div>
+                            <div class="col-md-6">
+                              <div class="border rounded p-2 bg-white">
+                                <div class="text-muted small mb-1">Bitácora</div>
+                                <div id="wzResumenBitacora{{ cirugia.id }}" style="font-size:.82rem;"></div>
+                              </div>
+                            </div>
+                          </div>
+                          <div id="wzAlertasStock{{ cirugia.id }}" class="mt-2"></div>
+                        </div>
+
+                        <!-- PASO 4: Terminar y Destino -->
+                        <div class="wz-panel" data-p="4">
+                          <form method="post" action="{{ url_for('finalizar_cirugia', id=cirugia.id) }}" class="form-consumo" id="wzFinalForm{{ cirugia.id }}">
+                            <input type="hidden" name="medicamentos_json" id="finMedsJson{{ cirugia.id }}">
+                            <input type="hidden" name="insumos_json" id="finInsJson{{ cirugia.id }}">
+                            <h6 class="fw-bold text-primary border-bottom pb-1 mb-2"><i class="fas fa-flag-checkered me-1"></i>Cierre de la Cirugía</h6>
+                            <div class="row g-2 mb-3">
+                              <div class="col-md-3">
+                                <label class="form-label small">Hora de finalización</label>
+                                <input type="time" class="form-control form-control-sm" name="hora_fin" value="{{ p4.get('hora_fin','') }}" id="wzHoraFin{{ cirugia.id }}">
+                              </div>
+                              <div class="col-md-5">
+                                <label class="form-label small">Desenlace del paciente *</label>
+                                <select class="form-select form-select-sm" name="desenlace" id="wzDesenlace{{ cirugia.id }}" required>
+                                  <option value="">Seleccionar...</option>
+                                  <option value="estable" {% if p4.get('desenlace') == 'estable' or cierre_d.get('desenlace') == 'estable' %}selected{% endif %}>Salió bien / Estable</option>
+                                  <option value="estable_obs" {% if p4.get('desenlace') == 'estable_obs' %}selected{% endif %}>Estable con observaciones</option>
+                                  <option value="critico" {% if p4.get('desenlace') == 'critico' %}selected{% endif %}>Estado crítico</option>
+                                  <option value="fallecido" {% if p4.get('desenlace') == 'fallecido' or cirugia.estado == 'fallecido' %}selected{% endif %}>Falleció durante la operación</option>
                                 </select>
-                                <small class="form-text text-muted">Selecciona los médicos que participaron.</small>
                               </div>
-                              <div class="mb-3">
-                                <label class="form-label">¿Cómo salió el paciente de la operación?</label>
-                                <textarea class="form-control" name="resultado_operacion" rows="2" required></textarea>
+                              <div class="col-md-4" id="wzDuracion{{ cirugia.id }}" style="display:none;">
+                                <label class="form-label small">Duración total</label>
+                                <div class="form-control form-control-sm bg-light" id="wzDuracionTxt{{ cirugia.id }}">—</div>
                               </div>
-                              <div class="form-check mb-2">
-                                <input class="form-check-input" type="checkbox" value="1" id="hospitalizarCheck{{ cirugia.id }}" name="hospitalizar">
-                                <label class="form-check-label" for="hospitalizarCheck{{ cirugia.id }}">
-                                  ¿Hospitalizar paciente después de la cirugía?
+                            </div>
+                            <div class="row g-2 mb-3" id="wzFallecido{{ cirugia.id }}" style="display:none;">
+                              <div class="col-md-4">
+                                <label class="form-label small">Hora de defunción *</label>
+                                <input type="time" class="form-control form-control-sm" name="hora_defuncion" value="{{ p4.get('hora_defuncion','') }}">
+                              </div>
+                              <div class="col-md-8">
+                                <label class="form-label small">Causa presunta *</label>
+                                <input type="text" class="form-control form-control-sm" name="causa_presunta" value="{{ p4.get('causa_presunta','') }}" placeholder="Causa presunta de la defunción...">
+                              </div>
+                            </div>
+
+                            <div class="border rounded p-2 bg-light mb-3" id="wzDestinoBloque{{ cirugia.id }}">
+                              <h6 class="fw-bold small mb-2"><i class="fas fa-ambulance me-1"></i>Destino Postoperatorio</h6>
+                              <div class="row g-2">
+                                <div class="col-md-4">
+                                  <label class="form-label small">Destino</label>
+                                  <select class="form-select form-select-sm" name="destino" id="wzDestino{{ cirugia.id }}">
+                                    <option value="">Seleccionar...</option>
+                                    <option value="URPA" {% if p4.get('destino') == 'URPA' or cierre_d.get('destino') == 'URPA' %}selected{% endif %}>Recuperación (URPA)</option>
+                                    <option value="Hospitalización" {% if p4.get('destino') == 'Hospitalización' %}selected{% endif %}>Hospitalización</option>
+                                    <option value="Cuarto" {% if p4.get('destino') == 'Cuarto' %}selected{% endif %}>Cuarto / Recuperación</option>
+                                    <option value="UCI" {% if p4.get('destino') == 'UCI' %}selected{% endif %}>UCI</option>
+                                    <option value="Alta ambulatoria" {% if p4.get('destino') == 'Alta ambulatoria' %}selected{% endif %}>Alta ambulatoria</option>
+                                    <option value="Traslado" {% if p4.get('destino') == 'Traslado' %}selected{% endif %}>Traslado / Referencia</option>
+                                  </select>
+                                </div>
+                                <div class="col-md-4" id="wzCamaBloque{{ cirugia.id }}" style="display:none;">
+                                  <label class="form-label small">Cama / Habitación</label>
+                                  <select class="form-select form-select-sm" name="cama_id" id="wzCama{{ cirugia.id }}">
+                                    <option value="">Automática (primera disponible)</option>
+                                    {% for cama in camas %}
+                                    {% if not cama.ocupada %}
+                                    <option value="{{ cama.id }}">{{ cama.numero }} - {{ cama.piso or 'Piso N/D' }} ({{ cama.tipo or 'General' }})</option>
+                                    {% endif %}
+                                    {% endfor %}
+                                  </select>
+                                  <input type="hidden" name="habitacion_cama" id="wzHabitacion{{ cirugia.id }}">
+                                </div>
+                                <div class="col-md-4" id="wzDiasBloque{{ cirugia.id }}" style="display:none;">
+                                  <label class="form-label small">Días de hospitalización</label>
+                                  <input type="number" class="form-control form-control-sm" name="dias_hospitalizar" min="1" value="{{ p4.get('dias_hospitalizar','1') }}">
+                                </div>
+                                <div class="col-md-6">
+                                  <label class="form-label small">Indicaciones postoperatorias</label>
+                                  <input type="text" class="form-control form-control-sm" name="indicaciones_postoperatorias" value="{{ p4.get('indicaciones_postoperatorias','') }}" placeholder="Reposo, ayuno, medicación...">
+                                </div>
+                                <div class="col-md-6">
+                                  <label class="form-label small">Estado / condición al egreso</label>
+                                  <input type="text" class="form-control form-control-sm" name="resultado_operacion" value="{{ p4.get('resultado_operacion','') }}" placeholder="Ej. Estable, extubado, consciente...">
+                                </div>
+                              </div>
+                            </div>
+
+                            <div class="border rounded p-2 bg-light mb-3">
+                              <h6 class="fw-bold small mb-2"><i class="fas fa-vial me-1"></i>Biopsia / Anatomía Patológica</h6>
+                              <div class="form-check">
+                                <input class="form-check-input" type="checkbox" name="anatomia_patologica" value="1" id="wzAnat{{ cirugia.id }}" {% if p4.get('anatomia_patologica') or cierre_d.get('anatomia_patologica') %}checked{% endif %}>
+                                <label class="form-check-label small" for="wzAnat{{ cirugia.id }}">La muestra va a biopsia / anatomía patológica</label>
+                              </div>
+                              <div class="row g-2 mt-1" id="wzAnatDetalle{{ cirugia.id }}" {% if not (p4.get('anatomia_patologica') or cierre_d.get('anatomia_patologica')) %}style="display:none"{% endif %}>
+                                <div class="col-md-6">
+                                  <label class="form-label small">Descripción de la muestra</label>
+                                  <input type="text" class="form-control form-control-sm" name="muestra_patologica" value="{{ p4.get('muestra_patologica','') }}" placeholder="Tipo de tejido / pieza">
+                                </div>
+                                <div class="col-md-3">
+                                  <label class="form-label small">N° frascos / piezas</label>
+                                  <input type="number" class="form-control form-control-sm" name="frascos_patologicos" min="1" value="{{ p4.get('frascos_patologicos','1') }}">
+                                </div>
+                                <div class="col-md-3">
+                                  <label class="form-label small">Destino / Laboratorio</label>
+                                  <input type="text" class="form-control form-control-sm" name="destino_patologia" value="{{ p4.get('destino_patologia','') }}" placeholder="Ej. Anat. Patológica">
+                                </div>
+                              </div>
+                            </div>
+
+                            <div class="mb-2">
+                              <label class="form-label small">Nota operatoria / hallazgos finales</label>
+                              <textarea class="form-control form-control-sm" name="nota_operatoria" rows="2" placeholder="Descripción del procedimiento quirúrgico...">{{ p4.get('nota_operatoria','') }}</textarea>
+                            </div>
+
+                            <div class="row g-2 mb-3">
+                              <div class="col-md-6">
+                                <label class="form-label small">Diagnóstico postoperatorio</label>
+                                <input type="text" class="form-control form-control-sm" name="diagnostico_postoperatorio" value="{{ p4.get('diagnostico_postoperatorio','') }}" placeholder="Ej. Apendicectomía sin complicaciones">
+                              </div>
+                              <div class="col-md-3">
+                                <label class="form-label small">CIE-10</label>
+                                <input type="text" class="form-control form-control-sm" name="codigo_cie10" value="{{ p4.get('codigo_cie10','') }}" placeholder="K35.8">
+                              </div>
+                            </div>
+
+                            <div class="border rounded p-2 bg-light">
+                              <div class="form-check">
+                                <input class="form-check-input" type="checkbox" name="confirmacion_medico" value="1" id="wzConfirm{{ cirugia.id }}" required>
+                                <label class="form-check-label small" for="wzConfirm{{ cirugia.id }}">
+                                  Confirmo que los datos del procedimiento, consumo y estado del paciente son correctos
                                 </label>
                               </div>
-                              <div class="mb-3" id="diasHospitalizarDiv{{ cirugia.id }}" style="display:none;">
-                                <label class="form-label">Días a hospitalizar</label>
-                                <input type="number" class="form-control" name="dias_hospitalizar" min="1" value="1">
+                              <div class="row g-2 mt-1">
+                                <div class="col-md-6">
+                                  <label class="form-label small">Cirujano responsable (firma)</label>
+                                  <select class="form-select form-select-sm" name="medico_firmante_id">
+                                    {% for med in medicos %}
+                                    <option value="{{ med.id }}" {% if med.id == cirugia.medico_id %}selected{% endif %}>Dr. {{ med.apellido }}, {{ med.nombre }}</option>
+                                    {% endfor %}
+                                  </select>
+                                </div>
                               </div>
-                              <div class="mb-3" id="camaHospitalizarDiv{{ cirugia.id }}" style="display:none;">
-                                <label class="form-label">Cama para hospitalización</label>
-                                <select class="form-select" name="cama_id">
-                                  <option value="">Seleccionar cama disponible...</option>
-                                  {% for cama in camas %}
-                                  {% if not cama.ocupada %}
-                                  <option value="{{ cama.id }}">{{ cama.numero }} - {{ cama.piso or 'Piso N/D' }} ({{ cama.tipo or 'General' }})</option>
-                                  {% endif %}
-                                  {% endfor %}
-                                </select>
-                              </div>
-                              <script>
-                                document.addEventListener('DOMContentLoaded', function() {
-                                  var check = document.getElementById('hospitalizarCheck{{ cirugia.id }}');
-                                  var divDias = document.getElementById('diasHospitalizarDiv{{ cirugia.id }}');
-                                  var divCama = document.getElementById('camaHospitalizarDiv{{ cirugia.id }}');
-                                  if(check && divDias && divCama) {
-                                    check.addEventListener('change', function() {
-                                      divDias.style.display = this.checked ? 'block' : 'none';
-                                      divCama.style.display = this.checked ? 'block' : 'none';
-                                    });
-                                  }
-                                });
-                              </script>
-                              <script>
-                                document.addEventListener('DOMContentLoaded', function() {
-                                  var check = document.getElementById('hospitalizarCheck{{ cirugia.id }}');
-                                  var div = document.getElementById('diasHospitalizarDiv{{ cirugia.id }}');
-                                  if(check && div) {
-                                    check.addEventListener('change', function() {
-                                      div.style.display = this.checked ? 'block' : 'none';
-                                    });
-                                  }
-                                });
-                              </script>
-                            </div>
-                            <div class="modal-footer">
-                              <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancelar</button>
-                              <button type="submit" class="btn btn-success">Guardar</button>
                             </div>
                           </form>
                         </div>
                       </div>
+                      <div class="modal-footer">
+                        <button type="button" class="btn btn-outline-secondary" id="wzBtnPrev{{ cirugia.id }}" onclick="wzGo({{ cirugia.id }}, -1)" disabled><i class="fas fa-arrow-left me-1"></i>Anterior</button>
+                        <button type="button" class="btn btn-outline-dark" onclick="wzGuardar({{ cirugia.id }}, false)"><i class="fas fa-save me-1"></i>Guardar borrador</button>
+                        <button type="button" class="btn btn-primary" id="wzBtnNext{{ cirugia.id }}" onclick="wzGuardar({{ cirugia.id }}, true)">Siguiente <i class="fas fa-arrow-right ms-1"></i></button>
+                        <button type="submit" form="wzFinalForm{{ cirugia.id }}" class="btn btn-success" id="wzBtnFinal{{ cirugia.id }}" style="display:none;"><i class="fas fa-flag-checkered me-1"></i>Terminar Cirugía</button>
+                      </div>
                     </div>
-                    
-                    <!-- Modal Suministrar Medicamentos Adicionales -->
-                    <div class="modal fade" id="medicamentosModal{{ cirugia.id }}" tabindex="-1" aria-labelledby="medicamentosModalLabel{{ cirugia.id }}" aria-hidden="true">
-                      <div class="modal-dialog">
-                        <div class="modal-content">
-                          <div class="modal-header bg-info text-white">
-                            <h5 class="modal-title" id="medicamentosModalLabel{{ cirugia.id }}">Suministrar Medicamentos Adicionales - Cirugía #{{ cirugia.id }}</h5>
-                            <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Cerrar"></button>
+                  </div>
+                </div>
+                <!-- ============ FIN WIZARD ============ -->
+
+                <!-- Modal Bitácora rápida -->
+                <div class="modal fade" id="bitacoraModal{{ cirugia.id }}" tabindex="-1" aria-hidden="true">
+                  <div class="modal-dialog modal-lg modal-dialog-scrollable">
+                    <div class="modal-content">
+                      <div class="modal-header bg-dark text-white">
+                        <h5 class="modal-title"><i class="fas fa-book me-2"></i>Bitácora — Cirugía #{{ cirugia.id }}</h5>
+                        <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+                      </div>
+                      <form method="POST" action="{{ url_for('bitacora_cirugia', id=cirugia.id) }}">
+                        <div class="modal-body">
+                          <div style="max-height:300px;overflow-y:auto;">
+                            {% if cirugia.bitacora %}
+                              {% for linea in cirugia.bitacora.split('\n') %}
+                                {% set partes = linea.split('|', 2) %}
+                                {% if partes|length == 3 %}
+                                <div class="bitacora-linea"><strong>{{ partes[0] }}</strong> <span class="text-muted">· {{ partes[1] }}</span><div>{{ partes[2] }}</div></div>
+                                {% endif %}
+                              {% endfor %}
+                            {% else %}
+                              <div class="alert alert-info small">Sin entradas en la bitácora.</div>
+                            {% endif %}
                           </div>
-                          <form method="POST" action="{{ url_for('suministrar_medicamentos_cirugia', id=cirugia.id) }}">
-                            <div class="modal-body">
-                              <p class="text-muted">Seleccione medicamentos adicionales para suministrar durante la cirugía.</p>
-                              <div class="mb-3">
-                                <label class="form-label">Medicamentos adicionales</label>
-                                <select class="form-select" name="medicamentos[]" multiple>
-                                  {% for medicamento in medicamentos %}
-                                  <option value="{{ medicamento.id }}">{{ medicamento.nombre }} ({{ medicamento.presentacion or 'N/D' }})</option>
-                                  {% endfor %}
-                                </select>
-                                <small class="form-text text-muted">Mantén Ctrl o Shift para seleccionar varios medicamentos</small>
-                              </div>
-                            </div>
-                            <div class="modal-footer">
-                              <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancelar</button>
-                              <button type="submit" class="btn btn-info text-white">Suministrar y Registrar</button>
-                            </div>
-                          </form>
+                          <textarea class="form-control mt-2" name="texto" rows="2" required placeholder="Nueva entrada de la bitácora..."></textarea>
                         </div>
-                      </div>
+                        <div class="modal-footer">
+                          <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cerrar</button>
+                          <button type="submit" class="btn btn-dark"><i class="fas fa-plus me-1"></i>Agregar</button>
+                        </div>
+                      </form>
                     </div>
-                </td>
-            </tr>
-            {% endfor %}
-        </tbody>
-    </table>
+                  </div>
+                </div>
+            </div>
+        </div>
+        {% endfor %}
+    </div>
+    {% else %}
+    <div class="alert alert-info"><i class="fas fa-info-circle me-1"></i>No hay cirugías registradas.</div>
+    {% endif %}
 </div>
 
 <!-- Modal Hospitalización (desde quirófano) -->
@@ -279,26 +623,398 @@
     </div>
 </div>
 
-<!-- Modal Cargos -->
-<div class="modal fade" id="modalCargos" tabindex="-1">
-    <div class="modal-dialog modal-lg">
-        <div class="modal-content">
-            <div class="modal-header bg-secondary text-white">
-                <h5 class="modal-title"><i class="fas fa-dollar-sign me-2"></i>Cargos y Facturas del Paciente</h5>
-                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
-            </div>
-            <div class="modal-body" id="modalCargosBody">
-            </div>
-            <div class="modal-footer">
-                <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cerrar</button>
-            </div>
-        </div>
-    </div>
-</div>
-{% endblock %}
+<!-- Datos de personas para autocompletado del equipo -->
+<script type="application/json" id="eqPersonasData">{"medico":[{% for med in medicos %}{"id":{{ med.id }},"nombre":{{ ('Dr. ' ~ med.apellido ~ ', ' ~ med.nombre)|tojson }}}{% if not loop.last %},{% endif %}{% endfor %}],"enfermera":[{% for e in enfermeras %}{"id":{{ e.id }},"nombre":{{ (e.nombre ~ ' ' ~ e.apellido)|tojson }}}{% if not loop.last %},{% endif %}{% endfor %}]}</script>
 
-{% block scripts %}
 <script>
+// ================= WIZARD INICIAR CIRUGÍA =================
+var WZ = {}; // estado por cirugía: {paso: N}
+
+function wzInit(cid) {
+    if (WZ[cid]) return;
+    WZ[cid] = { paso: 1 };
+    // Hora de inicio automática al abrir por primera vez
+    var hi = document.getElementById('wzHoraInicio' + cid);
+    if (hi && !hi.value) {
+        var n = new Date();
+        hi.value = String(n.getHours()).padStart(2,'0') + ':' + String(n.getMinutes()).padStart(2,'0');
+    }
+    var modal = document.getElementById('wizardModal' + cid);
+    // Al abrir el modal: si ya está finalizada, mostrar último paso
+    modal.addEventListener('shown.bs.modal', function() {
+        var est = modal.dataset.estado;
+        var fin = document.getElementById('wzBtnFinal' + cid);
+        if (est === 'finalizada' || est === 'fallecido') {
+            // Ya cerrada: abrir directo en paso 4 (solo consulta) y ocultar botón finalizar
+            while (WZ[cid].paso < 4) wzGo(cid, 1);
+            if (fin) fin.style.display = 'none';
+            var prev = document.getElementById('wzBtnPrev' + cid);
+            if (prev) prev.disabled = false;
+        }
+        // marcar checks y detalles
+        modal.querySelectorAll('.consumo-item').forEach(function(it){
+            var chk = it.querySelector('.consumo-check');
+            it.classList.toggle('checked', chk && chk.checked);
+        });
+    });
+}
+
+document.addEventListener('DOMContentLoaded', function() {
+    document.querySelectorAll('[id^="wizardModal"]').forEach(function(m){
+        var cid = m.id.replace('wizardModal','');
+        wzInit(cid);
+        wzContarEquipo(cid);
+    });
+});
+
+function wzGo(cid, delta) {
+    var st = WZ[cid];
+    var nuevo = st.paso + delta;
+    if (nuevo < 1 || nuevo > 4) return;
+    // Si vamos al paso 3, generar resumen primero
+    if (nuevo === 3) wzResumen(cid);
+    // Si vamos al paso 4, poner hora fin y duración
+    if (nuevo === 4) {
+        var hf = document.getElementById('wzHoraFin' + cid);
+        if (hf && !hf.value) {
+            var n = new Date();
+            hf.value = String(n.getHours()).padStart(2,'0') + ':' + String(n.getMinutes()).padStart(2,'0');
+        }
+        wzDuracion(cid);
+        // sincronizar consumo del paso 2 al form final
+        serializarConsumoModal(cid, 'finMedsJson', 'finInsJson');
+    }
+    st.paso = nuevo;
+    document.querySelectorAll('#wizardModal' + cid + ' .wz-panel').forEach(function(p){
+        p.classList.toggle('activo', parseInt(p.dataset.p) === nuevo);
+    });
+    document.querySelectorAll('#wzSteps' + cid + ' .wz-step-label').forEach(function(l){
+        var p = parseInt(l.dataset.p);
+        l.classList.toggle('activo', p === nuevo);
+        l.classList.toggle('hecho', p < nuevo);
+    });
+    document.getElementById('wzBtnPrev' + cid).disabled = (nuevo === 1);
+    document.getElementById('wzBtnNext' + cid).style.display = (nuevo === 4) ? 'none' : '';
+    document.getElementById('wzBtnFinal' + cid).style.display = (nuevo === 4) ? '' : 'none';
+}
+
+function wzDuracion(cid) {
+    var hi = document.getElementById('wzHoraInicio' + cid);
+    var hf = document.getElementById('wzHoraFin' + cid);
+    var box = document.getElementById('wzDuracion' + cid);
+    var txt = document.getElementById('wzDuracionTxt' + cid);
+    if (!hi || !hf || !hi.value || !hf.value) { if(box) box.style.display='none'; return; }
+    var a = hi.value.split(':'), b = hf.value.split(':');
+    var diff = (parseInt(b[0])*60+parseInt(b[1])) - (parseInt(a[0])*60+parseInt(a[1]));
+    if (diff < 0) diff += 24*60;
+    var h = Math.floor(diff/60), m = diff%60;
+    txt.textContent = h + 'h ' + m + 'min';
+    box.style.display = '';
+}
+
+// Serializa items marcados de consumo dentro del modal hacia inputs ocultos dados
+function serializarConsumoModal(cid, medsTargetId, insTargetId) {
+    var modal = document.getElementById('wizardModal' + cid);
+    var medsT = document.getElementById(medsTargetId + cid);
+    var insT = document.getElementById(insTargetId + cid);
+    function recolectar(kind) {
+        var items = [];
+        modal.querySelectorAll('.consumo-list[data-kind="' + kind + '"]').forEach(function(list){
+            list.querySelectorAll('.consumo-item').forEach(function(item){
+                var chk = item.querySelector('.consumo-check');
+                if (!chk || !chk.checked) return;
+                var it = { id: parseInt(chk.value), cantidad: 1, dosis: '', via: '', observacion: '', implante: false };
+                item.querySelectorAll('[data-campo]').forEach(function(inp){
+                    var c = inp.dataset.campo;
+                    if (c === 'cantidad') it.cantidad = parseInt(inp.value) || 1;
+                    else if (c === 'dosis') it.dosis = inp.value.trim();
+                    else if (c === 'via') it.via = inp.value.trim();
+                    else if (c === 'observacion') it.observacion = inp.value.trim();
+                    else if (c === 'implante') it.implante = inp.checked;
+                });
+                items.push(it);
+            });
+        });
+        return items;
+    }
+    if (medsT) medsT.value = JSON.stringify(recolectar('medicamento'));
+    if (insT) insT.value = JSON.stringify(recolectar('insumo'));
+    return { meds: recolectar('medicamento'), ins: recolectar('insumo') };
+}
+
+function wzGuardar(cid, avanzar) {
+    var st = WZ[cid];
+    var paso = st.paso;
+    var form = document.querySelector('#wizardModal' + cid + ' .wz-paso-form[data-paso="' + paso + '"]');
+    if (paso === 4) {
+        // Paso 4 usa el formulario de cierre; guardar como borrador vía wizard_paso
+        var f4 = document.getElementById('wzFinalForm' + cid);
+        if (f4) serializarConsumoModal(cid, 'finMedsJson', 'finInsJson');
+        var fd4 = new FormData(f4);
+        fd4.append('paso', '4');
+        fetch('/cirugias/' + cid + '/wizard_paso', { method: 'POST', body: fd4 })
+            .then(function(r){ return r.json(); })
+            .then(function(res){ alert(res.ok ? 'Borrador guardado.' : 'Error al guardar.'); })
+            .catch(function(){ alert('Error de conexión al guardar.'); });
+        return;
+    }
+    if (!form) { if (avanzar) wzGo(cid, 1); return; }
+    // Serializar consumo e equipo antes de enviar
+    if (paso === 1) serializarEquipo(cid);
+    if (paso === 2) {
+        serializarConsumoModal(cid, 'wzMedsJson', 'wzInsJson');
+    }
+    var fd = new FormData(form);
+    fd.append('paso', paso);
+    fetch('/cirugias/' + cid + '/wizard_paso', { method: 'POST', body: fd })
+        .then(function(r){ return r.json(); })
+        .then(function(res){
+            if (res.ok) {
+                if (avanzar) wzGo(cid, 1);
+                else alert('Borrador guardado.');
+            } else {
+                alert('Error al guardar: ' + (res.error || 'desconocido'));
+            }
+        })
+        .catch(function(){ alert('Error de conexión al guardar.'); });
+}
+
+function serializarEquipo(cid) {
+    var rows = document.querySelectorAll('#equipoRows' + cid + ' .equipo-fila');
+    var equipo = [];
+    rows.forEach(function(row){
+        var p = row.querySelector('[name="eq_persona"]');
+        var r = row.querySelector('[name="eq_rol"]');
+        if (p && p.value) {
+            equipo.push({ persona: p.value, rol: r ? r.value : '', nombre: row.dataset.nombre || '' });
+        }
+    });
+    var hid = document.getElementById('equipoJson' + cid);
+    if (hid) hid.value = JSON.stringify(equipo);
+}
+
+// ================= EQUIPO: autocompletado por casilla =================
+var EQ_DATA = null;
+var EQ_ROLES = {
+    medico: ['Cirujano principal', 'Ayudante', 'Anestesiólogo', 'Otro'],
+    enfermera: ['Enfermera instrumentista', 'Enfermera circulante', 'Enfermera', 'Psicólogo', 'Otro']
+};
+function eqData() {
+    if (!EQ_DATA) EQ_DATA = JSON.parse(document.getElementById('eqPersonasData').textContent);
+    return EQ_DATA;
+}
+function eqFiltrar(input) {
+    var q = input.value.trim().toLowerCase();
+    var dd = input.parentElement.querySelector('.eq-dropdown');
+    if (!q) { dd.style.display = 'none'; dd.innerHTML = ''; return; }
+    var lista = eqData()[input.dataset.grupo]
+        .filter(function(p){ return p.nombre.toLowerCase().includes(q); })
+        .slice(0, 8);
+    dd.innerHTML = '';
+    lista.forEach(function(p) {
+        var b = document.createElement('button');
+        b.type = 'button';
+        b.className = 'list-group-item list-group-item-action py-1 px-2 small';
+        b.textContent = p.nombre;
+        b.dataset.pid = p.id;
+        b.dataset.pnombre = p.nombre;
+        b.dataset.pgrupo = input.dataset.grupo;
+        dd.appendChild(b);
+    });
+    dd.style.display = lista.length ? 'block' : 'none';
+}
+document.addEventListener('input', function(e) {
+    if (e.target.classList && e.target.classList.contains('eq-buscar')) eqFiltrar(e.target);
+});
+document.addEventListener('click', function(e) {
+    var item = e.target.closest ? e.target.closest('.eq-dropdown .list-group-item') : null;
+    if (item) {
+        var dd = item.closest('.eq-dropdown');
+        var inp = dd.parentElement.querySelector('.eq-buscar');
+        agregarFilaEquipo(inp.dataset.cid, item.dataset.pgrupo, parseInt(item.dataset.pid), item.dataset.pnombre);
+        inp.value = '';
+        dd.style.display = 'none';
+        return;
+    }
+    if (!e.target.closest || !e.target.closest('.eq-wrap')) {
+        document.querySelectorAll('.eq-dropdown').forEach(function(d){ d.style.display = 'none'; });
+    }
+});
+function agregarFilaEquipo(cid, grupo, pid, nombre) {
+    var valor = grupo + ':' + pid;
+    var rows = document.querySelectorAll('#equipoRows' + cid + ' input[name="eq_persona"]');
+    for (var i = 0; i < rows.length; i++) {
+        if (rows[i].value === valor) { alert('Esta persona ya está en el equipo.'); return; }
+    }
+    var cont = document.getElementById('eqLista' + (grupo === 'medico' ? 'Med' : 'Enf') + cid);
+    var row = document.createElement('div');
+    row.className = 'equipo-fila d-flex gap-1 align-items-center mb-1 p-1 rounded';
+    row.dataset.nombre = nombre;
+    row.style.background = '#f1f5f9';
+    var hid = document.createElement('input');
+    hid.type = 'hidden'; hid.name = 'eq_persona'; hid.value = valor;
+    var span = document.createElement('span');
+    span.className = 'small flex-grow-1 text-truncate'; span.textContent = nombre;
+    var sel = document.createElement('select');
+    sel.className = 'form-select form-select-sm'; sel.name = 'eq_rol'; sel.style.maxWidth = '150px';
+    EQ_ROLES[grupo].forEach(function(r) {
+        var o = document.createElement('option'); o.value = r; o.textContent = r; sel.appendChild(o);
+    });
+    var btn = document.createElement('button');
+    btn.type = 'button'; btn.className = 'btn btn-sm btn-outline-danger py-0';
+    btn.innerHTML = '<i class="fas fa-times"></i>';
+    btn.onclick = function(){ row.remove(); wzContarEquipo(cid); };
+    row.appendChild(hid); row.appendChild(span); row.appendChild(sel); row.appendChild(btn);
+    cont.appendChild(row);
+    wzContarEquipo(cid);
+}
+function wzContarEquipo(cid) {
+    var enf = document.querySelectorAll('#eqListaEnf' + cid + ' .equipo-fila').length;
+    var med = document.querySelectorAll('#eqListaMed' + cid + ' .equipo-fila').length;
+    var be = document.getElementById('eqCountEnf' + cid); if (be) be.textContent = enf;
+    var bm = document.getElementById('eqCountMed' + cid); if (bm) bm.textContent = med;
+}
+
+function agregarBitacoraWizard(cid) {
+    var inp = document.getElementById('wzBitacoraTexto' + cid);
+    var texto = inp.value.trim();
+    if (!texto) return;
+    var fd = new FormData();
+    fd.append('texto', texto);
+    fd.append('ajax', '1');
+    fetch('/cirugias/' + cid + '/bitacora', { method: 'POST', body: fd })
+        .then(function(){
+            inp.value = '';
+            var list = document.getElementById('wzBitacoraList' + cid);
+            var n = new Date();
+            var hora = String(n.getHours()).padStart(2,'0') + ':' + String(n.getMinutes()).padStart(2,'0');
+            var div = document.createElement('div');
+            div.className = 'bitacora-linea';
+            div.innerHTML = '<strong>' + hora + '</strong> <span class="text-muted">· ahora</span><div></div>';
+            div.lastChild.textContent = texto;
+            var empty = list.querySelector('.fst-italic');
+            if (empty) empty.remove();
+            list.appendChild(div);
+            list.scrollTop = list.scrollHeight;
+        });
+}
+
+function wzResumen(cid) {
+    var data = serializarConsumoModal(cid, 'wzMedsJson', 'wzInsJson');
+    var modal = document.getElementById('wizardModal' + cid);
+    // meds
+    var medsEl = document.getElementById('wzResumenMeds' + cid);
+    medsEl.innerHTML = '';
+    var alertas = [];
+    data.meds.forEach(function(it){
+        var item = modal.querySelector('.consumo-list[data-kind="medicamento"] .consumo-check[value="' + it.id + '"]');
+        var nombre = item ? item.closest('.consumo-item').querySelector('.form-check-label').textContent.trim() : 'ID ' + it.id;
+        var stockTxt = item ? item.closest('.consumo-item').querySelector('.badge') : null;
+        var stock = stockTxt ? parseInt(stockTxt.textContent) : null;
+        var div = document.createElement('div');
+        div.className = 'border-bottom py-1';
+        div.innerHTML = '<strong>' + nombre + '</strong> × ' + it.cantidad + (it.dosis ? ' — ' + it.dosis : '') + (it.via ? ' ' + it.via : '');
+        medsEl.appendChild(div);
+        if (stock !== null && it.cantidad > stock) alertas.push('⚠ ' + nombre + ': cantidad (' + it.cantidad + ') supera stock (' + stock + ')');
+        else if (stock !== null && stock - it.cantidad <= 0) alertas.push('⚠ ' + nombre + ': dejará el stock en ' + (stock - it.cantidad) + ' o menos');
+    });
+    if (!data.meds.length) medsEl.innerHTML = '<span class="text-muted fst-italic">Sin medicamentos</span>';
+    // insumos
+    var insEl = document.getElementById('wzResumenIns' + cid);
+    insEl.innerHTML = '';
+    data.ins.forEach(function(it){
+        var item = modal.querySelector('.consumo-list[data-kind="insumo"] .consumo-check[value="' + it.id + '"]');
+        var nombre = item ? item.closest('.consumo-item').querySelector('.form-check-label').textContent.trim() : 'ID ' + it.id;
+        var stockTxt = item ? item.closest('.consumo-item').querySelector('.badge') : null;
+        var stock = stockTxt ? parseInt(stockTxt.textContent) : null;
+        var div = document.createElement('div');
+        div.className = 'border-bottom py-1';
+        div.innerHTML = '<strong>' + nombre + '</strong> × ' + it.cantidad + (it.implante ? ' <span class="badge bg-info">implante</span>' : '');
+        insEl.appendChild(div);
+        if (stock !== null && it.cantidad > stock) alertas.push('⚠ ' + nombre + ': cantidad (' + it.cantidad + ') supera stock (' + stock + ')');
+    });
+    if (!data.ins.length) insEl.innerHTML = '<span class="text-muted fst-italic">Sin insumos</span>';
+    // alertas
+    var alEl = document.getElementById('wzAlertasStock' + cid);
+    alEl.innerHTML = alertas.length ? '<div class="alert alert-warning py-1 small mb-0">' + alertas.join('<br>') + '</div>' : '';
+    // equipo
+    serializarEquipo(cid);
+    var eqEl = document.getElementById('wzResumenEquipo' + cid);
+    var eq = JSON.parse(document.getElementById('equipoJson' + cid).value || '[]');
+    eqEl.innerHTML = eq.length ? eq.map(function(m){ return '• ' + m.rol + (m.nombre ? ' — ' + m.nombre : (m.persona ? ' — ' + m.persona : '')) + '<br>'; }).join('') : '<span class="text-muted fst-italic">Sin equipo adicional registrado</span>';
+    // bitácora
+    var bc = document.querySelectorAll('#wzBitacoraList' + cid + ' .bitacora-linea').length;
+    document.getElementById('wzResumenBitacora' + cid).innerHTML = bc ? '<strong>' + bc + '</strong> entrada(s) registradas' : '<span class="text-muted fst-italic">Sin entradas</span>';
+    // tiempo transcurrido
+    var hi = document.getElementById('wzHoraInicio' + cid);
+    var tEl = document.getElementById('wzTiempo' + cid);
+    var iniEl = document.getElementById('wzInicioTxt' + cid);
+    if (hi && hi.value) {
+        var a = hi.value.split(':');
+        var ahora = new Date();
+        var mins = (ahora.getHours()*60 + ahora.getMinutes()) - (parseInt(a[0])*60 + parseInt(a[1]));
+        if (mins < 0) mins += 24*60;
+        tEl.textContent = Math.floor(mins/60) + 'h ' + (mins%60) + 'min';
+        iniEl.textContent = 'Inicio: ' + hi.value;
+    }
+}
+
+// Toggles del paso 4
+document.addEventListener('change', function(e){
+    var t = e.target;
+    // desenlace -> fallecido / destino
+    if (t.id && t.id.startsWith('wzDesenlace')) {
+        var cid = t.id.replace('wzDesenlace','');
+        var fal = t.value === 'fallecido';
+        document.getElementById('wzFallecido' + cid).style.display = fal ? '' : 'none';
+        document.getElementById('wzDestinoBloque' + cid).style.display = fal ? 'none' : '';
+        // destino UCI / hospitalización -> cama
+        var dest = document.getElementById('wzDestino' + cid);
+        if (dest) toggleDestino(cid, dest.value);
+    }
+    if (t.id && t.id.startsWith('wzDestino')) {
+        var cid2 = t.id.replace('wzDestino','');
+        toggleDestino(cid2, t.value);
+    }
+    if (t.id && t.id.startsWith('wzCama') && t.value) {
+        var cid3 = t.id.replace('wzCama','');
+        var hab = document.getElementById('wzHabitacion' + cid3);
+        if (hab) hab.value = t.options[t.selectedIndex].text;
+    }
+    // anatomía patológica
+    if (t.id && t.id.startsWith('wzAnat')) {
+        var cid4 = t.id.replace('wzAnat','');
+        document.getElementById('wzAnatDetalle' + cid4).style.display = t.checked ? '' : 'none';
+    }
+    // consumo check toggle visual
+    if (t.classList && t.classList.contains('consumo-check')) {
+        t.closest('.consumo-item').classList.toggle('checked', t.checked);
+    }
+    // buscador consumo
+    if (t.classList && t.classList.contains('consumo-buscar')) {
+        var list = t.closest('.col-md-6').querySelector('.consumo-list');
+        var q = t.value.toLowerCase();
+        list.querySelectorAll('.consumo-item').forEach(function(it){
+            it.style.display = it.dataset.nombre.includes(q) ? '' : 'none';
+        });
+    }
+});
+
+function toggleDestino(cid, valor) {
+    var hosp = ['Hospitalización','Cuarto','UCI'].includes(valor);
+    document.getElementById('wzCamaBloque' + cid).style.display = hosp ? '' : 'none';
+    document.getElementById('wzDiasBloque' + cid).style.display = hosp ? '' : 'none';
+}
+
+// Duración en vivo en paso 4
+document.addEventListener('input', function(e){
+    if (e.target.id && (e.target.id.startsWith('wzHoraInicio') || e.target.id.startsWith('wzHoraFin'))) {
+        var cid = e.target.id.replace('wzHoraInicio','').replace('wzHoraFin','');
+        wzDuracion(cid);
+    }
+});
+
+// ================= MODALES DE FLUJO DE EMERGENCIA =================
 function abrirModal(modalId, idEmergencia) {
     const acciones = {
         'modalHosp': '/emergencias/' + idEmergencia + '/hospitalizar',
@@ -309,34 +1025,17 @@ function abrirModal(modalId, idEmergencia) {
     modal.show();
 }
 
-function verCargos(idEmergencia) {
-    fetch('/emergencias/' + idEmergencia + '/cargos')
-        .then(r => r.json())
-        .then(data => {
-            let html = '<h6 class="mb-3">Cargos acumulados del caso #' + data.emergencia_id + ' (estado: ' + data.estado + ')</h6>';
-            if (data.cargos.length) {
-                html += '<table class="table table-sm table-bordered"><thead><tr><th>Concepto</th><th>Monto</th><th>Pendiente</th><th>Estado</th><th>Factura</th></tr></thead><tbody>';
-                data.cargos.forEach(c => {
-                    html += '<tr><td>' + c.concepto + '</td><td>$' + c.monto_total.toFixed(2) + '</td><td>$' + c.monto_pendiente.toFixed(2) + '</td><td>' + c.estado + '</td><td>' + (c.factura_id ? '<a href="/facturacion/' + c.factura_id + '">#' + c.factura_id + '</a>' : '-') + '</td></tr>';
-                });
-                html += '</tbody></table>';
-            } else {
-                html += '<div class="alert alert-info">No hay cargos registrados.</div>';
-            }
-            html += '<h6 class="mt-4 mb-2">Facturas emitidas</h6>';
-            if (data.facturas.length) {
-                html += '<table class="table table-sm table-bordered"><thead><tr><th>Número</th><th>Fecha</th><th>Total</th><th>Estado</th><th></th></tr></thead><tbody>';
-                data.facturas.forEach(f => {
-                    html += '<tr><td>' + f.numero + '</td><td>' + f.fecha + '</td><td>$' + f.total.toFixed(2) + '</td><td>' + f.estado + '</td><td><a href="/facturacion/' + f.id + '">Ver</a></td></tr>';
-                });
-                html += '</tbody></table>';
-            } else {
-                html += '<div class="alert alert-warning">Aún no se ha emitido factura para este caso.</div>';
-            }
-            document.getElementById('modalCargosBody').innerHTML = html;
-            new bootstrap.Modal(document.getElementById('modalCargos')).show();
-        })
-        .catch(err => alert('Error cargando cargos: ' + err));
+// ================= RELOJ QUIRÓFANO =================
+function fmtDur(ms) {
+    var s = Math.floor(ms / 1000);
+    var h = Math.floor(s / 3600), m = Math.floor((s % 3600) / 60), ss = s % 60;
+    return String(h).padStart(2,'0') + ':' + String(m).padStart(2,'0') + ':' + String(ss).padStart(2,'0');
 }
+setInterval(function() {
+    document.querySelectorAll('.timer-quir').forEach(function(el) {
+        var start = new Date(el.dataset.start).getTime();
+        el.textContent = fmtDur(Date.now() - start);
+    });
+}, 1000);
 </script>
 {% endblock %}

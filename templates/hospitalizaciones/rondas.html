@@ -4,87 +4,130 @@
 
 {% block content %}
 <div class="container-fluid mt-4">
-    <h2 class="mb-4"><i class="fas fa-user-nurse"></i> Rondas Médicas</h2>
+    <div class="d-flex justify-content-between align-items-center mb-3">
+        <div class="d-flex align-items-center gap-2">
+            <a href="{{ url_for('atencion_medica_dashboard') }}" class="btn btn-sm btn-outline-secondary" title="Volver a Atención Médica"><i class="fas fa-arrow-left"></i></a>
+            <h2 class="mb-0"><i class="fas fa-user-doctor"></i> Rondas Médicas y Pases de Sala</h2>
+        </div>
+        <span class="badge bg-primary fs-6">{{ hospitalizados|length }} hospitalizados</span>
+    </div>
 
+    {% if hospitalizados %}
     <div class="card shadow-sm mb-4">
-        <div class="card-header bg-primary text-white">
-            <h5 class="mb-0"><i class="fas fa-plus me-2"></i>Registrar Ronda</h5>
+        <div class="card-header d-flex justify-content-between align-items-center">
+            <h5 class="mb-0"><i class="fas fa-procedures me-2 text-danger"></i>Pacientes Hospitalizados</h5>
+            <span class="badge bg-danger">{{ hospitalizados|length }} activos</span>
         </div>
         <div class="card-body">
-            <form method="POST" action="{{ url_for('nueva_ronda_medica') }}">
-                <div class="row">
-                    <div class="col-md-6 mb-3">
-                        <label class="form-label">Hospitalización *</label>
-                        <select name="hospitalizacion_id" class="form-select" required>
-                            <option value="">Seleccionar hospitalización...</option>
-                            {% for h in hospitalizaciones %}
-                            <option value="{{ h.id }}">#{{ h.id }} - {{ h.paciente.nombre }} {{ h.paciente.apellido }} (Ingreso {{ h.fecha_ingreso.strftime('%d/%m/%Y') }})</option>
+            <div class="row g-3">
+                {% for h in hospitalizados %}
+                {% set ini = ((h.paciente.nombre or '')[:1] ~ (h.paciente.apellido or '')[:1])|upper %}
+                {% set rds = rondas_hosp.get(h.id, []) %}
+                <div class="col-md-6 col-xl-4">
+                    <div class="border rounded-3 p-3 h-100 d-flex flex-column" style="background:#f8fafc;">
+                        <div class="d-flex align-items-center gap-3 mb-2">
+                            <div class="rounded-circle d-flex align-items-center justify-content-center text-white fw-bold"
+                                 style="width:46px;height:46px;background:linear-gradient(135deg,#7c3aed,#5b21b6);font-size:.9rem;">
+                                {{ ini or '?' }}
+                            </div>
+                            <div class="flex-grow-1">
+                                <div class="fw-semibold">{{ h.paciente.nombre }} {{ h.paciente.apellido }}</div>
+                                <small class="text-muted">{{ h.paciente.dni }}</small>
+                            </div>
+                            {% if h.cama %}
+                            <span class="badge bg-primary"><i class="fas fa-bed me-1"></i>{{ h.cama.numero }}</span>
+                            {% endif %}
+                        </div>
+                        <div class="small text-muted mb-2">
+                            <i class="fas fa-user-md me-1"></i>{{ h.medico.nombre }} {{ h.medico.apellido }}<br>
+                            <i class="fas fa-calendar-day me-1"></i>{{ h.dias_hospitalizado }} día(s) hospitalizado(s)
+                        </div>
+                        <div class="small mb-2 flex-grow-1" style="max-height:180px;overflow-y:auto;">
+                            {% if rds %}
+                            <div class="text-muted mb-1" style="font-size:.72rem;text-transform:uppercase;letter-spacing:.04em;">Rondas del médico ({{ rds|length }})</div>
+                            {% for r in rds[:8] %}
+                            <div class="p-2 mb-1 rounded" style="background:#f5f3ff;">
+                                <div class="d-flex justify-content-between" style="font-size:.72rem;">
+                                    <span class="fw-semibold">{{ r.fecha_hora.strftime('%d/%m/%Y %H:%M') }}</span>
+                                    <span class="text-muted">{{ r.medico.nombre }} {{ r.medico.apellido }}</span>
+                                </div>
+                                {% if r.evolucion %}<div class="text-truncate" style="font-size:.75rem;" title="{{ r.evolucion }}">{{ r.evolucion[:100] }}{% if r.evolucion|length > 100 %}...{% endif %}</div>{% endif %}
+                                {% if r.ordenes_medicas %}<div class="text-truncate text-primary" style="font-size:.72rem;" title="{{ r.ordenes_medicas }}"><i class="fas fa-prescription me-1"></i>{{ r.ordenes_medicas[:80] }}{% if r.ordenes_medicas|length > 80 %}...{% endif %}</div>{% endif %}
+                            </div>
                             {% endfor %}
-                        </select>
-                    </div>
-                    <div class="col-md-6 mb-3">
-                        <label class="form-label">Médico *</label>
-                        <select name="medico_id" class="form-select" required>
-                            <option value="">Seleccionar médico...</option>
-                            {% for m in medicos %}
-                            <option value="{{ m.id }}">{{ m.nombre }} {{ m.apellido }}</option>
-                            {% endfor %}
-                        </select>
-                    </div>
-                    <div class="col-md-12 mb-3">
-                        <label class="form-label">Evolución del paciente</label>
-                        <textarea name="evolucion" class="form-control" rows="2" placeholder="Descripción de la evolución"></textarea>
-                    </div>
-                    <div class="col-md-12 mb-3">
-                        <label class="form-label">Órdenes médicas</label>
-                        <textarea name="ordenes_medicas" class="form-control" rows="2" placeholder="Nuevas órdenes médicas"></textarea>
-                    </div>
-                    <div class="col-md-12 mb-3">
-                        <label class="form-label">Observaciones</label>
-                        <textarea name="observaciones" class="form-control" rows="2"></textarea>
+                            {% if rds|length > 8 %}<div class="text-muted" style="font-size:.72rem;">+{{ rds|length - 8 }} ronda(s) más</div>{% endif %}
+                            {% else %}
+                            <div class="p-2 rounded text-muted" style="background:#f1f5f9;font-size:.75rem;"><i class="fas fa-clock me-1"></i>Sin rondas registradas</div>
+                            {% endif %}
+                        </div>
+                        <button type="button" class="btn btn-sm btn-primary mt-auto align-self-start btn-ronda"
+                                data-hosp="{{ h.id }}" data-pac="{{ h.paciente.nombre }} {{ h.paciente.apellido }}"
+                                data-medico="{{ h.medico_id or '' }}">
+                            <i class="fas fa-clipboard-list me-1"></i>Registrar Ronda
+                        </button>
                     </div>
                 </div>
-                <button type="submit" class="btn btn-primary">
-                    <i class="fas fa-save"></i> Registrar Ronda
-                </button>
-            </form>
+                {% endfor %}
+            </div>
+        </div>
+    </div>
+    {% endif %}
+
+    <!-- Modal de registro de ronda -->
+    <div class="modal fade" id="modalRonda" tabindex="-1">
+        <div class="modal-dialog modal-lg">
+            <div class="modal-content">
+                <div class="modal-header" style="background:#7c3aed;color:#fff;">
+                    <h5 class="modal-title"><i class="fas fa-user-doctor me-2"></i>Registrar Ronda — <span id="rondaPac"></span></h5>
+                    <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+                </div>
+                <form method="POST" action="{{ url_for('nueva_ronda_medica') }}">
+                    <div class="modal-body">
+                        <input type="hidden" name="hospitalizacion_id" id="rondaHosp">
+                        <div class="row">
+                            <div class="col-md-6 mb-3">
+                                <label class="form-label">Médico *</label>
+                                <select name="medico_id" id="rondaMedico" class="form-select" required>
+                                    <option value="">Seleccionar médico...</option>
+                                    {% for m in medicos %}
+                                    <option value="{{ m.id }}">{{ m.nombre }} {{ m.apellido }} — {{ m.especialidad }}</option>
+                                    {% endfor %}
+                                </select>
+                            </div>
+                            <div class="col-md-6 mb-3">
+                                <label class="form-label">Evolución del paciente</label>
+                                <textarea name="evolucion" class="form-control" rows="3" placeholder="Descripción de la evolución"></textarea>
+                            </div>
+                            <div class="col-md-12 mb-3">
+                                <label class="form-label">Órdenes médicas</label>
+                                <textarea name="ordenes_medicas" class="form-control" rows="2" placeholder="Nuevas órdenes médicas"></textarea>
+                            </div>
+                            <div class="col-md-12 mb-3">
+                                <label class="form-label">Observaciones</label>
+                                <textarea name="observaciones" class="form-control" rows="2"></textarea>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="modal-footer">
+                        <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Cancelar</button>
+                        <button type="submit" class="btn btn-primary"><i class="fas fa-save me-1"></i>Registrar Ronda</button>
+                    </div>
+                </form>
+            </div>
         </div>
     </div>
 
-    <div class="card shadow-sm">
-        <div class="card-header"><h5 class="mb-0"><i class="fas fa-list me-2"></i>Rondas Registradas</h5></div>
-        <div class="card-body">
-            {% if rondas %}
-            <div class="table-responsive">
-                <table class="table table-hover">
-                    <thead>
-                        <tr>
-                            <th>Fecha</th>
-                            <th>Hospitalización</th>
-                            <th>Médico</th>
-                            <th>Evolución</th>
-                            <th>Órdenes</th>
-                        </tr>
-                    </thead>
-                    <tbody>
-                        {% for r in rondas %}
-                        <tr>
-                            <td>{{ r.fecha_hora.strftime('%d/%m/%Y %H:%M') }}</td>
-                            <td>#{{ r.hospitalizacion.id }} - {{ r.hospitalizacion.paciente.nombre }} {{ r.hospitalizacion.paciente.apellido }}</td>
-                            <td>{{ r.medico.nombre }} {{ r.medico.apellido }}</td>
-                            <td>{{ r.evolucion or '-' }}</td>
-                            <td>{{ r.ordenes_medicas or '-' }}</td>
-                        </tr>
-                        {% endfor %}
-                    </tbody>
-                </table>
-            </div>
-            {% else %}
-            <div class="alert alert-info mb-0">
-                <i class="fas fa-info-circle"></i> No hay rondas registradas.
-            </div>
-            {% endif %}
-        </div>
-    </div>
 </div>
+
+<script>
+document.querySelectorAll('.btn-ronda').forEach(btn => {
+    btn.addEventListener('click', () => {
+        document.getElementById('rondaHosp').value = btn.dataset.hosp;
+        document.getElementById('rondaPac').textContent = btn.dataset.pac;
+        const sel = document.getElementById('rondaMedico');
+        sel.value = btn.dataset.medico || '';
+        new bootstrap.Modal(document.getElementById('modalRonda')).show();
+    });
+});
+</script>
 {% endblock %}
